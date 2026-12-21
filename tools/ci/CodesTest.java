@@ -27,7 +27,7 @@ public class CodesTest {
             }
             checked++;
         }
-        if (com.maos.launcher.CodesAccess.matches("MAOS-7KQ2-X9PF-3M8T", "p", "sha256$x")) { System.out.println("FAIL bad hash"); failed++; }
+        if (com.maos.launcher.CodesAccess.matches("7KQ2-X9PF-3M8T", "p", "sha256$x")) { System.out.println("FAIL bad hash"); failed++; }
         System.out.println(checked + " vectors, " + failed + " failure(s)");
         if (checked < 8 || failed > 0) System.exit(1);
     }

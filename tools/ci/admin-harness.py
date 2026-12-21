@@ -39,7 +39,8 @@ m.add_console("salon")
 m.add_console("chambre")
 m.write_atomic(os.path.join(m.console_dir("salon"), "saves", "leo", "zelda.srm"), b"x")
 m.note_seen("salon", upload=True)
-m.create_pack("noel", "La surprise de Noël", ["tetris.mgame"], codes=2)
+m.create_pack("noel", "La surprise de Noël", ["tetris.mgame"], m.make_code())
+m.add_code("noel", m.make_code())
 
 m.PublicHandler.log_message = lambda *a: None       # quiet: the test prints its own lines
 server = ThreadingHTTPServer(("127.0.0.1", port), m.PublicHandler)

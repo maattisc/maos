@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalizeCode, makeCode, codeHash, codeMatches } from '../../server/admin/js/codes.js';
+import { codeText, normalizeCode, makeCode, codeHash, codeMatches } from '../../server/admin/js/codes.js';
 import { makeZip, readZip, crc32 } from '../../server/admin/js/zip.js';
 import { makePack, readPackage } from '../../server/admin/js/mpack.js';
 
@@ -31,10 +31,8 @@ for (const line of readFileSync(join(root, 'server/tests/codes.tsv'), 'utf8').sp
 }
 const made = new Set(Array.from({ length: 300 }, makeCode));
 check(made.size === 300 && [...made].every((c) => /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){2}$/.test(c)), 'made codes');
-const ended = Array.from({ length: 50 }, () => makeCode('z3ro'));
-check(ended.every((c) => /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-Z3R0$/.test(c)) && new Set(ended).size === 50, 'codes with a chosen end');
-check(makeCode('7KQ2-X9PF-3M8T') === '7KQ2-X9PF-3M8T', 'a code chosen whole');
-check(['ZERU', '7KQ2-X9PF-3M8T-0'].every((e) => { try { makeCode(e); return false; } catch { return true; } }), 'a wrong end refused');
+check(codeText('7kq2 x9pf z3ro') === '7KQ2-X9PF-Z3RO' && codeText('SUPERMARIOU8') === 'SUPE-RMAR-IOU8', 'a code as written');
+check(['Z3RO', '7KQ2-X9PF-3M8T-0', 'MAOS-7KQ2-X9PF-3M8T', ''].every((t) => codeText(t) === null), 'not codes');
 
 // Zip: round trip, and the known CRC32 of "123456789".
 check(crc32(new TextEncoder().encode('123456789')) === 0xcbf43926, 'crc32');
@@ -56,8 +54,8 @@ for (const bad of [['Tetris.mgame', game], ['zelda.mgame', game], ['tetris.mgame
   try { await readPackage(bad[0], bad[1]); } catch (e) { refused++; }
 }
 check(refused === 3, 'readPackage refuses bad packages');
-const { bytes, codes } = await makePack({ id: 'cadeau', name: 'Un cadeau', files: [{ name: 'tetris.mgame', bytes: game }],
-  codes: 2, uses: 3, expires: '2027-01-31', show: 'locked', rounds: 1000 });
+const { bytes, code } = await makePack({ id: 'cadeau', name: 'Un cadeau', files: [{ name: 'tetris.mgame', bytes: game }],
+  code: '7kq2 x9pf z3ro', uses: 3, expires: '2027-01-31', show: 'locked', rounds: 1000 });
 const dir = mkdtempSync(join(tmpdir(), 'maos-js-'));
 writeFileSync(join(dir, 'cadeau.mpack'), bytes);
 const py = `
@@ -68,17 +66,20 @@ assert z.testzip() is None
 open(os.path.join(sys.argv[4], "tetris.mgame"), "wb").write(z.read("tetris.mgame"))
 assert m.read_package(os.path.join(sys.argv[4], "tetris.mgame"), "tetris.mgame")["name"] == "Tetris"
 assert info["lock"]["expires"] == "2027-01-31" and info["lock"]["show"] == "locked"
-for c, e in zip(sys.argv[3].split(","), info["lock"]["codes"], strict=True):
-    assert e["uses"] == 3 and m.code_matches(c, "cadeau", e["hash"]), c
+[e] = info["lock"]["codes"]
+assert e["uses"] == 3 and m.code_matches(sys.argv[3], "cadeau", e["hash"])
 zipfile.ZipFile(os.path.join(sys.argv[4], "py.zip"), "w", zipfile.ZIP_DEFLATED).writestr("hello.txt", "bonjour " * 500)
 print("python ok")
 `;
-const out = execFileSync('python3', ['-I', '-c', py, join(root, 'server/maos-server.py'), join(dir, 'cadeau.mpack'), codes.join(','), dir]).toString();
-check(out.includes('python ok'), 'Python reads the pack made here');
+const out = execFileSync('python3', ['-I', '-c', py, join(root, 'server/maos-server.py'), join(dir, 'cadeau.mpack'), code, dir]).toString();
+check(code === '7KQ2-X9PF-Z3RO' && out.includes('python ok'), 'Python reads the pack made here');
 const fromPy = readZip(new Uint8Array(readFileSync(join(dir, 'py.zip'))));
 check(new TextDecoder().decode(await fromPy.get('hello.txt')()) === 'bonjour '.repeat(500), 'a zip made by Python read here');
 const plain = await makePack({ id: 'jeux', name: 'Jeux', files: [{ name: 'tetris.mgame', bytes: game }] });
-check(!JSON.parse(new TextDecoder().decode(await readZip(plain.bytes).get('pack.json')())).lock && plain.codes.length === 0, 'plain pack');
+check(!JSON.parse(new TextDecoder().decode(await readZip(plain.bytes).get('pack.json')())).lock && plain.code === null, 'plain pack');
+let wrong = false;
+try { await makePack({ id: 'jeux', name: 'Jeux', files: [{ name: 'tetris.mgame', bytes: game }], code: 'Z3RO' }); } catch (e) { wrong = true; }
+check(wrong, 'a wrong code refused');
 
 console.log(`${checked} checks, ${failed} failure(s)`);
 process.exit(failed ? 1 : 0);

@@ -4,23 +4,21 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
-## 2026-12-21 — Codes without "MAOS-"; a code's end can be chosen
+## 2026-12-21 — A code is what one types, or one drawn
 
-**Decided:** a pack's code is written `XXXX-XXXX-XXXX`: the four letters
-"MAOS-" in front go (they carried nothing: the 12 symbols are the code).
-Everything that makes or shows a code drops them (maOS Admin, its cards,
-`make-pack.py`, `maos-server`, the console's field and scan screen); a code
-typed or scanned with them is still read, so an old card still works.
-Making a pack, its codes' end can be chosen ("Fin du code", `--end`): the
-symbols typed end each code, read as a code is (`Z3RO` gives `…-Z3R0`), the
-rest is random; typed whole (12 symbols), the code is the one typed (one
-code, refused by the server if a pack already takes it). Server version
-22, UI 0.9.84, shell 0.4.66 (the scan screen's words).
+**Decided:** a pack's code is any 12 letters or digits, written
+`XXXX-XXXX-XXXX`. Whoever makes it types it, or "Générer" draws one (as a
+password field would); one code at a time: a pack is made with its code,
+more are added on its page (`maos-server pack code`). Nothing else: no
+`MAOS-` prefix, and a code with it is not read any more (cards printed
+with it: type their 12 symbols, or make new codes); no count of codes to
+draw at once. `O`, `I` and `L` are still read as `0` and `1`, so a code
+opens however it is typed. The server refuses a code a pack already takes.
+Server version 22, UI 0.9.84, shell 0.4.66.
 
-**Why:** the owner's ask: the prefix is useless, and a code should be what
-one wants. A chosen end makes a code part of a game: maPlay's Z3R0 is the
-end of the code its puzzle gives (the family finds the start, the end is the
-game's name). 4 symbols chosen leave 40 random bits behind PBKDF2.
+**Why:** the owner's ask: the prefix carried nothing, and a code should be
+what one wants (maPlay's Z3RO ends the code its puzzle gives), simply: a
+field and a button, not options.
 
 ## 2026-12-03 — maOS Admin loads again after a server update
 

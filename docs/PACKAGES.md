@@ -118,11 +118,11 @@ is typed in the Bibliothèque (Activer un code), like a key on Steam. The
 format and the rules: `docs/MPACK.md`. Made, for now, by:
 
 ```sh
-python3 tools/make-pack.py --id anniversaire-leo --name "Pour l'anniversaire de Léo" packages/tetris.mgame --codes 1
+python3 tools/make-pack.py --id anniversaire-leo --name "Pour l'anniversaire de Léo" packages/tetris.mgame --code
 ```
 
-The codes are printed once (QR codes with `qrencode`); only their hashes go
-in the pack. Sent like the other packages (`tools/push.ps1`, or `adb push`
+`--code` alone draws a code, `--code 7KQ2-X9PF-3M8T` takes that one. It is
+printed once (QR code with `qrencode`); only its hash goes in the pack. Sent like the other packages (`tools/push.ps1`, or `adb push`
 to `.../files/packs/`). On the console (`Packs.java`, shell 0.4.60+): a pack
 without a lock is opened at once (its packages go to `files/roms` and
 `files/apps`); a locked one waits in `files/packs/<id>/` until a code opens

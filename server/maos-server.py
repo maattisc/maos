@@ -15,7 +15,7 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py notify [<webhook>|test|off]   where alerts go (a Discord channel's webhook)
     maos-server.py admin-link [--url https://...]   a one-time link (QR code) to the web page, for a phone
     maos-server.py pair <console> [--url ...]       a QR code the console scans to link itself (no cable)
-    maos-server.py pack list|create|codes|revoke|remove   packs and their codes (docs/MPACK.md)
+    maos-server.py pack list|create|code|revoke|remove    packs and their codes (docs/MPACK.md)
     maos-server.py admin-web [on|off|<id>]   the web page: on, off, sign a device out; none: show
     maos-server.py saves <console>   its saves, and those deleted on it
     maos-server.py undelete <console> <when>/<profile>/<file>   put a deleted save back
@@ -947,19 +947,18 @@ class AdminHandler(Handler):
         # The codes are answered once, with their QR codes, and kept nowhere.
         if p == ["api", "packs"]:
             try:
-                codes = create_pack(args.get("id"), args.get("name"), args.get("files") or [], int(args.get("codes") or 0),
-                                    int(args.get("uses") or 1), args.get("expires") or None, args.get("show") or "hidden",
-                                    args.get("end") or "")
+                code = create_pack(args.get("id"), args.get("name"), args.get("files") or [], args.get("code") or "",
+                                   int(args.get("uses") or 1), args.get("expires") or None, args.get("show") or "hidden")
             except (TypeError, ValueError) as e:
                 return self.fail(400, str(e))
-            return self.reply(200, {"pack": pack_summary(args["id"]), "codes": codes, "qr": [qr_svg(c) for c in codes]})
+            return self.reply(200, {"pack": pack_summary(args["id"]), "code": code, "qr": qr_svg(code) if code else None})
         if len(p) == 4 and p[:2] == ["api", "packs"] and p[3] in ("codes", "revoke"):
             if not pack_info(p[2]):
                 return self.fail(404, "no such pack")
             try:
                 if p[3] == "codes":
-                    codes = new_codes(p[2], int(args.get("count") or 1), int(args.get("uses") or 1), args.get("end") or "")
-                    return self.reply(200, {"pack": pack_summary(p[2]), "codes": codes, "qr": [qr_svg(c) for c in codes]})
+                    code = add_code(p[2], args.get("code"), int(args.get("uses") or 1))
+                    return self.reply(200, {"pack": pack_summary(p[2]), "code": code, "qr": qr_svg(code)})
                 revoke_code(p[2], int(args.get("index")))
                 return self.reply(200, {"pack": pack_summary(p[2])})
             except (TypeError, ValueError) as e:
@@ -1055,49 +1054,55 @@ class AdminHandler(Handler):
 
 # ------------------------------------------------------- Packs and codes ----
 # A pack (.mpack, docs/MPACK.md) gives games and apps, maybe behind a code:
-# XXXX-XXXX-XXXX, 12 symbols of Crockford's base32 (its end may be chosen). Only a code's hash is
-# kept anywhere: PBKDF2-SHA256 of the normalised code, salt = the pack's id.
-# The same rules in Java (android/.../Codes.java) and in maOS Admin; the
-# test vectors in server/tests/codes.tsv hold them together.
+# XXXX-XXXX-XXXX, any 12 letters or digits, typed by whoever makes it or
+# drawn at random. Only a code's hash is kept anywhere: PBKDF2-SHA256 of the
+# normalised code, salt = the pack's id. The same rules in Java
+# (android/.../Codes.java) and in maOS Admin; the test vectors in
+# server/tests/codes.tsv hold them together.
 
-CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"    # no I, L, O, U
+CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"    # drawn codes: no I, L, O, U, never misread
 CODE_ROUNDS = 100000
 PACK = re.compile(r"^([a-z0-9][a-z0-9-]{0,63})\.mpack$")
 
 
-def normalize_code(text):
-    """The code's 12 symbols, whatever the case, dashes and spaces, O read as
-    0 and I or L as 1 (an old card's "MAOS-" in front is still read); None if
-    it is not one."""
+def code_text(text):
+    """A code as it is written, XXXX-XXXX-XXXX in capitals (whatever the case,
+    dashes and spaces typed); None if it is not 12 letters or digits."""
     s = re.sub(r"[^0-9A-Za-z]", "", str(text or "")).upper()
-    if len(s) == 16 and s[:4] in ("MAOS", "MA0S"):
-        s = s[4:]
-    s = s.replace("O", "0").replace("I", "1").replace("L", "1")
-    return s if len(s) == 12 and all(c in CODE_ALPHABET for c in s) else None
+    return "%s-%s-%s" % (s[:4], s[4:8], s[8:]) if len(s) == 12 else None
 
 
-def code_end(text):
-    """The end chosen for a code ("Z3RO", or all 12 symbols): its symbols, read
-    as a code is (O as 0, I and L as 1); ValueError if it cannot end one."""
-    s = re.sub(r"[^0-9A-Za-z]", "", str(text or "")).upper().replace("O", "0").replace("I", "1").replace("L", "1")
-    if len(s) > 12 or any(c not in CODE_ALPHABET for c in s):
-        raise ValueError("a code's end: up to 12 letters and digits, no U")
-    return s
+def normalize_code(text):
+    """What a code's hash is made of: its 12 symbols, O read as 0 and I or L
+    as 1 (so a code typed either way opens); None if it is not a code."""
+    s = code_text(text)
+    return s.replace("-", "").replace("O", "0").replace("I", "1").replace("L", "1") if s else None
 
 
-def make_code(end=""):
-    """A new code, as people see it: random, or ending with the end chosen."""
-    end = code_end(end)
-    s = "".join(secrets.choice(CODE_ALPHABET) for _ in range(12 - len(end))) + end
+def make_code():
+    """A code drawn at random, as people see it."""
+    s = "".join(secrets.choice(CODE_ALPHABET) for _ in range(12))
     return "%s-%s-%s" % (s[:4], s[4:8], s[8:])
 
 
 def code_taken(code):
-    """The pack a code already opens, or None (a code chosen whole could be one)."""
+    """The pack this code already opens, or None."""
     for pid in pack_ids():
         if any(code_matches(code, pid, c.get("hash")) for c in (pack_info(pid).get("lock") or {}).get("codes", [])):
             return pid
     return None
+
+
+def check_code(code, uses):
+    """The code as written, ready to be added; ValueError if it cannot be."""
+    text = code_text(code)
+    if not text:
+        raise ValueError("a code: XXXX-XXXX-XXXX, 12 letters or digits")
+    if not 1 <= int(uses) <= 1000:
+        raise ValueError("a code is used 1 to 1000 times")
+    if code_taken(text):
+        raise ValueError("this code is taken")
+    return text
 
 
 def code_hash(code, pack_id, rounds=CODE_ROUNDS):
@@ -1219,30 +1224,22 @@ def pack_summary(pid):
                                if pid in unlocked_packs(n)) if os.path.isdir(os.path.join(DATA, "consoles")) else []}
 
 
-def new_codes(pid, count, uses, end=""):
-    """count new codes for a pack (its lock made if needed), ending with end
-    if one is chosen: their text, shown once."""
-    if not 1 <= int(count) <= 100 or not 1 <= int(uses) <= 1000:
-        raise ValueError("1 to 100 codes, used 1 to 1000 times each")
-    end = code_end(end)
-    if len(end) == 12 and int(count) > 1:
-        raise ValueError("a code chosen whole: one code only")
-    made = [make_code(end) for _ in range(int(count))]
-    if len(end) >= 9 and any(code_taken(c) for c in made):    # few random symbols left: it could exist
-        raise ValueError("this code is taken")
+def add_code(pid, code, uses=1):
+    """A code for a pack (its lock made if needed): the code as written."""
+    text = check_code(code, uses)
     with lock:
         info = pack_info(pid)
         if not info:
             raise ValueError("no pack %s" % pid)
         lk = info.setdefault("lock", {"codes": [], "show": "hidden"})
-        lk.setdefault("codes", [])
-        lk["codes"] += [{"hash": code_hash(c, pid), "uses": int(uses)} for c in made]
+        lk.setdefault("codes", []).append({"hash": code_hash(text, pid), "uses": int(uses)})
         write_atomic(os.path.join(packs_dir(), pid, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
-    return made
+    return text
 
 
-def create_pack(pid, name, files, codes=0, uses=1, expires=None, show="hidden", end=""):
-    """A pack made of library packages (they move into it); returns the codes made."""
+def create_pack(pid, name, files, code="", uses=1, expires=None, show="hidden"):
+    """A pack made of library packages (they move into it), behind its code if
+    one is given: the code as written, or None."""
     if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
         raise ValueError("a pack's id: lowercase letters, digits and dashes")
     if not str(name or "").strip():
@@ -1253,6 +1250,8 @@ def create_pack(pid, name, files, codes=0, uses=1, expires=None, show="hidden", 
         raise ValueError("show: hidden or locked")
     if expires:
         datetime.date.fromisoformat(expires)
+    if code:
+        check_code(code, uses)                                # a wrong code: refused before the pack is made
     paths = [library_file(f) for f in files]
     if not all(paths):
         raise ValueError("not in the library: " + ", ".join(f for f, p in zip(files, paths, strict=True) if not p))
@@ -1264,13 +1263,12 @@ def create_pack(pid, name, files, codes=0, uses=1, expires=None, show="hidden", 
         for f, path in zip(files, paths, strict=True):
             os.replace(path, os.path.join(d, f))
         info = {"format": 1, "id": pid, "name": str(name).strip(), "items": [{"file": f} for f in files]}
-        if codes:
-            code_end(end)                                     # a wrong end: refused before the pack is made
+        if code:
             info["lock"] = {"codes": [], "show": show}
             if expires:
                 info["lock"]["expires"] = expires
         write_atomic(os.path.join(d, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
-    return new_codes(pid, codes, uses, end) if codes else []
+    return add_code(pid, code, uses) if code else None
 
 
 def add_pack_file(tmp, file):
@@ -2472,15 +2470,15 @@ def cmd_library_add(args):
     print("Added: %s (%s), %s. Every console sees it under \"Sur le serveur\"." % (item["name"], item["file"], size_label(item["size"])))
 
 
-def print_codes(codes):
+def print_code(code):
     import subprocess
-    for c in codes:
-        print()
-        if shutil.which("qrencode"):
-            subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", c])
-        print("  " + c)
-    if codes:
-        print("\nThe codes are shown only now: write them down (only their hashes are kept).")
+    if not code:
+        return
+    print()
+    if shutil.which("qrencode"):
+        subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", code])
+    print("  " + code)
+    print("\nThe code is shown only now: write it down (only its hash is kept).")
 
 
 def cmd_pack(args):
@@ -2488,7 +2486,7 @@ def cmd_pack(args):
         if args.what == "list":
             ids = pack_ids()
             if not ids:
-                print("No pack. maos-server pack create <id> --name ... <library files> --codes 1")
+                print("No pack. maos-server pack create <id> --name ... <library files> --code")
             for pid in ids:
                 p = pack_summary(pid)
                 used = sum(len(c["used_by"]) for c in p["codes"])
@@ -2499,11 +2497,12 @@ def cmd_pack(args):
                     print("    code %d: %d/%d%s%s" % (c["index"], len(c["used_by"]), c["uses"],
                           " (" + ", ".join(c["used_by"]) + ")" if c["used_by"] else "", " revoked" if c["revoked"] else ""))
         elif args.what == "create":
-            codes = create_pack(args.id, args.name, args.files, args.codes, args.uses, args.expires, args.show, args.end)
+            code = make_code() if args.code == "" else args.code
+            code = create_pack(args.id, args.name, args.files, code, args.uses, args.expires, args.show)
             print("Pack %s made of %s." % (args.id, ", ".join(args.files)))
-            print_codes(codes)
-        elif args.what == "codes":
-            print_codes(new_codes(args.id, args.count, args.uses, args.end))
+            print_code(code)
+        elif args.what == "code":
+            print_code(add_code(args.id, args.code or make_code(), args.uses))
         elif args.what == "revoke":
             revoke_code(args.id, args.index)
             print("Code %d of %s revoked." % (args.index, args.id))
@@ -2636,17 +2635,15 @@ def main():
     pc.add_argument("id")
     pc.add_argument("files", nargs="+", help="<id>.mgame / <id>.mapp from the library")
     pc.add_argument("--name", required=True)
-    pc.add_argument("--codes", type=int, default=1, help="how many codes (0: no lock)")
-    pc.add_argument("--uses", type=int, default=1, help="activations per code, across every console")
+    pc.add_argument("--code", nargs="?", const="", help="its code, XXXX-XXXX-XXXX; --code alone: one drawn at random; none: no lock")
+    pc.add_argument("--uses", type=int, default=1, help="activations of the code, across every console")
     pc.add_argument("--expires", help="last day a code is taken, YYYY-MM-DD")
     pc.add_argument("--show", default="hidden", help="hidden, or locked (a padlock)")
-    pc.add_argument("--end", default="", help="the codes' end, chosen (Z3RO), or a whole code; the rest is random")
     pc.set_defaults(fn=cmd_pack)
-    pn = pk.add_parser("codes", help="new codes for a pack")
+    pn = pk.add_parser("code", help="a new code for a pack")
     pn.add_argument("id")
-    pn.add_argument("--count", type=int, default=1)
+    pn.add_argument("code", nargs="?", help="XXXX-XXXX-XXXX; none: one drawn at random")
     pn.add_argument("--uses", type=int, default=1)
-    pn.add_argument("--end", default="", help="the codes' end, chosen (Z3RO), or a whole code; the rest is random")
     pn.set_defaults(fn=cmd_pack)
     pv = pk.add_parser("revoke", help="a code that opens nothing any more")
     pv.add_argument("id")

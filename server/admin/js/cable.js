@@ -4,13 +4,14 @@
 // Edge), no server needed. What it does:
 //   - the console's state (model, Android, maOS, kiosk, what is on it);
 //   - send games, apps and packs (.mgame, .mapp, .mpack, or a game file);
-//   - make a pack, its codes shown once (mpack.js), sent or saved;
+//   - make a pack, its code shown once (mpack.js), sent or saved;
 //   - link the console to a maOS server (its address and the console's key).
 //   - install maOS on a phone, repair it, or remove it (install.js: the
 //     installer's steps, docs/INSTALLER.md).
 
 import { AdbDevice } from './adb.js';
 import { makePack, readPackage } from './mpack.js';
+import { makeCode } from './codes.js';
 import { HOWTO, readForInstall, installProblem, installSteps, removeSteps } from './install.js';
 
 const PKG = 'com.maos.launcher';
@@ -271,14 +272,15 @@ function showPackForm() {
     '<p>Nom du pack :</p><input class="field" id="pk-name" placeholder="Pour l\'anniversaire de Léo">' +
     '<p style="margin-top:12px">Jeux et applis (fichiers .mgame ou .mapp) :</p>' +
     '<input type="file" id="pk-files" multiple accept=".mgame,.mapp"></div>' +
-    '<h2>Codes</h2><div class="card block">' +
-    '<p>Nombre de codes (0 : sans code) :</p><input class="field" id="pk-codes" type="number" min="0" max="100" value="1">' +
-    '<p style="margin-top:12px">Utilisations par code, sur chaque console :</p><input class="field" id="pk-uses" type="number" min="1" max="1000" value="1">' +
-    '<p style="margin-top:12px">Fin du code (facultatif, le reste au hasard) :</p><input class="field" id="pk-end" maxlength="14" autocapitalize="characters" spellcheck="false" placeholder="Z3RO">' +
+    '<h2>Code</h2><div class="card block">' +
+    '<p>Code (vide : sans code) :</p><div class="code-field"><input class="field" id="pk-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
+    '<button id="pk-gen">Générer</button></div>' +
+    '<p style="margin-top:12px">Utilisations, sur chaque console :</p><input class="field" id="pk-uses" type="number" min="1" max="1000" value="1">' +
     '<p style="margin-top:12px">Valable jusqu\'au (facultatif) :</p><input class="field" id="pk-expires" type="date">' +
     '<label class="check" style="padding:12px 0 0"><input type="checkbox" id="pk-show"><span>Montrer le pack avec un cadenas avant le code</span></label></div>' +
     '<div class="btns" style="margin-top:16px"><button class="primary wide" id="pk-go">Créer le pack</button></div>';
   document.getElementById('back').onclick = render;
+  document.getElementById('pk-gen').onclick = () => { document.getElementById('pk-code').value = makeCode(); };
   document.getElementById('pk-go').onclick = async () => {
     const name = document.getElementById('pk-name').value.trim();
     const picked = [...document.getElementById('pk-files').files];
@@ -289,9 +291,9 @@ function showPackForm() {
     try {
       const files = [];
       for (const f of picked) files.push({ name: f.name.toLowerCase(), bytes: new Uint8Array(await f.arrayBuffer()) });
-      const made = await makePack({ id: slug(name), name, files, codes: +document.getElementById('pk-codes').value || 0,
+      const made = await makePack({ id: slug(name), name, files, code: document.getElementById('pk-code').value.trim(),
         uses: +document.getElementById('pk-uses').value || 1, expires: document.getElementById('pk-expires').value || null,
-        show: document.getElementById('pk-show').checked ? 'locked' : 'hidden', end: document.getElementById('pk-end').value.trim() });
+        show: document.getElementById('pk-show').checked ? 'locked' : 'hidden' });
       showPackMade(slug(name), name, made);
     } catch (e) {
       toast(e.message || String(e), true);
@@ -303,12 +305,12 @@ function showPackForm() {
 function showPackMade(id, name, made) {
   const blob = new Blob([made.bytes], { type: 'application/zip' });
   app.innerHTML = '<h2>« ' + esc(name) + ' »</h2>' +
-    (made.codes.length ? '<div class="card block"><p><b>Codes affichés une seule fois</b> : les noter maintenant.</p></div>' +
-      '<div class="codes" style="margin-top:12px">' + made.codes.map((c) => '<div class="code-card"><div class="code">' + esc(c) + '</div><div class="for">' + esc(name) + '</div></div>').join('') + '</div>'
+    (made.code ? '<div class="card block"><p><b>Code affiché une seule fois</b> : le noter maintenant.</p></div>' +
+      '<div class="codes" style="margin-top:12px"><div class="code-card"><div class="code">' + esc(made.code) + '</div><div class="for">' + esc(name) + '</div></div></div>'
       : '<div class="card block"><p>Sans code : ses jeux s\'installent dès qu\'il arrive sur la console.</p></div>') +
     '<div class="btns" style="margin-top:16px">' + (adb && phone && phone.maos ? '<button class="primary" id="pk-send">Envoyer sur la console</button>' : '') +
     '<a class="btn" id="pk-save" download="' + esc(id) + '.mpack">Enregistrer le fichier</a>' +
-    (made.codes.length ? '<button id="pk-print">Imprimer les cartes</button>' : '') + '<button id="pk-done">Terminé</button></div>' +
+    (made.code ? '<button id="pk-print">Imprimer la carte</button>' : '') + '<button id="pk-done">Terminé</button></div>' +
     '<p class="muted">Le fichier se dépose aussi sur un serveur maOS (onglet Jeux) ou sur d\'autres consoles.</p>';
   const url = URL.createObjectURL(blob);
   document.getElementById('pk-save').href = url;
@@ -323,7 +325,7 @@ function showPackMade(id, name, made) {
     } catch (e) { toast('L\'envoi a échoué : rebrancher le téléphone.', true); }
   });
   on('pk-done', () => {
-    if (made.codes.length && !confirm('Codes notés ? Ils ne s\'afficheront plus.')) return;
+    if (made.code && !confirm('Code noté ? Il ne s\'affichera plus.')) return;
     URL.revokeObjectURL(url);
     refresh();
   });

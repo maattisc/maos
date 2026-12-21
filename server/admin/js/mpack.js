@@ -1,8 +1,8 @@
 // mpack.js: packs (docs/MPACK.md) made in the browser by maOS Admin, as
-// tools/make-pack.py does: the packages carried, maybe a lock whose codes are
-// made here, shown once, and kept only as hashes.
+// tools/make-pack.py does: the packages carried, maybe a lock: the code
+// given, kept only as a hash.
 
-import { makeCode, codeHash, codeEnd } from './codes.js';
+import { codeText, codeHash } from './codes.js';
 import { makeZip, readZip } from './zip.js';
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -24,13 +24,15 @@ export async function readPackage(name, bytes) {
   return Object.assign({ kind }, info);
 }
 
-// {bytes (the .mpack), codes (their text, to show once)}.
-export async function makePack({ id, name, files = [], refs = [], codes = 0, uses = 1, expires = null, show = 'hidden', cover = null, rounds, end = '' }) {
+// {bytes (the .mpack), code (as written, to show once; null without one)}.
+export async function makePack({ id, name, files = [], refs = [], code = '', uses = 1, expires = null, show = 'hidden', cover = null, rounds }) {
   if (!ID.test(id || '')) throw new Error("l'id du pack : minuscules, chiffres et tirets");
   if (!String(name || '').trim()) throw new Error("le pack a besoin d'un nom");
   if (!files.length && !refs.length) throw new Error('un pack donne au moins un jeu ou une appli');
   if (!['hidden', 'locked'].includes(show)) throw new Error('show : hidden ou locked');
   if (expires && !/^\d{4}-\d{2}-\d{2}$/.test(expires)) throw new Error('date de fin : AAAA-MM-JJ');
+  const text = code ? codeText(code) : null;
+  if (code && !text) throw new Error('un code : XXXX-XXXX-XXXX, 12 lettres ou chiffres');
   const items = [];
   for (const f of files) {
     await readPackage(f.name, f.bytes);
@@ -38,15 +40,12 @@ export async function makePack({ id, name, files = [], refs = [], codes = 0, use
   }
   for (const r of refs) items.push({ id: r.id, kind: r.kind, sha256: r.sha256 });
   const info = { format: 1, id, name: String(name).trim(), items };
-  if (codeEnd(end).length === 12 && codes > 1) throw new Error('un code choisi en entier : un seul code');
-  const made = Array.from({ length: codes }, () => makeCode(end));
-  if (made.length) {
-    info.lock = { codes: [], show };
-    for (const c of made) info.lock.codes.push({ hash: await codeHash(c, id, rounds), uses });
+  if (text) {
+    info.lock = { codes: [{ hash: await codeHash(text, id, rounds), uses }], show };
     if (expires) info.lock.expires = expires;
   }
   const entries = [{ name: 'pack.json', data: JSON.stringify(info, null, 2) }];
   for (const f of files) entries.push({ name: f.name, data: f.bytes, store: true });
   if (cover) entries.push({ name: 'cover.png', data: cover, store: true });
-  return { bytes: await makeZip(entries), codes: made };
+  return { bytes: await makeZip(entries), code: text };
 }

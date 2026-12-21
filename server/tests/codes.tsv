@@ -1,19 +1,20 @@
 # Test vectors of maOS codes (docs/MPACK.md): typed code, normalised (- for not a code),
 # pack id (the salt), PBKDF2-SHA256 hash with 1000 rounds (- when not a code).
-# Codes are written XXXX-XXXX-XXXX; an old card's "MAOS-" in front is still read.
+# A code is any 12 letters or digits, written XXXX-XXXX-XXXX; O is read as 0, I and L as 1.
 # Checked by server/tests (Python), tools/ci/CodesTest.java (the console) and maOS Admin.
 7KQ2-X9PF-3M8T	7KQ2X9PF3M8T	anniversaire-leo	pbkdf2$1000$35631fa022f2ccedff0402358db8143e45893217ea351ee45a41a16b105aa29b
-MAOS-7KQ2-X9PF-3M8T	7KQ2X9PF3M8T	anniversaire-leo	pbkdf2$1000$35631fa022f2ccedff0402358db8143e45893217ea351ee45a41a16b105aa29b
-maos 7kq2 x9pf 3m8t	7KQ2X9PF3M8T	anniversaire-leo	pbkdf2$1000$35631fa022f2ccedff0402358db8143e45893217ea351ee45a41a16b105aa29b
+7kq2 x9pf 3m8t	7KQ2X9PF3M8T	anniversaire-leo	pbkdf2$1000$35631fa022f2ccedff0402358db8143e45893217ea351ee45a41a16b105aa29b
 7KQ2X9PF3M8T	7KQ2X9PF3M8T	anniversaire-leo	pbkdf2$1000$35631fa022f2ccedff0402358db8143e45893217ea351ee45a41a16b105aa29b
-MAOS-0000-1111-ZZZZ	00001111ZZZZ	tetris-pack	pbkdf2$1000$968805820d287f13deabe19aaaba13096a1d90534e96cce0aa3c2fe71eb81704
-maos-oooo-iiii-zzzz	00001111ZZZZ	tetris-pack	pbkdf2$1000$968805820d287f13deabe19aaaba13096a1d90534e96cce0aa3c2fe71eb81704
-MA0S-LLLL-0000-ABCD	11110000ABCD	a	pbkdf2$1000$d38918685cf8baba9fe3f66a8b0bdbec693090c54796dc8a7c3b798c0ad36c89
-MAOS-7KQ2-X9PF-3M8T	7KQ2X9PF3M8T	another-pack	pbkdf2$1000$615d469b780c76172e2a1b7cb48aafb85655cc761820a0c55f505f598050ce99
-MAOS-7KQ2-X9PF-3M8	-	x	-
-MAOS-7KQ2-X9PF-3M8U	-	x	-
+7KQ2-X9PF-3M8T	7KQ2X9PF3M8T	another-pack	pbkdf2$1000$615d469b780c76172e2a1b7cb48aafb85655cc761820a0c55f505f598050ce99
+0000-1111-ZZZZ	00001111ZZZZ	tetris-pack	pbkdf2$1000$968805820d287f13deabe19aaaba13096a1d90534e96cce0aa3c2fe71eb81704
+oooo-iiii-zzzz	00001111ZZZZ	tetris-pack	pbkdf2$1000$968805820d287f13deabe19aaaba13096a1d90534e96cce0aa3c2fe71eb81704
+LLLL-0000-ABCD	11110000ABCD	a	pbkdf2$1000$d38918685cf8baba9fe3f66a8b0bdbec693090c54796dc8a7c3b798c0ad36c89
 7kq2 x9pf z3ro	7KQ2X9PFZ3R0	noel	pbkdf2$1000$e52b97d85a354c9dcda8111f58e3b757447c53993427ed83857ccf80c0adebc1
-7KQ2-X9PF-3M8U	-	x	-
+SUPE-RMAR-IOU8	SUPERMAR10U8	noel	pbkdf2$1000$4c92a65f4890a57637394f303c58084c222e2d99b5c9d7585935e734976bc950
+maos 7kq2 x9pf	MA0S7KQ2X9PF	x	pbkdf2$1000$0c4c34f9f4861fd15eaf39476adfe22e66573434d60d734e02525115e5dd93e9
+MAOS-7KQ2-X9PF-3M8T	-	x	-
+7KQ2-X9PF-3M8	-	x	-
 7KQ2-X9PF-3M8T-0000	-	x	-
+7KQ2-X9PF-3M8É	-	x	-
 hello	-	x	-
 	-	x	-
