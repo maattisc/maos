@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-21 — A removed console leaves; a pack opens from the list
+
+**Decided** (server version 24): in maOS Admin, "Retirer cette console"
+makes the console leave the list: its key stops working and its folder
+(saves, profiles, its phone) is kept aside in `consoles-removed/`, like a
+removed game in `library-removed/`. The button is on every console's page,
+those already "(retirée)" included. A phone linked again by QR code takes
+its console back only while the console is there ("Relier à nouveau"); after
+"Retirer", it starts as a new console. Also fixed: clicking a pack did
+nothing when the pack was not among those the page last remembered (a pack
+made since): each pack's page now remembers only itself.
+**Why:** the owner could remove neither a pack nor a console: a removed
+console stayed listed, with no way to take it out.
+
 ## 2026-12-21 — A code's letters and digits are exactly as written
 
 **Decided:** `O` is no longer read as `0`, nor `I` or `L` as `1`: a code

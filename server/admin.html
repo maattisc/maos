@@ -393,7 +393,7 @@ function paintConsole(name, files, list) {
       '<button class="small" data-undelete="' + esc(s.path) + '">Remettre</button></div>';
   }).join("") + '</div><p class="muted">Une sauvegarde remise revient sur la console avec Paramètres › Serveur › Récupérer.</p>';
   html += '<div style="margin-top:24px" class="btns"><button class="wide" id="relink">Relier à nouveau</button>' +
-    (c.linked ? '<button class="danger wide" id="remove">Retirer cette console</button>' : '') + '</div>';
+    '<button class="danger wide" id="remove">Retirer cette console</button></div>';
   shell(html);
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
   document.getElementById("relink").onclick = () => showPair(name);
@@ -405,9 +405,9 @@ function paintConsole(name, files, list) {
   });
   const rm = document.getElementById("remove");
   if (rm) rm.onclick = async () => {
-    if (!confirm("Retirer « " + name + " » ? Elle ne sauvegardera plus. Ses sauvegardes restent sur le serveur.")) return;
-    try { await api("DELETE", "consoles/" + enc(name)); toast("Console retirée."); } catch (e) { toast(e, true); }
-    showConsole(name);
+    if (!confirm("Retirer « " + name + " » ? Elle ne sauvegardera plus. Ses sauvegardes sont gardées de côté sur le serveur.")) return;
+    try { await api("DELETE", "consoles/" + enc(name)); toast("Console retirée."); } catch (e) { toast(e, true); return showConsole(name); }
+    view = null; showConsoles();
   };
 }
 
@@ -506,7 +506,7 @@ function showCode(pack, code, qr) {
 
 function showPack(id) {
   view = { pack: id };
-  screen("packs", '<button class="back">‹ Jeux</button><h2>Pack</h2>' + skRows(2), () => api("GET", "packs"), packs => paintPack(id, packs));
+  screen("pack:" + id, '<button class="back">‹ Jeux</button><h2>Pack</h2>' + skRows(2), () => api("GET", "packs"), packs => paintPack(id, packs));
 }
 function paintPack(id, packs) {
   const p = packs.find(x => x.id === id);

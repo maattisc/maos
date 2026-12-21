@@ -76,7 +76,7 @@ On the server (over SSH from Linux, macOS, or any computer):
 ```sh
 sudo maos-server add salon        # a console: prints its key, once
 sudo maos-server list
-sudo maos-server remove salon     # its key stops working; its saves stay
+sudo maos-server remove salon     # it leaves; its saves kept aside in consoles-removed/
 
 sudo maos-server library add ~/Zelda.nes           # a game file (or a zip holding one): made into a .mgame
 sudo maos-server library add ~/Zelda.nes --name "Zelda" --cover ~/zelda.png
