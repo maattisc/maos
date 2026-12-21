@@ -62,8 +62,17 @@ How the ring moves (`nearest` in pad.js):
 
 Today, while an app (`.mapp`) is open, the controller only does back and
 home (`layer()` in `ui/js/pad.js` returns nothing for an app's page). Apps
-made for the console, such as the MCU (`docs/MEMBERS.md`), need the
-directions and ok too: maOS will pass the controller's words to the app.
+made for the console need more, in two ways (an app says which in its
+`.mapp`):
+
+- **Menus**: maOS passes the controller's words (up, down, left, right,
+  ok, back) to the app, as in maOS's own pages. For an app such as MCU
+  Visions (maplay `docs/MCU-VISIONS.md`).
+- **Game**: maOS passes **every button, pressed and released, of every
+  controller**, each controller being a player, as `GameActivity` does
+  for the emulators; home still opens maOS's way out. For a game such as
+  the MCU fighting game (`maattisc/mcu`), two players on one console.
+
 Planned with the GameSir G8 Galileo work and moving around maOS.
 
 ## In games

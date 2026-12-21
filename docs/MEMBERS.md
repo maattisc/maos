@@ -4,8 +4,8 @@ Status: agreed with the owner (2026-12-21), nothing built yet.
 Decision entry: `docs/DECISIONS.md`, "Family members, unlocks and protected
 apps".
 
-maOS, maPlay and the apps that come with them (the first is the MCU, a
-story game for the family made with maPlay) should work as **one
+maOS, maPlay and the apps that come with them (MCU Visions, a story game
+for the family made with maPlay, among the first) should work as **one
 ecosystem**: clean, integrated and flexible. This document sets the base
 they share. One rule above all:
 
@@ -21,7 +21,7 @@ and used in another, and apps whose content must stay private.
 | **maOS** | The console: screen, controller, its key | What it keeps today |
 | **The family's server** | The vault and the identity | Family members, private pictures, unlocks, the state of private apps |
 | **maPlay** | The game room: QR code, phones, live play | Only the game being played, never anything private |
-| **An app** (the MCU…) | Uses the above | Its private content lives in the vault |
+| **An app** (MCU Visions…) | Uses the above | Its private content lives in the vault |
 
 **Bricks never talk to each other directly: they all go through the
 family's server.** (Controlling a device, such as turning a TV on, is not
@@ -42,7 +42,7 @@ maPlay and in apps.
   server). Nothing changes for a console without a server.
 - **Members are optional in every maPlay game**: when a game is opened from
   a family console, phones may pick their member; otherwise maPlay works as
-  today, with a plain name. An app may require it (in the MCU, your member
+  today, with a plain name. An app may require it (in MCU Visions, your member
   is your character).
 - No password: picking your face is enough. It is a family console.
 
@@ -51,7 +51,7 @@ maPlay and in apps.
 An **unlock** is one line on the server: which member, which kind (avatar,
 badge, box art…), which item, which brick gave it, and when.
 
-- Any brick may write one (the MCU unlocks an avatar for a member); any
+- Any brick may write one (MCU Visions unlocks an avatar for a member); any
   brick may read them (maOS offers that avatar in the member's profile).
 - **Each brick ignores the kinds it does not know**: new kinds of unlocks
   never require touching the other bricks.

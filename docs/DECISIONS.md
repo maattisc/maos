@@ -4,6 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-21 — Apps carried in their package; every button for games (proposed)
+
+**Proposed** (not built yet; `docs/PACKAGES.md`, `docs/CONTROLLERS.md`):
+an app package (`.mapp`) may carry the web app itself, opened full screen
+from the console, working without Wi-Fi, nothing of it online. And apps
+get the controller: its words for menus, or, for a game, every button
+pressed and released of every controller, each controller a player.
+**Why:** the owner's first MCU is a fighting game for two players on one
+console (`maattisc/mcu`), whose pictures of the family must never be
+public; its story game, renamed MCU Visions, comes later.
+**Planned with** the GameSir G8 Galileo work.
+
 ## 2026-12-21 — The Dock (proposed)
 
 **Proposed** (design in `docs/DOCK.md`, not built yet; device to test):
