@@ -2,7 +2,7 @@
 // tools/make-pack.py does: the packages carried, maybe a lock whose codes are
 // made here, shown once, and kept only as hashes.
 
-import { makeCode, codeHash } from './codes.js';
+import { makeCode, codeHash, codeEnd } from './codes.js';
 import { makeZip, readZip } from './zip.js';
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -25,7 +25,7 @@ export async function readPackage(name, bytes) {
 }
 
 // {bytes (the .mpack), codes (their text, to show once)}.
-export async function makePack({ id, name, files = [], refs = [], codes = 0, uses = 1, expires = null, show = 'hidden', cover = null, rounds }) {
+export async function makePack({ id, name, files = [], refs = [], codes = 0, uses = 1, expires = null, show = 'hidden', cover = null, rounds, end = '' }) {
   if (!ID.test(id || '')) throw new Error("l'id du pack : minuscules, chiffres et tirets");
   if (!String(name || '').trim()) throw new Error("le pack a besoin d'un nom");
   if (!files.length && !refs.length) throw new Error('un pack donne au moins un jeu ou une appli');
@@ -38,7 +38,8 @@ export async function makePack({ id, name, files = [], refs = [], codes = 0, use
   }
   for (const r of refs) items.push({ id: r.id, kind: r.kind, sha256: r.sha256 });
   const info = { format: 1, id, name: String(name).trim(), items };
-  const made = Array.from({ length: codes }, makeCode);
+  if (codeEnd(end).length === 12 && codes > 1) throw new Error('un code choisi en entier : un seul code');
+  const made = Array.from({ length: codes }, () => makeCode(end));
   if (made.length) {
     info.lock = { codes: [], show };
     for (const c of made) info.lock.codes.push({ hash: await codeHash(c, id, rounds), uses });

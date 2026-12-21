@@ -274,6 +274,7 @@ function showPackForm() {
     '<h2>Codes</h2><div class="card block">' +
     '<p>Nombre de codes (0 : sans code) :</p><input class="field" id="pk-codes" type="number" min="0" max="100" value="1">' +
     '<p style="margin-top:12px">Utilisations par code, sur chaque console :</p><input class="field" id="pk-uses" type="number" min="1" max="1000" value="1">' +
+    '<p style="margin-top:12px">Fin du code (facultatif, le reste au hasard) :</p><input class="field" id="pk-end" maxlength="14" autocapitalize="characters" spellcheck="false" placeholder="Z3RO">' +
     '<p style="margin-top:12px">Valable jusqu\'au (facultatif) :</p><input class="field" id="pk-expires" type="date">' +
     '<label class="check" style="padding:12px 0 0"><input type="checkbox" id="pk-show"><span>Montrer le pack avec un cadenas avant le code</span></label></div>' +
     '<div class="btns" style="margin-top:16px"><button class="primary wide" id="pk-go">Créer le pack</button></div>';
@@ -290,7 +291,7 @@ function showPackForm() {
       for (const f of picked) files.push({ name: f.name.toLowerCase(), bytes: new Uint8Array(await f.arrayBuffer()) });
       const made = await makePack({ id: slug(name), name, files, codes: +document.getElementById('pk-codes').value || 0,
         uses: +document.getElementById('pk-uses').value || 1, expires: document.getElementById('pk-expires').value || null,
-        show: document.getElementById('pk-show').checked ? 'locked' : 'hidden' });
+        show: document.getElementById('pk-show').checked ? 'locked' : 'hidden', end: document.getElementById('pk-end').value.trim() });
       showPackMade(slug(name), name, made);
     } catch (e) {
       toast(e.message || String(e), true);

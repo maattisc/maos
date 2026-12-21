@@ -159,7 +159,7 @@
 
   var codePage = $('code'), codeContent = $('code-content'), codeBusy = false;
   var CODE_ERRORS = {
-    format: 'Ce n\'est pas un code maOS : il ressemble à MAOS-XXXX-XXXX-XXXX.',
+    format: 'Ce n\'est pas un code maOS : il ressemble à XXXX-XXXX-XXXX.',
     unknown: 'Ce code n\'ouvre rien sur cette console.',
     used: 'Ce code a déjà servi.',
     expired: 'Ce code a expiré.',
@@ -171,7 +171,7 @@
     try { locked = JSON.parse(bridge.listLockedPacks()); } catch (e) { /* none */ }
     codeContent.innerHTML = '<div class="code-page">' +
       '<label class="field-label" for="code-input">Le code de la carte ou du message reçu</label>' +
-      '<input class="text-field" id="code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MAOS-XXXX-XXXX-XXXX">' +
+      '<input class="text-field" id="code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
       '<div class="code-actions"><button class="pill-btn" id="code-go"' + (codeBusy ? ' disabled' : '') + '>' + (codeBusy ? 'Vérification…' : 'Activer') + '</button>' +
         (bridge.scanCode ? '<button class="pill-btn" id="code-scan"' + (codeBusy ? ' disabled' : '') + '>Scanner son QR code</button>' : '') + '</div>' +
       (result ? '<p class="code-result' + (bad ? ' bad' : ' ok') + '">' + result + '</p>' : '') +

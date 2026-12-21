@@ -82,7 +82,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 21                       # maos-server update and the web page compare it with GitHub's
+VERSION = 22                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -948,7 +948,8 @@ class AdminHandler(Handler):
         if p == ["api", "packs"]:
             try:
                 codes = create_pack(args.get("id"), args.get("name"), args.get("files") or [], int(args.get("codes") or 0),
-                                    int(args.get("uses") or 1), args.get("expires") or None, args.get("show") or "hidden")
+                                    int(args.get("uses") or 1), args.get("expires") or None, args.get("show") or "hidden",
+                                    args.get("end") or "")
             except (TypeError, ValueError) as e:
                 return self.fail(400, str(e))
             return self.reply(200, {"pack": pack_summary(args["id"]), "codes": codes, "qr": [qr_svg(c) for c in codes]})
@@ -957,7 +958,7 @@ class AdminHandler(Handler):
                 return self.fail(404, "no such pack")
             try:
                 if p[3] == "codes":
-                    codes = new_codes(p[2], int(args.get("count") or 1), int(args.get("uses") or 1))
+                    codes = new_codes(p[2], int(args.get("count") or 1), int(args.get("uses") or 1), args.get("end") or "")
                     return self.reply(200, {"pack": pack_summary(p[2]), "codes": codes, "qr": [qr_svg(c) for c in codes]})
                 revoke_code(p[2], int(args.get("index")))
                 return self.reply(200, {"pack": pack_summary(p[2])})
@@ -1054,7 +1055,7 @@ class AdminHandler(Handler):
 
 # ------------------------------------------------------- Packs and codes ----
 # A pack (.mpack, docs/MPACK.md) gives games and apps, maybe behind a code:
-# MAOS-XXXX-XXXX-XXXX, 12 symbols of Crockford's base32. Only a code's hash is
+# XXXX-XXXX-XXXX, 12 symbols of Crockford's base32 (its end may be chosen). Only a code's hash is
 # kept anywhere: PBKDF2-SHA256 of the normalised code, salt = the pack's id.
 # The same rules in Java (android/.../Codes.java) and in maOS Admin; the
 # test vectors in server/tests/codes.tsv hold them together.
@@ -1066,7 +1067,8 @@ PACK = re.compile(r"^([a-z0-9][a-z0-9-]{0,63})\.mpack$")
 
 def normalize_code(text):
     """The code's 12 symbols, whatever the case, dashes and spaces, O read as
-    0 and I or L as 1 (with or without "MAOS-" in front); None if it is not one."""
+    0 and I or L as 1 (an old card's "MAOS-" in front is still read); None if
+    it is not one."""
     s = re.sub(r"[^0-9A-Za-z]", "", str(text or "")).upper()
     if len(s) == 16 and s[:4] in ("MAOS", "MA0S"):
         s = s[4:]
@@ -1074,10 +1076,28 @@ def normalize_code(text):
     return s if len(s) == 12 and all(c in CODE_ALPHABET for c in s) else None
 
 
-def make_code():
-    """A new code, as people see it."""
-    s = "".join(secrets.choice(CODE_ALPHABET) for _ in range(12))
-    return "MAOS-%s-%s-%s" % (s[:4], s[4:8], s[8:])
+def code_end(text):
+    """The end chosen for a code ("Z3RO", or all 12 symbols): its symbols, read
+    as a code is (O as 0, I and L as 1); ValueError if it cannot end one."""
+    s = re.sub(r"[^0-9A-Za-z]", "", str(text or "")).upper().replace("O", "0").replace("I", "1").replace("L", "1")
+    if len(s) > 12 or any(c not in CODE_ALPHABET for c in s):
+        raise ValueError("a code's end: up to 12 letters and digits, no U")
+    return s
+
+
+def make_code(end=""):
+    """A new code, as people see it: random, or ending with the end chosen."""
+    end = code_end(end)
+    s = "".join(secrets.choice(CODE_ALPHABET) for _ in range(12 - len(end))) + end
+    return "%s-%s-%s" % (s[:4], s[4:8], s[8:])
+
+
+def code_taken(code):
+    """The pack a code already opens, or None (a code chosen whole could be one)."""
+    for pid in pack_ids():
+        if any(code_matches(code, pid, c.get("hash")) for c in (pack_info(pid).get("lock") or {}).get("codes", [])):
+            return pid
+    return None
 
 
 def code_hash(code, pack_id, rounds=CODE_ROUNDS):
@@ -1199,11 +1219,17 @@ def pack_summary(pid):
                                if pid in unlocked_packs(n)) if os.path.isdir(os.path.join(DATA, "consoles")) else []}
 
 
-def new_codes(pid, count, uses):
-    """count new codes for a pack (its lock made if needed): their text, shown once."""
+def new_codes(pid, count, uses, end=""):
+    """count new codes for a pack (its lock made if needed), ending with end
+    if one is chosen: their text, shown once."""
     if not 1 <= int(count) <= 100 or not 1 <= int(uses) <= 1000:
         raise ValueError("1 to 100 codes, used 1 to 1000 times each")
-    made = [make_code() for _ in range(int(count))]
+    end = code_end(end)
+    if len(end) == 12 and int(count) > 1:
+        raise ValueError("a code chosen whole: one code only")
+    made = [make_code(end) for _ in range(int(count))]
+    if len(end) >= 9 and any(code_taken(c) for c in made):    # few random symbols left: it could exist
+        raise ValueError("this code is taken")
     with lock:
         info = pack_info(pid)
         if not info:
@@ -1215,7 +1241,7 @@ def new_codes(pid, count, uses):
     return made
 
 
-def create_pack(pid, name, files, codes=0, uses=1, expires=None, show="hidden"):
+def create_pack(pid, name, files, codes=0, uses=1, expires=None, show="hidden", end=""):
     """A pack made of library packages (they move into it); returns the codes made."""
     if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
         raise ValueError("a pack's id: lowercase letters, digits and dashes")
@@ -1239,11 +1265,12 @@ def create_pack(pid, name, files, codes=0, uses=1, expires=None, show="hidden"):
             os.replace(path, os.path.join(d, f))
         info = {"format": 1, "id": pid, "name": str(name).strip(), "items": [{"file": f} for f in files]}
         if codes:
+            code_end(end)                                     # a wrong end: refused before the pack is made
             info["lock"] = {"codes": [], "show": show}
             if expires:
                 info["lock"]["expires"] = expires
         write_atomic(os.path.join(d, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
-    return new_codes(pid, codes, uses) if codes else []
+    return new_codes(pid, codes, uses, end) if codes else []
 
 
 def add_pack_file(tmp, file):
@@ -2472,11 +2499,11 @@ def cmd_pack(args):
                     print("    code %d: %d/%d%s%s" % (c["index"], len(c["used_by"]), c["uses"],
                           " (" + ", ".join(c["used_by"]) + ")" if c["used_by"] else "", " revoked" if c["revoked"] else ""))
         elif args.what == "create":
-            codes = create_pack(args.id, args.name, args.files, args.codes, args.uses, args.expires, args.show)
+            codes = create_pack(args.id, args.name, args.files, args.codes, args.uses, args.expires, args.show, args.end)
             print("Pack %s made of %s." % (args.id, ", ".join(args.files)))
             print_codes(codes)
         elif args.what == "codes":
-            print_codes(new_codes(args.id, args.count, args.uses))
+            print_codes(new_codes(args.id, args.count, args.uses, args.end))
         elif args.what == "revoke":
             revoke_code(args.id, args.index)
             print("Code %d of %s revoked." % (args.index, args.id))
@@ -2613,11 +2640,13 @@ def main():
     pc.add_argument("--uses", type=int, default=1, help="activations per code, across every console")
     pc.add_argument("--expires", help="last day a code is taken, YYYY-MM-DD")
     pc.add_argument("--show", default="hidden", help="hidden, or locked (a padlock)")
+    pc.add_argument("--end", default="", help="the codes' end, chosen (Z3RO), or a whole code; the rest is random")
     pc.set_defaults(fn=cmd_pack)
     pn = pk.add_parser("codes", help="new codes for a pack")
     pn.add_argument("id")
     pn.add_argument("--count", type=int, default=1)
     pn.add_argument("--uses", type=int, default=1)
+    pn.add_argument("--end", default="", help="the codes' end, chosen (Z3RO), or a whole code; the rest is random")
     pn.set_defaults(fn=cmd_pack)
     pv = pk.add_parser("revoke", help="a code that opens nothing any more")
     pv.add_argument("id")

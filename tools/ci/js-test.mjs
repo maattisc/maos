@@ -30,7 +30,11 @@ for (const line of readFileSync(join(root, 'server/tests/codes.tsv'), 'utf8').sp
   }
 }
 const made = new Set(Array.from({ length: 300 }, makeCode));
-check(made.size === 300 && [...made].every((c) => /^MAOS-[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){2}$/.test(c)), 'made codes');
+check(made.size === 300 && [...made].every((c) => /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){2}$/.test(c)), 'made codes');
+const ended = Array.from({ length: 50 }, () => makeCode('z3ro'));
+check(ended.every((c) => /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-Z3R0$/.test(c)) && new Set(ended).size === 50, 'codes with a chosen end');
+check(makeCode('7KQ2-X9PF-3M8T') === '7KQ2-X9PF-3M8T', 'a code chosen whole');
+check(['ZERU', '7KQ2-X9PF-3M8T-0'].every((e) => { try { makeCode(e); return false; } catch { return true; } }), 'a wrong end refused');
 
 // Zip: round trip, and the known CRC32 of "123456789".
 check(crc32(new TextEncoder().encode('123456789')) === 0xcbf43926, 'crc32');

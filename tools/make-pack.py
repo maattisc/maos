@@ -3,7 +3,7 @@
 together, maybe behind codes. Until maOS Admin does it in the browser.
 
     python3 tools/make-pack.py --id anniversaire-leo --name "Pour l'anniversaire de Léo" \\
-        packages/tetris.mgame packages/zelda.mgame --codes 1 [--uses 1] [--expires 2027-01-31]
+        packages/tetris.mgame packages/zelda.mgame --codes 1 [--uses 1] [--expires 2027-01-31] [--end Z3RO]
         [--show hidden|locked] [--cover cover.png] [--ref game:mario:<sha256>] [--out packages/]
 
 The codes are printed once (with their QR code when qrencode is installed);
@@ -35,7 +35,7 @@ spec.loader.exec_module(server)
 ITEM = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}\.(mgame|mapp)$")
 
 
-def make_pack(pack_id, name, files, refs=(), codes=0, uses=1, expires=None, show="hidden", cover=None, out_dir="."):
+def make_pack(pack_id, name, files, refs=(), codes=0, uses=1, expires=None, show="hidden", cover=None, out_dir=".", end=""):
     """Writes <out_dir>/<pack_id>.mpack; returns (its path, the codes made)."""
     if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pack_id or ""):
         raise ValueError("--id: lowercase letters, digits and dashes")
@@ -60,7 +60,9 @@ def make_pack(pack_id, name, files, refs=(), codes=0, uses=1, expires=None, show
             raise ValueError("--ref: game|app:<id>:<sha256>")
         items.append({"id": m.group(2), "kind": m.group(1), "sha256": m.group(3)})
     info = {"format": 1, "id": pack_id, "name": name, "items": items}
-    made = [server.make_code() for _ in range(codes)]
+    if len(server.code_end(end)) == 12 and codes > 1:
+        raise ValueError("--end: a code chosen whole makes one code only")
+    made = [server.make_code(end) for _ in range(codes)]
     if made:
         lock = {"codes": [{"hash": server.code_hash(c, pack_id), "uses": uses} for c in made], "show": show}
         if expires:
@@ -89,11 +91,12 @@ def main():
     p.add_argument("--uses", type=int, default=1, help="activations allowed per code (per console without a server)")
     p.add_argument("--expires", help="last day a code is taken, YYYY-MM-DD")
     p.add_argument("--show", default="hidden", help="hidden (until the code) or locked (shown with a padlock)")
+    p.add_argument("--end", default="", help="the codes' end, chosen (Z3RO), or a whole code; the rest is random")
     p.add_argument("--cover", help="the pack's picture (PNG)")
     p.add_argument("--out", default="packages", help="folder for the .mpack (default: packages/)")
     a = p.parse_args()
     try:
-        path, codes = make_pack(a.id, a.name, a.files, a.ref, a.codes, a.uses, a.expires, a.show, a.cover, a.out)
+        path, codes = make_pack(a.id, a.name, a.files, a.ref, a.codes, a.uses, a.expires, a.show, a.cover, a.out, a.end)
     except (OSError, ValueError) as e:
         sys.exit(str(e))
     print("Made %s (%d KB)." % (path, os.path.getsize(path) // 1024))

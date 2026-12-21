@@ -7,7 +7,7 @@ Step 4 (maOS Admin) to come.
 Decision entry: `docs/DECISIONS.md`, "Packs and codes; one maOS Admin".
 
 maOS gets a way to give games and apps **unlocked by a code**, like a key on
-Steam: someone types (or scans) `MAOS-7KQ2-X9PF-3M8T` in the Boutique, and a
+Steam: someone types (or scans) `7KQ2-X9PF-3M8T` in the Boutique, and a
 game appears. Three rules shape everything below:
 
 1. **Everything works without a server.** A console alone, set up by cable,
@@ -69,12 +69,20 @@ other packages (`docs/PACKAGES.md`).
 
 ### Codes
 
-`MAOS-XXXX-XXXX-XXXX`: 12 symbols of Crockford's base32 (no I, L, O, U: no
+`XXXX-XXXX-XXXX`: 12 symbols of Crockford's base32 (no I, L, O, U: no
 look-alikes), 60 bits. Typed in any case, with or without dashes or spaces;
-`O` is read as `0`, `I` and `L` as `1`. Made with a secure random source in
-maOS Admin, **shown once** (with its QR code, and a printable card), then
-only its hash is kept. 60 bits behind PBKDF2 cannot be found by trying, even
-with the pack in hand.
+`O` is read as `0`, `I` and `L` as `1` (and an old card's `MAOS-` in front
+is still read: codes had it until 2026-12-21). Made with a secure random
+source in maOS Admin, **shown once** (with its QR code, and a printable
+card), then only its hash is kept. 60 bits behind PBKDF2 cannot be found by
+trying, even with the pack in hand.
+
+**A chosen end** (maOS Admin's "Fin du code", `--end` of `make-pack.py` and
+`maos-server pack create|codes`): the symbols typed end the code, read as a
+code is (`Z3RO` ends it with `Z3R0`), the rest stays random: a game's name
+as the last group, a word to find. 4 symbols chosen leave 40 random bits,
+still out of reach. Typed whole (12 symbols), the code is the one typed:
+one code only, and the server refuses it if a pack already takes it.
 
 The same test vectors (`server/tests/codes.json`: code → normalised →
 hash) check the three implementations: Python (server), JavaScript (maOS
@@ -88,7 +96,7 @@ Admin), Java (console).
   stays in `files/packs/<id>/`, its packages not opened, so they show
   nowhere (or only as a padlock tile if `show` is `locked`).
 - **Boutique › Activer un code**: a field (the console's keyboard) and
-  "Scanner" (`ScanActivity` also reads a code's QR: `MAOS-…`). The console
+  "Scanner" (`ScanActivity` also reads a code's QR). The console
   checks its own locked packs first; if none takes the code and it is
   linked to a server, it asks the server. Unlocked: "Débloqué : Pour
   l'anniversaire de Léo", its packages are opened (or downloaded, for

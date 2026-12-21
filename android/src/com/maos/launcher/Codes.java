@@ -10,7 +10,7 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
 /**
- * The codes of packs (docs/MPACK.md): MAOS-XXXX-XXXX-XXXX, 12 symbols of
+ * The codes of packs (docs/MPACK.md): XXXX-XXXX-XXXX, 12 symbols of
  * Crockford's base32. The console never makes one: it checks a code typed or
  * scanned against the hashes a pack carries (PBKDF2-SHA256 of the normalised
  * code, salt = the pack's id). The same rules as the server's
@@ -27,7 +27,7 @@ final class Codes {
     private Codes() { }
 
     /** The code's 12 symbols whatever the case, dashes and spaces, O read as 0
-     *  and I or L as 1, with or without "MAOS-" in front; null if not a code. */
+     *  and I or L as 1 (an old card's "MAOS-" in front is still read); null if not a code. */
     static String normalize(String text) {
         if (text == null) return null;
         String s = text.replaceAll("[^0-9A-Za-z]", "").toUpperCase(Locale.ROOT);

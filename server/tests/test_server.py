@@ -512,10 +512,18 @@ class CodesTest(unittest.TestCase):
         seen = set()
         for _ in range(200):
             c = m.make_code()
-            self.assertRegex(c, r"^MAOS-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$")
-            self.assertEqual(m.normalize_code(c), c.replace("MAOS-", "").replace("-", ""))
+            self.assertRegex(c, r"^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$")
+            self.assertEqual(m.normalize_code(c), c.replace("-", ""))
             seen.add(c)
         self.assertEqual(len(seen), 200)
+
+    def test_chosen_end(self):
+        ends = {m.make_code("Z3RO")[:9] for _ in range(50)}
+        self.assertTrue(all(m.make_code("z3ro").endswith("-Z3R0") for _ in range(20)))   # read as a code is: O is 0
+        self.assertGreater(len(ends), 45)                                    # the rest stays random
+        self.assertEqual(m.make_code("7KQ2-X9PF-3M8T"), "7KQ2-X9PF-3M8T")    # a whole code, chosen
+        for bad in ("ZERU", "7KQ2-X9PF-3M8T-0", "Z3R0-Z3R0-Z3R0-Z"):
+            self.assertRaises(ValueError, m.make_code, bad)
 
     def test_bad_hashes_never_match(self):
         for stored in ("", "pbkdf2$1000$zz", "sha256$abc", "pbkdf2$1000$" + "0" * 64):
@@ -594,6 +602,19 @@ class ServerPacksTest(ServerCase):
         self.assertEqual(self.redeem(a, codes[0])[0], 200)                         # the same console again: fine
         self.assertEqual(self.redeem(b, codes[0]), (409, {"error": "used"}))      # the limit is across consoles
 
+    def test_code_with_a_chosen_end(self):
+        a = self.console("a")
+        status, _, body = self.owner("POST", "packs", {"id": "noel", "name": "Noël", "files": ["tetris.mgame"], "codes": 1, "end": "z3ro"})
+        code = json.loads(body)["codes"][0]
+        self.assertEqual(status, 200)
+        self.assertRegex(code, r"^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-Z3R0$")
+        self.assertEqual(self.redeem(a, code[:10] + "Z3RO")[0], 200)                # typed with an O: the same code
+        whole = m.new_codes("noel", 1, 1, "4H8N-QW2C-Z3R0")
+        self.assertEqual(whole, ["4H8N-QW2C-Z3R0"])
+        self.assertRaisesRegex(ValueError, "taken", m.new_codes, "noel", 1, 1, "4h8n qw2c z3ro")   # chosen twice
+        self.assertRaisesRegex(ValueError, "one code only", m.new_codes, "noel", 2, 1, "4H8N-QW2C-Z3R1")
+        self.assertEqual(self.owner("POST", "packs/noel/codes", {"count": 1, "end": "ZERU"})[0], 400)
+
     def test_uses_expiry_revoke_unknown(self):
         a, b, c = self.console("a"), self.console("b"), self.console("c")
         codes = m.create_pack("deux", "Deux fois", ["tetris.mgame"], codes=2, uses=2, expires="2099-12-31")
@@ -666,7 +687,7 @@ class ServerPacksTest(ServerCase):
         run = lambda *a: subprocess.run([sys.executable, SERVER] + list(a), env=env, capture_output=True, text=True)
         r = run("pack", "create", "cli", "tetris.mgame", "--name", "En ligne de commande", "--codes", "1")
         self.assertEqual(r.returncode, 0, r.stderr)
-        code = [l.strip() for l in r.stdout.splitlines() if l.strip().startswith("MAOS-")][0]
+        code = [l.strip() for l in r.stdout.splitlines() if re.match(r"^\s*[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$", l)][0]
         self.assertTrue(m.code_matches(code, "cli", m.pack_info("cli")["lock"]["codes"][0]["hash"]))
         self.assertIn("code 0: 0/1", run("pack", "list").stdout)
         self.assertEqual(run("pack", "remove", "cli").returncode, 0)
