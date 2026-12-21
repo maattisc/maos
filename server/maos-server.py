@@ -265,8 +265,11 @@ def read_package(path, file):
         raise ValueError("its %s must have the id %s and a name" % ("game.json" if kind == "game" else "app.json", pid))
     if kind == "game" and info.get("rom") not in names:
         raise ValueError("the game file %s is missing" % info.get("rom"))
-    if kind == "app" and not re.match(r"^https?://", str(info.get("url", ""))):
-        raise ValueError("an app needs an http(s) url")
+    if kind == "app" and info.get("start"):           # the app itself, in its package (web/)
+        if "web/%s" % info["start"] not in names:
+            raise ValueError("its first page web/%s is missing" % info["start"])
+    elif kind == "app" and not re.match(r"^https?://", str(info.get("url", ""))):
+        raise ValueError("an app needs an http(s) url, or its pages in web/ (start)")
     item = {"id": pid, "kind": kind, "file": file, "size": os.path.getsize(path), "name": str(info["name"]), "cover": cover}
     for k in ("platform", "year", "players", "colors", "icon"):
         if k in info:

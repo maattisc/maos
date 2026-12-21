@@ -98,6 +98,34 @@ final class Pads {
     }
 
     /**
+     * A button's name for a game app (docs/CONTROLLERS.md, "In apps"), by
+     * its place: south, east, west, north (Cross, Circle, Square, Triangle on
+     * a DualShock; A, B, X, Y on an Xbox pad), l1, r1, l2, r2, l3, r3, start,
+     * select, and the cross (up, down, left, right). null for the others.
+     */
+    static String appButton(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_BUTTON_A: return "south";
+            case KeyEvent.KEYCODE_BUTTON_B: return "east";
+            case KeyEvent.KEYCODE_BUTTON_X: return "west";
+            case KeyEvent.KEYCODE_BUTTON_Y: return "north";
+            case KeyEvent.KEYCODE_BUTTON_L1: return "l1";
+            case KeyEvent.KEYCODE_BUTTON_R1: return "r1";
+            case KeyEvent.KEYCODE_BUTTON_L2: return "l2";
+            case KeyEvent.KEYCODE_BUTTON_R2: return "r2";
+            case KeyEvent.KEYCODE_BUTTON_THUMBL: return "l3";
+            case KeyEvent.KEYCODE_BUTTON_THUMBR: return "r3";
+            case KeyEvent.KEYCODE_BUTTON_START: return "start";
+            case KeyEvent.KEYCODE_BUTTON_SELECT: return "select";
+            case KeyEvent.KEYCODE_DPAD_UP: return "up";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "down";
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "left";
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "right";
+            default: return null;
+        }
+    }
+
+    /**
      * Turns stick and cross motions into menu words, a held direction
      * repeating (first after 400 ms, then every 130 ms).
      */

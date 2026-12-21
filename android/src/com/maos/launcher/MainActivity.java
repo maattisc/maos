@@ -126,10 +126,23 @@ public class MainActivity extends Activity {
     }
     private final Pads.Repeater padRepeater = new Pads.Repeater(this::padWord);
 
+    // A game app open (Bridge.setAppPad "game"): every button of every
+    // controller goes to it, pressed and released, with its player, as
+    // window.maosAppPad(player, button, pressed) (ui/js/pad.js); home still
+    // goes home, the Android back still leaves.
+    private volatile String appPad = "";   // the open app's controller: "game", or "" for maOS's words
+    private final AppPad gamePad = new AppPad((player, button, pressed) -> {
+        if (web != null) web.evaluateJavascript("window.maosAppPad && window.maosAppPad(" + player + ",'" + button + "'," + pressed + ")", null);
+    });
+    private boolean inGameApp() {
+        return appOpen && "game".equals(appPad);
+    }
+
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
         if (Pads.isPad(event.getSource()) && event.getAction() == MotionEvent.ACTION_MOVE) {
-            padRepeater.motion(event);
+            if (inGameApp()) gamePad.motion(event);
+            else padRepeater.motion(event);
             return true;
         }
         return super.dispatchGenericMotionEvent(event);
@@ -137,6 +150,14 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Pads.isPad(event.getSource()) && event.getKeyCode() != KeyEvent.KEYCODE_BACK && inGameApp()) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) padWord("home");
+            } else {
+                gamePad.key(event);
+            }
+            return true;
+        }
         if (Pads.isPad(event.getSource()) && event.getKeyCode() != KeyEvent.KEYCODE_BACK) {
             String word = Pads.menuWord(event.getKeyCode());
             boolean direction = word != null && (word.equals("up") || word.equals("down") || word.equals("left") || word.equals("right"));
@@ -196,6 +217,14 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
                 return request.isForMainFrame() && !"file".equals(request.getUrl().getScheme());
+            }
+
+            // An app carried in its package (https://<id>.apps.maos.invalid/):
+            // its files, from the console, never from the network (AppPackages).
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest request) {
+                android.webkit.WebResourceResponse r = AppPackages.serve(request.getUrl(), request.getMethod());
+                return r != null ? r : super.shouldInterceptRequest(view, request);
             }
         });
         web.setWebChromeClient(new WebChromeClient());
@@ -394,6 +423,7 @@ public class MainActivity extends Activity {
     /** Load the interface; a new one on trial must say it started (Updater, "Trial"). */
     private void loadUi() {
         appOpen = false;                       // a fresh page has no app open
+        appPad = "";
         web.loadUrl(uiUrl());
         handler.removeCallbacks(trialCheck);
         if (updater.onTrial()) handler.postDelayed(trialCheck, Updater.TRIAL_MS);
@@ -616,7 +646,20 @@ public class MainActivity extends Activity {
         public void setAppOpen(String key, boolean open) {
             if (!allowed(key)) return;
             appOpen = open;
-            if (!open) runOnUiThread(() -> idleAgain());
+            if (!open) {
+                appPad = "";
+                runOnUiThread(() -> { gamePad.reset(); idleAgain(); });
+            }
+        }
+
+        /** The open app's controller (docs/CONTROLLERS.md, "In apps"): "game"
+         *  for every button of every controller; anything else for maOS's
+         *  words (the page passes them to a "menu" app). */
+        @JavascriptInterface
+        public void setAppPad(String key, String mode) {
+            if (!allowed(key)) return;
+            appPad = "game".equals(mode) ? "game" : "";
+            runOnUiThread(() -> { padRepeater.stop(); gamePad.reset(); });
         }
 
         /** Reload maOS, to start a freshly installed version (harmless: no key, so

@@ -296,10 +296,19 @@ class LibraryTest(ServerCase):
             "nogame.mgame": package("nogame", rom="missing.gb", extra={"rom": "absent.gb"}),
             "Bad Name.mgame": package(),
             "noweb.mapp": package("noweb", "No web", "app", extra={"url": "ftp://x"}),
+            "nopage.mapp": package("nopage", "No page", "app", extra={"url": "", "start": "index.html"}),
         }
         for file, data in cases.items():
             self.assertIn(self.owner("PUT", "library/" + file.replace(" ", "%20"), data)[0], (400, 404), file)
         self.assertEqual(m.library_items(), [])
+
+    def test_app_carried_in_its_package(self):
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr("app.json", json.dumps({"id": "mcu", "name": "MCU", "start": "index.html", "pad": "game"}))
+            z.writestr("web/index.html", "<!doctype html>")
+        self.assertEqual(self.owner("PUT", "library/mcu.mapp", b.getvalue())[0], 200)
+        self.assertEqual([(i["id"], i["kind"]) for i in m.library_items()], [("mcu", "app")])
 
     def test_bare_game_wrapped_without_network(self):
         status, _, body = self.owner("PUT", "library/rom/Super%20Jeu.gb?name=Super%20Jeu", b"\x00" * 1024)

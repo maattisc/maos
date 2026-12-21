@@ -236,6 +236,7 @@
     else if (e.state === 'paired') M.showToast('<span>Manette <b>associée</b></span>');
     else if (e.state === 'failed') { M.haptic(30); M.showToast('<span>L\'association n\'a pas marché : réessayer</span>'); }
     if (!page.hidden && currentSection === 'controllers') showSection('controllers');
+    if ((e.state === 'connected' || e.state === 'disconnected') && M.tellAppPads) M.tellAppPads();   // an app's players
   };
 
   // -------------------------------------------------------------- Server ----

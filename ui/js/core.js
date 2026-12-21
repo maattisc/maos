@@ -461,8 +461,14 @@
   // Custom apps of this console (web apps, like the home server's): from
   // their packages (.mapp, docs/PACKAGES.md), on the console like its games,
   // so installed at once and removed from the Bibliothèque; or, the older
-  // way, listed in the console's config ("apps").
+  // way, listed in the console's config ("apps"). A package may carry the
+  // app itself ("start"): the shell serves it at https://<id>.apps.maos.invalid/
+  // (android AppPackages), without Wi-Fi.
   M.APPS_DIR = 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/apps/';
+  M.APPS_HOST = '.apps.maos.invalid';
+  function startUrl(id, start) {
+    return 'https://' + id + M.APPS_HOST + '/' + String(start).split('/').map(encodeURIComponent).join('/');
+  }
   function personalApps(builtIn) {
     if (!M.hasModule('apps')) return [];
     var taken = {};
@@ -471,7 +477,7 @@
       var colors = Array.isArray(a.colors) && a.colors.length === 2 ? a.colors : ['#8fa3bf', '#5b6f8f'];
       var icon = (APP_ICONS[a.icon] || letterIcon(a.name)).replace(/currentColor/g, colors[1]);
       var app = { id: slug(a.id || a.name), name: String(a.name), category: 'Application', open: 'url', url: a.url,
-        colors: colors, icon: icon };
+        colors: colors, icon: icon, pad: a.pad === 'menu' || a.pad === 'game' ? a.pad : '' };
       Object.keys(extra || {}).forEach(function (k) { app[k] = extra[k]; });
       return app;
     }
@@ -481,11 +487,13 @@
       try { packaged = JSON.parse(M.bridge.listApps()) || []; } catch (e) { packaged = []; }
     }
     packaged.forEach(function (a) {
-      if (!a || !a.name || !/^https?:\/\//.test(a.url || '') || taken[a.id]) return;
+      var carried = !!(a && a.start && /^[a-z0-9-]{1,64}$/.test(a.id || ''));   // the app itself is in its package
+      if (!a || !a.name || !(carried || /^https?:\/\//.test(a.url || '')) || taken[a.id]) return;
       var files = a.files || [];
       var dir = M.APPS_DIR + a.id + '/';
       var picture = files.indexOf('icon.svg') !== -1 ? 'icon.svg' : files.indexOf('icon.png') !== -1 ? 'icon.png' : '';
-      var app = make(a, { library: true, appPackage: true });
+      var app = make(a, carried ? { library: true, appPackage: true, carried: true, url: startUrl(a.id, a.start) }
+                                : { library: true, appPackage: true });
       if (picture) app.icon = '<img alt="" src="' + M.esc(dir + picture) + '">';   // its own drawing
       if (files.indexOf('cover.png') !== -1) app.cover = dir + 'cover.png';         // a picture over the whole tile
       taken[app.id] = true;

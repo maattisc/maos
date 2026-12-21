@@ -137,8 +137,10 @@
   }
 
   window.maosPad = function (word) {
-    document.body.classList.add('pad-mode');
     var root = layer();
+    // An app for menus (MCU Visions...): its words, but home (docs/CONTROLLERS.md, "In apps").
+    if (!root && M.openAppPad() === 'menu' && word !== 'home') { M.toApp({ maos: 'pad', word: word }); return; }
+    document.body.classList.add('pad-mode');
     switch (word) {
       case 'up': move(0, -1); break;
       case 'down': move(0, 1); break;
@@ -155,6 +157,15 @@
       case 'home': goHome(); settleSoon(); break;
       case 'menu': if (root === $('home')) { M.openSettings(); settleSoon(); } break;
     }
+  };
+
+  // A game app (shell: every button of every controller, MainActivity):
+  // { maos: 'pad', player: 0-3, button, pressed } to the app. The lock
+  // screen over it still answers the controller as maOS's menus do.
+  var APP_WORDS = { south: 'ok', east: 'back', up: 'up', down: 'down', left: 'left', right: 'right', start: 'menu' };
+  window.maosAppPad = function (player, button, pressed) {
+    if (layer()) { if (pressed && APP_WORDS[button]) window.maosPad(APP_WORDS[button]); return; }
+    M.toApp({ maos: 'pad', player: player, button: button, pressed: !!pressed });
   };
 
   // A finger on the screen: the ring goes away until the controller is used again.

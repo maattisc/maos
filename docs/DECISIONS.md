@@ -4,9 +4,25 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-21 — Apps carried in their package; every button for games (built)
+
+**Decided** (built; `docs/PACKAGES.md`, `docs/CONTROLLERS.md`; UI 0.9.85,
+shell 0.4.68): the proposal below. An app package may carry the app in
+`web/` (`"start"` instead of `"url"`); the shell serves it from the
+console at `https://<id>.apps.maos.invalid/`, and an app asks for the
+controller with `"pad": "menu"` (maOS's words) or `"game"` (every button
+pressed and released, with its player), as messages in its frame.
+**Why** this address: an app served from `file://` would share maOS's
+origin and could read its key (`parent.maosKey`) and use the whole bridge;
+its own `https` origin keeps it apart, gives it its own saves, and
+`.invalid` never reaches the network, even if a request were not answered
+by maOS. Buttons by place (south, east...) rather than by letter, as the
+pads disagree on letters. Home and the Android back stay maOS's, so a game
+never holds the console.
+
 ## 2026-12-21 — Apps carried in their package; every button for games (proposed)
 
-**Proposed** (not built yet; `docs/PACKAGES.md`, `docs/CONTROLLERS.md`):
+**Proposed** (built since: see the entry above; `docs/PACKAGES.md`, `docs/CONTROLLERS.md`):
 an app package (`.mapp`) may carry the web app itself, opened full screen
 from the console, working without Wi-Fi, nothing of it online. And apps
 get the controller: its words for menus, or, for a game, every button
