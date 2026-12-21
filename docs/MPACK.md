@@ -7,7 +7,7 @@ Step 4 (maOS Admin) to come.
 Decision entry: `docs/DECISIONS.md`, "Packs and codes; one maOS Admin".
 
 maOS gets a way to give games and apps **unlocked by a code**, like a key on
-Steam: someone types (or scans) `MAOS-7KQ2-X9PF-3M8T` in the Boutique, and a
+Steam: someone types (or scans) `7KQ2-X9PF-3M8T` in the Boutique, and a
 game appears. Three rules shape everything below:
 
 1. **Everything works without a server.** A console alone, set up by cable,
@@ -69,14 +69,22 @@ other packages (`docs/PACKAGES.md`).
 
 ### Codes
 
-`MAOS-XXXX-XXXX-XXXX`: 12 symbols of Crockford's base32 (no I, L, O, U: no
-look-alikes), 60 bits. Typed in any case, with or without dashes or spaces;
-`O` is read as `0`, `I` and `L` as `1`. Made with a secure random source in
-maOS Admin, **shown once** (with its QR code, and a printable card), then
-only its hash is kept. 60 bits behind PBKDF2 cannot be found by trying, even
-with the pack in hand.
+`XXXX-XXXX-XXXX`: any 12 letters or digits. Typed in any case, with or
+without dashes or spaces; `O` is read as `0`, `I` and `L` as `1` (a code
+opens however it is typed). Whoever makes a pack types its code, or
+"Générer" draws one, like a password: 12 symbols of Crockford's base32 (no
+I, L, O, U: no look-alikes), 60 bits from a secure random source. **Shown
+once** (with its QR code, and a printable card), then only its hash is
+kept; the server refuses a code a pack already takes. A drawn code behind
+PBKDF2 cannot be found by trying, even with the pack in hand; a typed one
+is as strong as what was typed.
 
-The same test vectors (`server/tests/codes.json`: code → normalised →
+One code at a time: a pack is made with its code (or none), and the
+server adds more to it (`maos-server pack code <id> [code]`, maOS Admin's
+"Nouveau code" on the pack's page). `make-pack.py --code [code]` and
+`maos-server pack create … --code [code]`: `--code` alone draws one.
+
+The same test vectors (`server/tests/codes.tsv`: code → normalised →
 hash) check the three implementations: Python (server), JavaScript (maOS
 Admin), Java (console).
 
@@ -88,7 +96,7 @@ Admin), Java (console).
   stays in `files/packs/<id>/`, its packages not opened, so they show
   nowhere (or only as a padlock tile if `show` is `locked`).
 - **Boutique › Activer un code**: a field (the console's keyboard) and
-  "Scanner" (`ScanActivity` also reads a code's QR: `MAOS-…`). The console
+  "Scanner" (`ScanActivity` also reads a code's QR). The console
   checks its own locked packs first; if none takes the code and it is
   linked to a server, it asks the server. Unlocked: "Débloqué : Pour
   l'anniversaire de Léo", its packages are opened (or downloaded, for
@@ -130,7 +138,7 @@ ways to reach a console:
 Screens: **Consoles** (link, last contact, saves with a server), **Jeux et
 apps** (make a `.mgame` from a game file, a `.mapp` from an address: what
 `pack-game.ps1` / `pack-app.ps1` do, in the browser), **Packs et codes**
-(make a pack, its codes, print the cards; deposit it by cable or on the
+(make a pack, its code, print the card; deposit it by cable or on the
 server), **Serveur** (state, alerts; server road only).
 
 Made in the browser: codes (`crypto.getRandomValues`), their hashes

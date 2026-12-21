@@ -54,7 +54,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
 
     static final String EXTRA_URL = "maos_pair_url";
     static final String EXTRA_CODE = "maos_pair_code";
-    /** "code": read a pack's code (MAOS-XXXX-XXXX-XXXX) instead of the server's link. */
+    /** "code": read a pack's code (XXXX-XXXX-XXXX) instead of the server's link. */
     static final String EXTRA_MODE = "maos_scan_mode";
     /** The server's address (https, or this phone for tests) and the code. */
     private static final Pattern LINK = Pattern.compile(
@@ -101,7 +101,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
         hint.setTextColor(0xFF1D2028);
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         codeMode = "code".equals(getIntent().getStringExtra(EXTRA_MODE));
-        hint.setText(codeMode ? "QR code de la carte (MAOS-…)"
+        hint.setText(codeMode ? "QR code de la carte"
                 : "QR code du serveur (maOS Admin : Consoles › Ajouter une console)");
         bar.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
         switchButton = button("Changer de caméra (Y)", v -> switchCamera());
@@ -286,7 +286,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
         if (done) return;
         if (codeMode) {
             if (Codes.normalize(text) == null) {
-                hint.setText("Ce n'est pas un code maOS (MAOS-XXXX-XXXX-XXXX).");
+                hint.setText("Ce n'est pas un code maOS (XXXX-XXXX-XXXX).");
                 return;
             }
             done = true;

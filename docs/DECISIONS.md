@@ -4,6 +4,22 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-21 — A code is what one types, or one drawn
+
+**Decided:** a pack's code is any 12 letters or digits, written
+`XXXX-XXXX-XXXX`. Whoever makes it types it, or "Générer" draws one (as a
+password field would); one code at a time: a pack is made with its code,
+more are added on its page (`maos-server pack code`). Nothing else: no
+`MAOS-` prefix, and a code with it is not read any more (cards printed
+with it: type their 12 symbols, or make new codes); no count of codes to
+draw at once. `O`, `I` and `L` are still read as `0` and `1`, so a code
+opens however it is typed. The server refuses a code a pack already takes.
+Server version 22, UI 0.9.84, shell 0.4.66.
+
+**Why:** the owner's ask: the prefix carried nothing, and a code should be
+what one wants (maPlay's Z3RO ends the code its puzzle gives), simply: a
+field and a button, not options.
+
 ## 2026-12-03 — maOS Admin loads again after a server update
 
 **Decided:** when the server runs a newer version than the page was loaded
