@@ -70,8 +70,8 @@ other packages (`docs/PACKAGES.md`).
 ### Codes
 
 `XXXX-XXXX-XXXX`: any 12 letters or digits. Typed in any case, with or
-without dashes or spaces; `O` is read as `0`, `I` and `L` as `1` (a code
-opens however it is typed). Whoever makes a pack types its code, or
+without dashes or spaces, but its letters and digits exactly as written,
+like a password (`EL0N` is not `ELON`). Whoever makes a pack types its code, or
 "Générer" draws one, like a password: 12 symbols of Crockford's base32 (no
 I, L, O, U: no look-alikes), 60 bits from a secure random source. **Shown
 once** (with its QR code, and a printable card), then only its hash is

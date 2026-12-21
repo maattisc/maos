@@ -4,6 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-21 — A code's letters and digits are exactly as written
+
+**Decided:** `O` is no longer read as `0`, nor `I` or `L` as `1`: a code
+opens only with its letters and digits as written, like a password; the
+case, dashes and spaces stay free. Codes drawn by "Générer" never had those
+letters, so they open as before; a code someone typed with `O`, `I` or `L`
+must be made again. Server version 23, shell 0.4.67.
+
+**Why:** the owner's ask: a code is what one chose, so a puzzle can end on
+`EL0N` and `ELON` not open it; reading look-alikes as one only helped drawn
+codes, which never carry them.
+
 ## 2026-12-21 — A code is what one types, or one drawn
 
 **Decided:** a pack's code is any 12 letters or digits, written
