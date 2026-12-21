@@ -4,6 +4,21 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-21 — The Dock's device: the Raspberry Pi 3B (tested)
+
+**Decided** (`docs/DOCK.md`, "The device"; nothing of maOS built): the
+Raspberry Pi 3B at home becomes the Dock, and the Fire TV Stick is set
+aside. A kiosk (`cage` and Chromium full screen, no desktop) shows a web
+page at 1080p and 60 frames a second, with about 350 MB of memory to
+spare.
+**Why:** the Fire TV Stick Lite (2020) has a dead remote and a Fire OS most
+likely too recent for LineageOS; the Pi was at hand, runs a plain browser
+full screen, and drives HDMI-CEC itself. It gives up its previous job at
+home for it.
+**Still open:** HDMI-CEC on the family TV (the test TV has none); the
+pairing with the server, how the server tells the Dock which page to open
+and the `.mapp` line stay as in "The Dock" below, not built.
+
 ## 2026-12-21 — Family members and unlocks (built)
 
 **Decided** (built; `docs/MEMBERS.md`; server 25, UI 0.9.86, shell
