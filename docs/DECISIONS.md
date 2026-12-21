@@ -4,6 +4,40 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-21 — The Dock (proposed)
+
+**Proposed** (design in `docs/DOCK.md`, not built yet; device to test):
+an optional device plugged into the TV that opens the shared screen of a
+web app itself (a maPlay game's big screen), through the family's server:
+no lag, unlike Miracast. The console stays in hand and becomes the screen
+of the player holding the controller. Docking is a choice in Diffusion
+("Dock" or "Diffusion"), never automatic; switching any time does not stop
+the game. First device to try: the Fire TV Stick at home (LineageOS if its
+firmware allows), else the Raspberry Pi 3B.
+**Why:** the owner wanted the TV without Miracast's lag for the family's
+games; the Redmi Note 7 has no video out by cable.
+**Revisits:** "Orientations" (2026-12-01, no maOS TV), for web screens
+only; retro games stay on Miracast.
+
+## 2026-12-21 — Family members, unlocks and protected apps (proposed)
+
+**Proposed** (design in `docs/MEMBERS.md`, not built yet): with a server,
+maOS, maPlay and their apps form one ecosystem, one role per brick, and
+bricks only talk through the family's server. **Members** (one person of
+the family, made in maOS Admin) to which a console's profiles may be
+linked; optional in every maPlay game. **Unlocks** (member, kind, item,
+from which brick, when), each brick ignoring kinds it does not know (an
+app unlocks an avatar, maOS offers it). **Protected apps**: private content
+kept on the server, given only with a pass (console key, a phone's pass
+from the session's QR code, the Dock's key) by short-lived links.
+**Why:** the owner's MCU, a story game for the family made with maPlay,
+shows pictures of the family that must never be public, and the owner
+wants clean integrations between maOS, maPlay and their apps.
+**Kept:** everything works without a server; a profile not linked to a
+member stays a local profile, as today.
+**Also planned:** the controller passed to apps (`docs/CONTROLLERS.md`),
+with the GameSir G8 Galileo work.
+
 ## 2026-12-21 — A removed console leaves; a pack opens from the list
 
 **Decided** (server version 24): in maOS Admin, "Retirer cette console"
