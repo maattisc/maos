@@ -124,9 +124,11 @@ try {
     await step(p, label + ', server: Vérifier à nouveau', () => p.click('#again'));
     await step(p, label + ', server: Consoles', tab(2));
     await step(p, label + ', server: a console', () => p.click('.row:has-text("salon")'));
-    await step(p, label + ', server: Jeux', tab(3));
+    await step(p, label + ', server: Famille', tab(3));
+    await step(p, label + ', server: a member', () => p.click('.row:has-text("Léa")'));
+    await step(p, label + ', server: Jeux', tab(4));
     await step(p, label + ', server: a pack', () => p.click('.row:has-text("Noël")'));
-    await step(p, label + ', server: Réglages', tab(4));
+    await step(p, label + ', server: Réglages', tab(5));
     await step(p, label + ', server: État again', tab(1));
     await step(p, label + ', server: reload', () => p.reload());
     await ctx.close();

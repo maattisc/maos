@@ -1,6 +1,9 @@
-# Family members, unlocks and protected apps (design, not built yet)
+# Family members, unlocks and protected apps
 
-Status: agreed with the owner (2026-12-21), nothing built yet.
+Status: agreed with the owner (2026-12-21). **Built** (server 25, UI 0.9.86,
+shell 0.4.69): members, avatars, unlocks, a profile linked to a member
+("Built" below). **Not built yet**: phone and Dock passes, short-lived
+links, protected apps; they come with maPlay (step 4), which uses them.
 Decision entry: `docs/DECISIONS.md`, "Family members, unlocks and protected
 apps".
 
@@ -85,18 +88,52 @@ screens holding a valid **pass**.
 - This repository is public: never any private picture or private address
   in it.
 
+## Built
+
+**On the server** (`server/maos-server.py`, its docstring lists the
+routes):
+- `members.json`: `{"id": "m-3fa2c1", "name", "color", "avatar"}`. The
+  colour is one of maOS's profile colours. The id never changes, the name
+  may.
+- `avatars/<id>.png|jpg|webp`: the vault's pictures. A member's own photo
+  has the member's id; others (to unlock) have a name of their own. Only
+  the owner and the family's consoles (their key is their pass) get them;
+  never public, never in a repository.
+- `unlocks.json`: `{"member", "kind", "item", "from", "when"}`, one per
+  member, kind and item. Kinds known today: `avatar` (the item is an
+  avatar's id). A console may write one (`POST /v1/unlocks`, with the
+  brick's name in `from`), so an app on the console can unlock through
+  maOS later.
+
+**In maOS Admin**, the Famille tab: the members (photo, first name,
+colour, the profiles linked to each, on which console), adding one,
+changing their photo (squared and made 512 px in the browser: the vault
+never keeps the original photo), giving them an avatar of the vault,
+taking one back, removing a member (their photo and unlocks go with
+them; their profiles stay, without a member). Below, the vault's avatars
+to unlock.
+
+**On the console**: with each backup (and when the profile editor
+opens), the shell copies the family to `files/members/` (`family.json`,
+`avatars/`), so a linked profile shows its member's picture even without
+Wi-Fi. A console that leaves its server forgets them. In the profile
+editor, the admin links the profile to a member (Membre de la famille); a
+linked profile then picks the picture its member wears (Avatar: their
+photo, the avatars unlocked for them, or the initial), for every console.
+The profiles sent to the server carry their member, so maOS Admin shows
+who is linked where.
+
 ## To check
 
-- How maOS opens a `.mapp` (in a frame of maOS's page?), and what that
-  means for the pass.
-- The exact routes on the server, the format of the pass and of an unlock.
+- The format of the phone's pass (from the session's QR code) and of the
+  short-lived links, with maPlay.
 
 ## Steps
 
 1. This document and its decision entry, agreed.
-2. Server: members, unlocks, passes, short-lived links (maOS Admin:
-   "Membres de la famille").
-3. Console: link a profile to a member, protected apps, avatars from
-   unlocks.
-4. maPlay: members as an option in every game; the vault's links for
-   private pictures.
+2. Server: members, unlocks (maOS Admin: Famille). **Built.** Passes and
+   short-lived links: with step 4.
+3. Console: link a profile to a member, avatars from unlocks. **Built.**
+   Protected apps: with step 4.
+4. maPlay: members as an option in every game; phone and Dock passes,
+   the vault's short-lived links for private pictures, protected apps.

@@ -36,7 +36,7 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles/<console>/saves/<profile>/<file>
     consoles/<console>/previous/...  the copy each upload replaced
     consoles/<console>/deleted/...   saves deleted on the console
-    consoles/<console>/profiles.json the console's profiles (names, colours)
+    consoles/<console>/profiles.json the console's profiles (names, colours, the member each is)
     consoles/<console>/seen.json     {"seen": last call, "upload": last save received} (ISO, with offset)
     notify.json, check-state.json    where alerts go; the problems the last alert told
     admin.json                       the web page: on/off, one-time links and sessions (hashed)
@@ -44,6 +44,8 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     packs/<id>/                      a pack: pack.json (code hashes), its packages, uses.json
     consoles/<console>/unlocked.json the packs this console opened with a code
     library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
+    members.json, unlocks.json       the family's members and what they unlocked (docs/MEMBERS.md)
+    avatars/<id>.png|jpg|webp        the vault's pictures (members' faces): owner and consoles only
 
 API, every call with "Authorization: Bearer <key>":
     POST   /v1/pair  (no key)              body {"code"}: a pairing code (QR) -> {"console", "key"}
@@ -60,6 +62,16 @@ API, every call with "Authorization: Bearer <key>":
                                            "platform", "year", "players", "colors", "icon", "cover"}]}
     GET    /v1/library/<file>              the package
     GET    /v1/library/<file>/cover        its cover.png
+    GET    /v1/members                     the family: {"members", "unlocks", "avatars": [{"id", "size", "mtime"}]}
+    GET    /v1/avatars/<id>                a picture of the family (worn, a member's own, or unlocked)
+    POST   /v1/unlocks                     body {"member", "kind", "item", "from"}: an unlock given by a brick
+    POST   /v1/members/<id>/avatar         body {"avatar"}: one of the member's avatars, or null
+
+The owner's routes for the family (and maOS Admin's, under /admin/api/):
+GET members (with the consoles' linked profiles), POST members {name, color},
+POST members/<id> {name, color, avatar}, DELETE members/<id>; PUT, GET and
+DELETE avatars/<id> (a PNG, JPEG or WebP, 4 MB at most); POST unlocks
+{member, kind, item} and unlocks/remove.
 """
 
 import argparse
@@ -82,7 +94,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 24                       # maos-server update and the web page compare it with GitHub's
+VERSION = 25                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -591,6 +603,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(os.path.getsize(path)))
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if self.command == "HEAD":
             return
@@ -666,6 +679,11 @@ class Handler(BaseHTTPRequestHandler):
         console, parts = r
         if parts == ["hello"]:
             return self.reply(200, {"console": console})
+        if parts == ["members"]:                # the family (docs/MEMBERS.md)
+            return self.reply(200, family(False))
+        if len(parts) == 2 and parts[0] == "avatars":
+            path, kind = avatar_path(parts[1]) if parts[1] in family_avatar_ids() else (None, None)
+            return self.send_file(path, kind) if path else self.fail(404, "no such avatar")
         if self.library_get(parts, console):
             return
         if parts == ["saves"]:
@@ -748,6 +766,251 @@ class Handler(BaseHTTPRequestHandler):
                 os.makedirs(os.path.dirname(gone), exist_ok=True)
                 os.replace(f, gone)
         return self.reply(200, {"ok": True})
+
+
+# ------------------------------------------------------- Family members ----
+# docs/MEMBERS.md. A member is one person of the family, the same on every
+# console: made by the owner in maOS Admin (Famille), to which a console's
+# profiles may be linked. Avatars are the vault's pictures (faces: private),
+# given only to the owner and to the family's consoles (their key is their
+# pass). An unlock: a member, a kind (avatar...), an item, the brick that gave
+# it, when; each brick ignores the kinds it does not know.
+#
+#   members.json   {"members": [{"id", "name", "color", "avatar": <avatar id> or null, "created"}]}
+#   avatars/<id>.png|jpg|webp
+#   unlocks.json   {"unlocks": [{"member", "kind", "item", "from", "when"}]}
+
+MEMBER_COLORS = ("blue", "pink", "orange", "green", "purple", "red", "teal", "black")   # maOS's profile colours
+ITEM = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")        # a member's or avatar's id, an unlock's kind and item
+BRICK = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")       # which brick gave an unlock: maos, admin, mcu-visions...
+MAX_AVATAR = 4 * 1024 * 1024
+AVATAR_TYPES = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
+
+
+def members_file():
+    return os.path.join(DATA, "members.json")
+
+
+def unlocks_file():
+    return os.path.join(DATA, "unlocks.json")
+
+
+def avatars_dir():
+    return os.path.join(DATA, "avatars")
+
+
+def read_members():
+    return [x for x in read_json(members_file(), {}).get("members", []) if isinstance(x, dict) and ITEM.match(str(x.get("id", "")))]
+
+
+def write_private(path, value):
+    write_atomic(path, json.dumps(value, indent=2, ensure_ascii=False).encode("utf-8"))
+    os.chmod(path, 0o600)
+
+
+def read_unlocks():
+    return [u for u in read_json(unlocks_file(), {}).get("unlocks", []) if isinstance(u, dict)]
+
+
+def member_by_id(mid):
+    return next((x for x in read_members() if x["id"] == mid), None)
+
+
+def avatar_path(aid):
+    """(path, type) of an avatar, or (None, None)."""
+    if not ITEM.match(aid or ""):
+        return None, None
+    for ext, kind in AVATAR_TYPES.items():
+        path = os.path.join(avatars_dir(), "%s.%s" % (aid, ext))
+        if os.path.isfile(path):
+            return path, kind
+    return None, None
+
+
+def avatar_ext(data):
+    """png, jpg or webp from a picture's first bytes; None for anything else."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def avatar_list(ids=None):
+    """[{"id", "size", "mtime"}]: the avatars (only those in ids, if given)."""
+    out = []
+    root = avatars_dir()
+    for f in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        aid, _, ext = f.rpartition(".")
+        if ext in AVATAR_TYPES and ITEM.match(aid) and (ids is None or aid in ids):
+            st = os.stat(os.path.join(root, f))
+            out.append({"id": aid, "size": st.st_size, "mtime": st.st_mtime_ns // 1_000_000})
+    return out
+
+
+def clean_name(name):
+    name = " ".join(str(name or "").split())
+    if not 1 <= len(name) <= 24:
+        raise ValueError("a first name: 1 to 24 letters")
+    return name
+
+
+def add_member(name, color):
+    name = clean_name(name)
+    if color not in MEMBER_COLORS:
+        raise ValueError("a colour: " + ", ".join(MEMBER_COLORS))
+    with lock:
+        members = read_members()
+        if any(x["name"].casefold() == name.casefold() for x in members):
+            raise ValueError("%s is already a member" % name)
+        mid = None
+        while not mid or any(x["id"] == mid for x in members) or avatar_path(mid)[0]:
+            mid = "m-" + secrets.token_hex(3)
+        member = {"id": mid, "name": name, "color": color, "avatar": None,
+                  "created": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
+        write_private(members_file(), {"members": members + [member]})
+    return member
+
+
+def update_member(mid, args):
+    """Changes what args gives: name, color, avatar (an avatar's id, or null)."""
+    with lock:
+        members = read_members()
+        member = next((x for x in members if x["id"] == mid), None)
+        if not member:
+            raise KeyError("no such member")
+        if "name" in args:
+            name = clean_name(args["name"])
+            if any(x["id"] != mid and x["name"].casefold() == name.casefold() for x in members):
+                raise ValueError("%s is already a member" % name)
+            member["name"] = name
+        if "color" in args:
+            if args["color"] not in MEMBER_COLORS:
+                raise ValueError("a colour: " + ", ".join(MEMBER_COLORS))
+            member["color"] = args["color"]
+        if "avatar" in args:
+            if args["avatar"] is not None and not avatar_path(str(args["avatar"]))[0]:
+                raise ValueError("no such avatar")
+            member["avatar"] = args["avatar"]
+        write_private(members_file(), {"members": members})
+    return member
+
+
+def remove_member(mid):
+    """The member, their unlocks and their own avatar (the one named after them) go."""
+    with lock:
+        members = read_members()
+        if not any(x["id"] == mid for x in members):
+            raise KeyError("no such member")
+        write_private(members_file(), {"members": [x for x in members if x["id"] != mid]})
+        write_private(unlocks_file(), {"unlocks": [u for u in read_unlocks() if u.get("member") != mid]})
+    remove_avatar(mid)
+
+
+def save_avatar(aid, data):
+    if not ITEM.match(aid or ""):
+        raise ValueError("an avatar's id: lowercase letters, digits and -")
+    ext = avatar_ext(data or b"")
+    if not ext:
+        raise ValueError("a picture: PNG, JPEG or WebP")
+    with lock:
+        for other in AVATAR_TYPES:
+            old = os.path.join(avatars_dir(), "%s.%s" % (aid, other))
+            if other != ext and os.path.exists(old):
+                os.remove(old)
+        path = os.path.join(avatars_dir(), "%s.%s" % (aid, ext))
+        write_atomic(path, data)
+        os.chmod(path, 0o600)
+    return {"id": aid, "size": len(data)}
+
+
+def remove_avatar(aid):
+    """False when there was none. Members wearing it wear none."""
+    path, _ = avatar_path(aid)
+    if not path:
+        return False
+    with lock:
+        os.remove(path)
+        members = read_members()
+        if any(x.get("avatar") == aid for x in members):
+            for x in members:
+                if x.get("avatar") == aid:
+                    x["avatar"] = None
+            write_private(members_file(), {"members": members})
+    return True
+
+
+def add_unlock(member, kind, item, brick):
+    """The unlock (the earlier one when it was there already)."""
+    if not member_by_id(member):
+        raise KeyError("no such member")
+    if not ITEM.match(kind or "") or not ITEM.match(item or ""):
+        raise ValueError("kind and item: lowercase letters, digits and -")
+    if not BRICK.match(brick or ""):
+        raise ValueError("from: lowercase letters, digits and -")
+    with lock:
+        unlocks = read_unlocks()
+        for u in unlocks:
+            if (u.get("member"), u.get("kind"), u.get("item")) == (member, kind, item):
+                return u
+        u = {"member": member, "kind": kind, "item": item, "from": brick,
+             "when": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
+        write_private(unlocks_file(), {"unlocks": unlocks + [u]})
+    return u
+
+
+def remove_unlock(member, kind, item):
+    with lock:
+        unlocks = read_unlocks()
+        left = [u for u in unlocks if (u.get("member"), u.get("kind"), u.get("item")) != (member, kind, item)]
+        if len(left) == len(unlocks):
+            return False
+        write_private(unlocks_file(), {"unlocks": left})
+    return True
+
+
+def may_wear(mid, aid):
+    """A member may wear their own avatar (named after them), the one they
+    wear now, and the avatars unlocked for them."""
+    member = member_by_id(mid)
+    if not member or not avatar_path(aid)[0]:
+        return False
+    return aid in (mid, member.get("avatar")) or any(
+        (u.get("member"), u.get("kind"), u.get("item")) == (mid, "avatar", aid) for u in read_unlocks())
+
+
+def family_avatar_ids():
+    """The avatars a console may have: worn, a member's own, or unlocked."""
+    members = read_members()
+    ids = {x["avatar"] for x in members if x.get("avatar")} | {x["id"] for x in members}
+    ids |= {u.get("item") for u in read_unlocks() if u.get("kind") == "avatar"}
+    return ids
+
+
+def member_profiles():
+    """The consoles' profiles linked to a member: [{"console", "profile", "name", "member"}]."""
+    out = []
+    croot = os.path.join(DATA, "consoles")
+    for c in sorted(os.listdir(croot)) if os.path.isdir(croot) else []:
+        if not CONSOLE.match(c):
+            continue
+        for p in read_json(os.path.join(croot, c, "profiles.json"), []):
+            if isinstance(p, dict) and isinstance(p.get("member"), str):
+                out.append({"console": c, "profile": p.get("id"), "name": p.get("name"), "member": p["member"]})
+    return out
+
+
+def family(owner):
+    """What maOS Admin's Famille shows (owner), or what a console gets."""
+    members = read_members()
+    known = {x["id"] for x in members}
+    unlocks = [u for u in read_unlocks() if u.get("member") in known]
+    if owner:
+        return {"members": members, "unlocks": unlocks, "avatars": avatar_list(), "profiles": member_profiles(),
+                "colors": list(MEMBER_COLORS)}
+    return {"members": members, "unlocks": unlocks, "avatars": avatar_list(family_avatar_ids())}
 
 
 # ------------------------------------------------------------- Consoles ----
@@ -917,6 +1180,11 @@ class AdminHandler(Handler):
             return
         if p == ["api", "consoles"]:
             return self.reply(200, consoles_summary())
+        if p == ["api", "members"]:
+            return self.reply(200, family(True))
+        if len(p) == 3 and p[:2] == ["api", "avatars"]:
+            path, kind = avatar_path(p[2])
+            return self.send_file(path, kind) if path else self.fail(404, "no such avatar")
         if p == ["api", "packs"]:
             return self.reply(200, [pack_summary(pid) for pid in pack_ids()])
         if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "files":
@@ -954,6 +1222,23 @@ class AdminHandler(Handler):
                 return self.reply(200, {"name": args.get("name"), "key": add_console(args.get("name"))})
             except ValueError as e:
                 return self.fail(400, str(e))
+        # The family (docs/MEMBERS.md): a new member; a member changed; unlocks given or taken back.
+        if not isinstance(args, dict):
+            return self.fail(400, "JSON body")
+        try:
+            if p == ["api", "members"]:
+                return self.reply(200, add_member(args.get("name"), args.get("color")))
+            if len(p) == 3 and p[:2] == ["api", "members"]:
+                return self.reply(200, update_member(p[2], {k: args[k] for k in ("name", "color", "avatar") if k in args}))
+            if p == ["api", "unlocks"]:
+                return self.reply(200, add_unlock(args.get("member"), args.get("kind"), args.get("item"), "admin"))
+            if p == ["api", "unlocks", "remove"]:
+                ok = remove_unlock(args.get("member"), args.get("kind"), args.get("item"))
+                return self.reply(200 if ok else 404, {"ok": ok})
+        except KeyError as e:
+            return self.fail(404, e.args[0])
+        except (TypeError, ValueError) as e:
+            return self.fail(400, str(e))
         # Packs (docs/MPACK.md): made of library packages; new codes; a code revoked.
         # The codes are answered once, with their QR codes, and kept nowhere.
         if p == ["api", "packs"]:
@@ -997,6 +1282,14 @@ class AdminHandler(Handler):
             except ValueError as e:
                 return self.fail(404, str(e))
             return self.reply(200, {"ok": True})
+        if len(p) == 3 and p[:2] == ["api", "members"]:
+            try:
+                remove_member(p[2])
+            except KeyError as e:
+                return self.fail(404, e.args[0])
+            return self.reply(200, {"ok": True})
+        if len(p) == 3 and p[:2] == ["api", "avatars"]:
+            return self.reply(200, {"ok": True}) if remove_avatar(p[2]) else self.fail(404, "no such avatar")
         if len(p) == 3 and p[:2] == ["api", "packs"]:
             try:
                 remove_pack(p[2])
@@ -1020,6 +1313,15 @@ class AdminHandler(Handler):
         if not self.allowed(True):
             return
         p = self.parts()
+        if len(p) == 3 and p[:2] == ["api", "avatars"]:     # a picture into the vault (a member's face)
+            data = self.body(MAX_AVATAR)
+            if data is None:
+                self.close_connection = True
+                return self.fail(413, "a picture of 4 MB at most")
+            try:
+                return self.reply(200, save_avatar(p[2], data))
+            except ValueError as e:
+                return self.fail(400, str(e))
         rom = len(p) == 4 and p[:3] == ["api", "library", "rom"] and os.path.splitext(p[3])[1].lower() in set(PLATFORMS) | {".zip"}
         if not rom and (len(p) != 3 or p[:2] != ["api", "library"] or not (PACKAGE.match(p[2]) or PACK.match(p[2]))):
             self.close_connection = True
@@ -1738,7 +2040,34 @@ class PublicHandler(AdminHandler):
             return self.pair()
         if self.path.split("?", 1)[0] == "/v1/redeem":
             return self.redeem()
+        if self.path.startswith("/v1/"):
+            return self.console_post()
         return self.web("POST") if self.web_path() else self.fail(404, "not found")
+
+    def console_post(self):
+        """A console gives an unlock, or changes the avatar a member wears
+        (one of theirs: docs/MEMBERS.md)."""
+        r = self.route()
+        if not r:
+            return
+        console, parts = r
+        args = self.json_body()
+        if args is None:
+            return self.fail(400, "JSON body")
+        try:
+            if parts == ["unlocks"]:
+                return self.reply(200, add_unlock(args.get("member"), args.get("kind"), args.get("item"),
+                                                  args.get("from") or "maos"))
+            if len(parts) == 3 and parts[0] == "members" and parts[2] == "avatar":
+                aid = args.get("avatar")
+                if aid is not None and not may_wear(parts[1], str(aid)):
+                    return self.fail(403, "not one of this member's avatars")
+                return self.reply(200, update_member(parts[1], {"avatar": aid}))
+        except KeyError as e:
+            return self.fail(404, e.args[0])
+        except (TypeError, ValueError) as e:
+            return self.fail(400, str(e))
+        self.fail(404, "not found")
 
     def redeem(self):
         """A console gives a pack's code (Bibliothèque › Activer un code)."""

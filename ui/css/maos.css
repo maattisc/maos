@@ -165,6 +165,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   font-size: var(--fs-s);
   font-weight: 600;
 }
+.avatar { overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }   /* a family member's picture (docs/MEMBERS.md) */
 .avatar.small { width: 6.4vh; height: 6.4vh; min-width: 0; min-height: 0; font-size: 2.9vh; }
 .avatar.big { width: 26vh; height: 26vh; font-size: 11vh; }
 .avatar.huge { width: 46vh; height: 46vh; font-size: 20vh; box-shadow: var(--tile-shadow); }
@@ -1082,6 +1084,24 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .swatches { gap: var(--s3); }
 .swatch:active { transform: scale(0.9); }
 .swatch.selected { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
+
+/* The profile editor's family rows: its member, the picture it wears. */
+.member-choices { display: flex; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s5); padding: var(--s2) 0 0 6px; }
+.member-choice {
+  width: 8vh;
+  height: 8vh;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-3);
+  font-size: 3.6vh;
+  font-weight: 600;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.member-choice .avatar { width: 100%; height: 100%; min-width: 0; min-height: 0; font-size: 3.6vh; }
+.member-choice.none { border: 2px dashed var(--text-3); }
+.member-choice:active { transform: scale(0.9); }
+.member-choice.selected { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
 
 /* Settings rows that open something (profiles). */
 .row-button { cursor: pointer; }

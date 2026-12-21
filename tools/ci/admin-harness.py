@@ -3,8 +3,8 @@
 
     python3 tools/ci/admin-harness.py <data dir> <port>
 
-Two consoles (one never seen), two games, a pack with codes, an update
-available; no network (GitHub and the games database are never asked).
+Two consoles (one never seen), two games, a pack with codes, the family
+(two members, a photo, an avatar unlocked), an update available; no network (GitHub and the games database are never asked).
 Prints the one-time login link, then serves until killed.
 """
 import importlib.util
@@ -41,6 +41,14 @@ m.write_atomic(os.path.join(m.console_dir("salon"), "saves", "leo", "zelda.srm")
 m.note_seen("salon", upload=True)
 m.create_pack("noel", "La surprise de Noël", ["tetris.mgame"], m.make_code())
 m.add_code("noel", m.make_code())
+mattis = m.add_member("Mattis", "blue")["id"]
+lea = m.add_member("Léa", "pink")["id"]
+m.save_avatar(mattis, m.maos_icon(64, False))
+m.update_member(mattis, {"avatar": mattis})
+m.save_avatar("heros", m.maos_icon(64, True))
+m.add_unlock(lea, "avatar", "heros", "admin")
+m.write_atomic(os.path.join(m.console_dir("salon"), "profiles.json"),
+               json.dumps([{"id": "leo", "name": "Léo", "color": "pink", "member": lea}]).encode("utf-8"))
 
 m.PublicHandler.log_message = lambda *a: None       # quiet: the test prints its own lines
 server = ThreadingHTTPServer(("127.0.0.1", port), m.PublicHandler)

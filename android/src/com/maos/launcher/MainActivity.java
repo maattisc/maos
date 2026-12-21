@@ -843,6 +843,25 @@ public class MainActivity extends Activity {
             return allowed(key) && controllers.forget(address);
         }
 
+        /** The family (docs/MEMBERS.md) as this console has it from its server:
+         *  members, unlocks, avatars (Backup.family). "{}" without a server. */
+        @JavascriptInterface
+        public String getFamily(String key) {
+            return allowed(key) ? backup.family() : "{}";
+        }
+
+        /** Ask the server for the family now: maosServerEvent {"family": true} when it changed. */
+        @JavascriptInterface
+        public void refreshFamily(String key) {
+            if (allowed(key)) backup.familyAsync();
+        }
+
+        /** A member wears one of their avatars ("" for none): on the server, for every console. */
+        @JavascriptInterface
+        public void setMemberAvatar(String key, String member, String avatar) {
+            if (allowed(key)) backup.setMemberAvatarAsync(member == null ? "" : member, avatar == null ? "" : avatar);
+        }
+
         /** This console's custom apps, from their packages (AppPackages), as JSON. */
         @JavascriptInterface
         public String listApps() {

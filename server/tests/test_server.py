@@ -153,6 +153,111 @@ class ServerCase(unittest.TestCase):
         return call(method, self.pub + "/admin/api/" + path, body, h)
 
 
+# ----------------------------------------------------------------- Family ----
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+
+
+class FamilyTest(ServerCase):
+    def member(self, name="Mattis", color="blue"):
+        status, _, body = self.owner("POST", "members", {"name": name, "color": color})
+        self.assertEqual(status, 200, body)
+        return json.loads(body)
+
+    def test_members_made_changed_removed(self):
+        a = self.member()
+        self.assertRegex(a["id"], r"^m-[0-9a-f]{6}$")
+        self.assertEqual(self.owner("POST", "members", {"name": "mattis", "color": "red"})[0], 400)   # same name
+        self.assertEqual(self.owner("POST", "members", {"name": "Léa", "color": "gold"})[0], 400)      # not a colour
+        self.assertEqual(self.owner("POST", "members", {"name": "", "color": "red"})[0], 400)
+        self.assertEqual(self.owner("POST", "members", {"name": "Léa"}, change=False)[0], 403)
+        status, _, body = self.owner("POST", "members/" + a["id"], {"name": "  Mattis   C. ", "color": "teal"})
+        self.assertEqual((status, json.loads(body)["name"], json.loads(body)["color"]), (200, "Mattis C.", "teal"))
+        self.assertEqual(self.owner("POST", "members/m-nobody", {"name": "X"})[0], 404)
+        fam = json.loads(self.owner("GET", "members", change=False)[2])
+        self.assertEqual([x["name"] for x in fam["members"]], ["Mattis C."])
+        self.assertEqual(os.stat(os.path.join(self.data, "members.json")).st_mode & 0o777, 0o600)
+        self.assertEqual(self.owner("DELETE", "members/" + a["id"])[0], 200)
+        self.assertEqual(self.owner("DELETE", "members/" + a["id"])[0], 404)
+
+    def test_avatars_in_the_vault(self):
+        a = self.member()
+        self.assertEqual(self.owner("PUT", "avatars/" + a["id"], b"<svg/>")[0], 400)     # not a picture
+        self.assertEqual(self.owner("PUT", "avatars/" + a["id"], PNG)[0], 200)
+        self.assertEqual(self.owner("PUT", "avatars/" + a["id"], JPEG)[0], 200)        # replaces it
+        self.assertEqual(sorted(os.listdir(os.path.join(self.data, "avatars"))), [a["id"] + ".jpg"])
+        self.assertEqual(self.owner("POST", "members/" + a["id"], {"avatar": "missing"})[0], 400)
+        self.assertEqual(self.owner("POST", "members/" + a["id"], {"avatar": a["id"]})[0], 200)
+        status, headers, body = self.owner("GET", "avatars/" + a["id"], change=False)
+        self.assertEqual((status, headers["Content-Type"], body), (200, "image/jpeg", JPEG))
+        self.assertEqual(self.owner("DELETE", "avatars/" + a["id"])[0], 200)
+        fam = json.loads(self.owner("GET", "members", change=False)[2])
+        self.assertIsNone(fam["members"][0]["avatar"])                                  # worn no more
+        self.assertEqual(self.owner("PUT", "avatars/../x", PNG)[0], 404)
+
+    def test_unlocks(self):
+        a = self.member()
+        u = {"member": a["id"], "kind": "avatar", "item": "hero"}
+        self.assertEqual(self.owner("POST", "unlocks", dict(u, member="m-nobody"))[0], 404)
+        self.assertEqual(self.owner("POST", "unlocks", dict(u, kind="Bad Kind"))[0], 400)
+        status, _, body = self.owner("POST", "unlocks", u)
+        self.assertEqual((status, json.loads(body)["from"]), (200, "admin"))
+        self.owner("POST", "unlocks", u)                                                # once only
+        fam = json.loads(self.owner("GET", "members", change=False)[2])
+        self.assertEqual(len(fam["unlocks"]), 1)
+        self.assertEqual(self.owner("POST", "unlocks/remove", u)[0], 200)
+        self.assertEqual(self.owner("POST", "unlocks/remove", u)[0], 404)
+        self.owner("POST", "unlocks", u)
+        self.owner("PUT", "avatars/" + a["id"], PNG)
+        self.owner("DELETE", "members/" + a["id"])                                      # their unlocks and own avatar go
+        fam = json.loads(self.owner("GET", "members", change=False)[2])
+        self.assertEqual((fam["members"], fam["unlocks"], fam["avatars"]), ([], [], []))
+
+    def test_console_sees_the_family_with_its_key(self):
+        key = self.console()
+        a, b = self.member(), self.member("Léa", "pink")
+        self.owner("PUT", "avatars/" + a["id"], PNG)
+        self.owner("PUT", "avatars/hero", JPEG)
+        self.owner("PUT", "avatars/secret", PNG)                                        # nobody's: not for consoles
+        self.assertEqual(self.v1("GET", "members", "wrong")[0], 401)
+        self.assertEqual(call("GET", self.pub + "/v1/avatars/" + a["id"])[0], 401)
+        fam = json.loads(self.v1("GET", "members", key)[2])
+        self.assertEqual([x["name"] for x in fam["members"]], ["Mattis", "Léa"])
+        self.assertEqual([x["id"] for x in fam["avatars"]], [a["id"]])
+        self.assertNotIn("profiles", fam)
+        self.assertEqual(self.v1("GET", "avatars/" + a["id"], key)[2], PNG)
+        self.assertEqual(self.v1("GET", "avatars/secret", key)[0], 404)
+        # A console gives an unlock (from a brick); the member may then wear it.
+        self.assertEqual(self.v1("POST", "members/%s/avatar" % b["id"], key, {"avatar": "hero"})[0], 403)
+        status, _, body = self.v1("POST", "unlocks", key, {"member": b["id"], "kind": "avatar", "item": "hero", "from": "mcu"})
+        self.assertEqual((status, json.loads(body)["from"]), (200, "mcu"))
+        self.assertEqual(self.v1("GET", "avatars/hero", key)[2], JPEG)
+        self.assertEqual(self.v1("POST", "members/%s/avatar" % b["id"], key, {"avatar": "hero"})[0], 200)
+        self.assertEqual(self.v1("POST", "members/%s/avatar" % b["id"], key, {"avatar": "secret"})[0], 403)
+        self.assertEqual(self.v1("POST", "members/%s/avatar" % b["id"], key, {"avatar": None})[0], 200)
+        self.assertEqual(self.v1("POST", "members/%s/avatar" % a["id"], key, {"avatar": a["id"]})[0], 200)   # their own
+        self.assertEqual(self.v1("POST", "unlocks", key, {"member": "m-nobody", "kind": "badge", "item": "x"})[0], 404)
+        self.assertEqual(self.v1("POST", "nothing", key, {})[0], 404)
+
+    def test_linked_profiles_shown_to_the_owner(self):
+        key = self.console()
+        a = self.member()
+        self.v1("PUT", "profiles", key, [{"id": "p1", "name": "Mattis", "color": "blue", "member": a["id"]},
+                                         {"id": "p2", "name": "Invité", "color": "red"}])
+        fam = json.loads(self.owner("GET", "members", change=False)[2])
+        self.assertEqual(fam["profiles"], [{"console": "salon", "profile": "p1", "name": "Mattis", "member": a["id"]}])
+
+    def test_web_page_reaches_the_family(self):
+        c = self.sign_in()
+        m.write_web(dict(m.read_web(), enabled=True))
+        self.assertEqual(self.web("POST", "members", {"name": "Mattis", "color": "blue"}, cookie=c)[0], 200)
+        self.assertEqual(self.web("POST", "members", {"name": "Léa", "color": "blue"})[0], 401)
+        fam = json.loads(self.web("GET", "members", cookie=c, change=False)[2])
+        self.assertEqual(len(fam["members"]), 1)
+        self.assertEqual(self.web("PUT", "avatars/" + fam["members"][0]["id"], PNG, cookie=c)[0], 200)
+
+
 # --------------------------------------------------------------- Consoles ----
 
 class ConsolesTest(ServerCase):

@@ -44,8 +44,15 @@ import org.json.JSONObject;
  * Restore (on demand, admin): every save the server has and the console
  * does not is downloaded; nothing on the console is ever overwritten.
  *
+ * The family (docs/MEMBERS.md): the server's members, their unlocks and
+ * their avatars (faces, kept in the server's vault) are copied to the
+ * console with each backup or when asked (familyAsync): files/members/,
+ * family.json and avatars/<id>.<png|jpg|webp>. A console that leaves its
+ * server forgets them.
+ *
  * Events to the interface as window.maosServerEvent(json): the state()
- * JSON, plus "profiles" after a restore.
+ * JSON, plus "profiles" after a restore, "family": true when the family
+ * changed on the console.
  */
 final class Backup {
 
@@ -190,7 +197,10 @@ final class Backup {
     void forget() {
         prefs().edit().remove("serverUrl").remove("serverKey").remove("serverConsole").remove("serverLast").apply();
         error = "";
+        boolean had = new File(familyDir(), "family.json").exists();
+        deleteTree(familyDir());           // no server, no family: its faces leave the console
         emit(null);
+        if (had) emitFamily();
     }
 
     /** {"linked", "host", "console", "busy", "last": ms of the last backup, "error"}; never the key. */
@@ -298,6 +308,11 @@ final class Backup {
             prefs().edit().putBoolean("serverProfilesSent", true).apply();
         }
         Log.i("maOS", "server backup: " + sent + " file(s) sent");
+        try {
+            syncFamily();
+        } catch (Exception e) {                           // never a failed backup for it (an older server: 404)
+            Log.w("maOS", "server family: " + e);
+        }
         return null;
     }
 
@@ -357,6 +372,110 @@ final class Backup {
         }
         String[] parts = rel.split("/");
         call("PUT", "/v1/saves/" + enc(parts[0]) + "/" + enc(parts[1]), buf.toByteArray(), f.lastModified());
+    }
+
+    // ------------------------------------------------------------- Family ----
+
+    static File familyDir() {
+        return new File(Games.gamesDir(), "members");
+    }
+
+    /** The family as the console has it: {"members", "unlocks", "avatars":
+     *  [{"id", "size", "mtime", "file"}]} ("file" in members/avatars/), or {}. */
+    String family() {
+        File f = new File(familyDir(), "family.json");
+        if (!linked() || !f.isFile()) return "{}";
+        try (InputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] b = new byte[16384];
+            for (int n; (n = in.read(b)) > 0; ) buf.write(b, 0, n);
+            return buf.toString("UTF-8");
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    /** Ask the server for the family now (the profile editor opened). */
+    void familyAsync() {
+        if (!linked()) return;
+        worker.execute(() -> {
+            try {
+                syncFamily();
+            } catch (Exception e) {
+                Log.w("maOS", "server family: " + e);
+            }
+        });
+    }
+
+    /** A member wears another of their avatars (one unlocked for them), or none (""). */
+    void setMemberAvatarAsync(String member, String avatar) {
+        if (!linked() || !member.matches("[a-z0-9][a-z0-9-]{0,63}") || !(avatar.isEmpty() || avatar.matches("[a-z0-9][a-z0-9-]{0,63}"))) return;
+        worker.execute(() -> {
+            try {
+                JSONObject body = new JSONObject().put("avatar", avatar.isEmpty() ? JSONObject.NULL : avatar);
+                call("POST", "/v1/members/" + member + "/avatar", body.toString().getBytes(StandardCharsets.UTF_8), 0);
+                syncFamily();
+            } catch (Exception e) {
+                Log.w("maOS", "server family: " + e);
+                emitFamily();                              // the interface shows what is true again
+            }
+        });
+    }
+
+    /** GET /v1/members; each avatar downloaded when new or changed, the ones
+     *  gone deleted. Tells the interface when something changed. */
+    private void syncFamily() throws Exception {
+        JSONObject got = new JSONObject(new String(call("GET", "/v1/members", null, 0), StandardCharsets.UTF_8));
+        File dir = familyDir();
+        File pics = new File(dir, "avatars");
+        pics.mkdirs();
+        JSONObject before;
+        try { before = new JSONObject(family()); } catch (Exception e) { before = new JSONObject(); }
+        Map<String, JSONObject> had = new HashMap<>();
+        JSONArray old = before.optJSONArray("avatars");
+        for (int i = 0; old != null && i < old.length(); i++) had.put(old.getJSONObject(i).optString("id"), old.getJSONObject(i));
+        JSONArray avatars = got.optJSONArray("avatars");
+        JSONArray kept = new JSONArray();
+        java.util.Set<String> files = new java.util.HashSet<>();
+        for (int i = 0; avatars != null && i < avatars.length(); i++) {
+            JSONObject a = avatars.getJSONObject(i);
+            String id = a.optString("id");
+            if (!id.matches("[a-z0-9][a-z0-9-]{0,63}")) continue;
+            JSONObject h = had.get(id);
+            String file = h != null ? h.optString("file") : "";
+            if (h == null || h.optLong("size") != a.optLong("size") || h.optLong("mtime") != a.optLong("mtime")
+                    || file.isEmpty() || !new File(pics, file).isFile()) {
+                byte[] data = call("GET", "/v1/avatars/" + id, null, 0);
+                String ext = data.length > 3 && (data[0] & 0xff) == 0x89 ? "png" : data.length > 3 && (data[0] & 0xff) == 0xff ? "jpg" : "webp";
+                file = id + "-" + a.optLong("mtime") + "." + ext;   // a new name: the interface never shows an old copy
+                File tmp = new File(pics, "." + file + ".part");
+                try (OutputStream out = new FileOutputStream(tmp)) { out.write(data); }
+                if (!tmp.renameTo(new File(pics, file))) { tmp.delete(); throw new java.io.IOException("cannot write " + file); }
+            }
+            files.add(file);
+            kept.put(a.put("file", file));
+        }
+        got.put("avatars", kept);
+        File[] all = pics.listFiles();
+        if (all != null) for (File f : all) if (!files.contains(f.getName())) f.delete();
+        String json = got.toString();
+        if (json.equals(before.toString())) return;
+        File tmp = new File(dir, ".family.json.part");
+        try (OutputStream out = new FileOutputStream(tmp)) { out.write(json.getBytes(StandardCharsets.UTF_8)); }
+        if (!tmp.renameTo(new File(dir, "family.json"))) { tmp.delete(); throw new java.io.IOException("cannot write family.json"); }
+        emitFamily();
+    }
+
+    private void emitFamily() {
+        try {
+            listener.onEvent(new JSONObject(state()).put("family", true).toString());
+        } catch (Exception ignored) { /* nothing to tell */ }
+    }
+
+    private static void deleteTree(File f) {
+        File[] inside = f.isDirectory() ? f.listFiles() : null;
+        if (inside != null) for (File c : inside) deleteTree(c);
+        f.delete();
     }
 
     private static String enc(String s) throws Exception {

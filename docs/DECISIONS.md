@@ -4,6 +4,22 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-21 — Family members and unlocks (built)
+
+**Decided** (built; `docs/MEMBERS.md`; server 25, UI 0.9.86, shell
+0.4.69): the first part of "Family members, unlocks and protected apps"
+below. The server keeps the members, their pictures in a vault and their
+unlocks; maOS Admin makes them (Famille); a console's admin links a
+profile to a member, and the console keeps a copy of the family to show
+their pictures offline.
+**Why** this way: a console's key is already its pass, so consoles get the
+vault's pictures with nothing new to pair; the photos are made small in
+the owner's browser, so the original never leaves their device; a member's
+id never changes, so renaming someone breaks no link; a console that
+leaves its server forgets the faces.
+**Left for maPlay** (step 4): phone and Dock passes, short-lived links,
+protected apps: built with the game that uses them, not before.
+
 ## 2026-12-21 — Apps carried in their package; every button for games (built)
 
 **Decided** (built; `docs/PACKAGES.md`, `docs/CONTROLLERS.md`; UI 0.9.85,
