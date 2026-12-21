@@ -58,22 +58,44 @@ How the ring moves (`nearest` in pad.js):
 - **No Retour.** A page's back button never gets the ring: the right button
   (Circle, B) is "back".
 
-## In apps (planned)
+## In apps
 
-Today, while an app (`.mapp`) is open, the controller only does back and
-home (`layer()` in `ui/js/pad.js` returns nothing for an app's page). Apps
-made for the console need more, in two ways (an app says which in its
-`.mapp`):
+Shell 0.4.68+, UI 0.9.85+. An app (`.mapp`) says in its `app.json` whether
+it wants the controller (`"pad"`, `docs/PACKAGES.md`); without it, the
+controller only does back and home there, as before. maOS sends it
+messages (`postMessage`) in its frame; the app checks they come from
+`parent` (their origin reads `null`: maOS's page is a file):
 
-- **Menus**: maOS passes the controller's words (up, down, left, right,
-  ok, back) to the app, as in maOS's own pages. For an app such as MCU
-  Visions (maplay `docs/MCU-VISIONS.md`).
-- **Game**: maOS passes **every button, pressed and released, of every
-  controller**, each controller being a player, as `GameActivity` does
-  for the emulators; home still opens maOS's way out. For a game such as
-  the MCU fighting game (`maattisc/mcu`), two players on one console.
+- **`"pad": "menu"`**: maOS's words, `{ maos: 'pad', word }`: up, down,
+  left, right (held: repeat), ok, back, menu, prev, next. Home is not
+  passed: it closes the app. For an app such as MCU Visions (maplay
+  `docs/MCU-VISIONS.md`).
+- **`"pad": "game"`**: **every button of every controller, pressed and
+  released**, each controller a player, as `GameActivity` does for the
+  emulators: `{ maos: 'pad', player, button, pressed }`, player 0 to 3
+  (in the order the controllers are listed), `pressed` true then false.
+  Buttons by place: `south`, `east`, `west`, `north` (Cross, Circle,
+  Square, Triangle; A, B, X, Y on an Xbox pad), `l1`, `r1`, `l2`, `r2`,
+  `l3`, `r3`, `start`, `select`, and `up`, `down`, `left`, `right` (the
+  cross or the left stick). PS / Home still goes home (closes the app);
+  the Android back key, if the pad has one, too. For a game such as the
+  MCU fighting game (`maattisc/mcu`), two players on one console. The lock
+  screen over the app still takes the controller as in maOS's menus.
 
-Planned with the GameSir G8 Galileo work and moving around maOS.
+Both kinds: the app sends `{ maos: 'ready' }` once its page is loaded,
+and maOS answers `{ maos: 'pads', count, mode }`: how many controllers
+are connected (up to 4), and again whenever one comes or goes. `{ maos:
+'close' }` closes the app (its own "Quitter").
+
+```js
+addEventListener('message', (e) => {
+  if (e.source !== parent || !e.data || e.data.maos !== 'pad') return;
+  const { player, button, pressed } = e.data;   // "game"; "menu": e.data.word
+});
+parent.postMessage({ maos: 'ready' }, '*');
+```
+
+Part of the GameSir G8 Galileo work and moving around maOS.
 
 ## In games
 

@@ -6,7 +6,16 @@
 #   powershell -ExecutionPolicy Bypass -File tools/pack-app.ps1 -Name "Elon" -Url "http://192.168.1.36:8080/console/"
 #   powershell -ExecutionPolicy Bypass -File tools/pack-app.ps1 -Name "Météo" -Url "https://..." -Colors "#6aa8ff,#2f5fd0" -Icon globe
 #   powershell -ExecutionPolicy Bypass -File tools/pack-app.ps1 -Name "Photos" -Url "http://..." -Icon art/photos.svg -Cover art/photos.png
+#   powershell -ExecutionPolicy Bypass -File tools/pack-app.ps1 -Name "MCU" -Web ..\mcu\dist -Pad game
 #
+# -Url: the app is an address (needs Wi-Fi). -Web: the app is carried in
+#       the package instead, a folder with its pages, scripts and pictures
+#       (its first page: -Start, default index.html); maOS serves it from the
+#       console, without Wi-Fi. A package with private pictures goes by cable
+#       or through the family's server, never through a public place.
+# -Pad: the controller in the app: menu (maOS's words: up, down, left, right,
+#       ok, back...) or game (every button of every controller, pressed and
+#       released). Default: none (back and home only).
 # -Icon: a drawing of maOS (smile, globe), or your own picture (.svg or .png,
 #        drawn white on the tile's colours looks best); default: the first
 #        letter of the name.
@@ -15,7 +24,10 @@
 
 param(
   [Parameter(Mandatory = $true)][string]$Name,   # shown on the home
-  [Parameter(Mandatory = $true)][string]$Url,    # http:// or https://
+  [string]$Url,                                  # http:// or https://; or -Web
+  [string]$Web,                                  # a folder: the app itself
+  [string]$Start = 'index.html',                 # with -Web: its first page
+  [ValidateSet('menu', 'game')][string]$Pad,     # the controller in the app
   [string]$Id,                                   # lowercase, a-z 0-9 -; default: from the name
   [string]$Colors = '#8fa3bf,#5b6f8f',           # the tile's two colours
   [string]$Icon,
@@ -28,7 +40,14 @@ $out = Join-Path $root 'packages'
 New-Item -ItemType Directory -Force $out | Out-Null
 Add-Type -AssemblyName System.IO.Compression
 
-if ($Url -notmatch '^https?://') { throw "-Url must start with http:// or https:// (got '$Url')" }
+if ([bool]$Url -eq [bool]$Web) { throw 'Give -Url (an address) or -Web (a folder), one of them' }
+if ($Url -and $Url -notmatch '^https?://') { throw "-Url must start with http:// or https:// (got '$Url')" }
+if ($Web) {
+  if (-not (Test-Path -LiteralPath $Web -PathType Container)) { throw "-Web not found: $Web" }
+  $Web = (Resolve-Path -LiteralPath $Web).Path
+  $Start = $Start -replace '\\', '/'
+  if (-not (Test-Path -LiteralPath (Join-Path $Web $Start) -PathType Leaf)) { throw "-Start: $Start is not in $Web" }
+}
 if (-not $Id) {
   $plain = $Name.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', ''   # "Météo" -> "Meteo"
   $Id = ($plain.ToLower() -replace '[^a-z0-9]+', '-').Trim('-')
@@ -37,7 +56,10 @@ if ($Id -notmatch '^[a-z0-9-]{1,64}$') { throw "-Id must be lowercase letters, d
 $pair = @($Colors -split ',' | ForEach-Object { $_.Trim() })
 if ($pair.Count -ne 2 -or ($pair | Where-Object { $_ -notmatch '^#[0-9a-fA-F]{6}$' })) { throw '-Colors must be two colours like "#ff8a8a,#ff5d73"' }
 
-$info = [ordered]@{ format = 1; id = $Id; name = $Name; url = $Url; colors = $pair }
+$info = [ordered]@{ format = 1; id = $Id; name = $Name }
+if ($Url) { $info.url = $Url } else { $info.start = $Start }
+if ($Pad) { $info.pad = $Pad }
+$info.colors = $pair
 $files = @{}
 if ($Icon) {
   if ($Icon -in 'smile', 'globe') { $info.icon = $Icon }
@@ -62,6 +84,14 @@ function Add-Entry($entry, [byte[]]$data) {
 try {
   Add-Entry 'app.json' ([Text.UTF8Encoding]::new($false).GetBytes(($info | ConvertTo-Json -Compress)))
   foreach ($k in $files.Keys) { Add-Entry $k $files[$k] }
+  if ($Web) {                                    # web/<path>, "/" between folders; hidden files left out
+    Get-ChildItem -LiteralPath $Web -Recurse -File | Where-Object { $_.FullName.Substring($Web.Length) -notmatch '[\\/]\.' } | ForEach-Object {
+      $rel = $_.FullName.Substring($Web.Length).TrimStart('\', '/') -replace '\\', '/'
+      $s = $zip.CreateEntry("web/$rel").Open()
+      $in = [IO.File]::OpenRead($_.FullName)
+      try { $in.CopyTo($s) } finally { $in.Dispose(); $s.Dispose() }
+    }
+  }
 } finally {
   $zip.Dispose(); $fs.Dispose()
 }

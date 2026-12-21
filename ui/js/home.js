@@ -77,7 +77,7 @@
     if (app.open === 'library') { M.haptic(18); M.openLibrary(); return; }
     if (app.open === 'cast') { M.haptic(18); M.openCast(); return; }
     if (app.open === 'game') { launchGame(app); return; }
-    if (app.open === 'url' && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi
+    if (app.open === 'url' && !app.carried && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi; not one carried in its package
     var r = fromEl.getBoundingClientRect();
     appView.style.setProperty('--ox', (r.left + r.width / 2) + 'px');
     appView.style.setProperty('--oy', (r.top + r.height / 2) + 'px');
@@ -93,6 +93,8 @@
     clearTimeout(closeTimer);           // reopened while closing: keep it open
     openedApp = app;
     setAppOpen(true);
+    var b = M.bridge;
+    if (b && b.setAppPad) b.setAppPad(window.maosKey, app.pad || '');   // a game: every button (shell 0.4.68+)
     showPill();
     appView.classList.remove('closing', 'morphing');   // its own entrance plays unless it morphs
     appOpen = true;                     // decided now; the animation catches up (see M.openPage)
@@ -171,8 +173,28 @@
   };
   pill.addEventListener('click', M.closeApp);
 
-  // An app may close itself (its own "Quitter"): parent.postMessage({ maos: 'close' }, '*').
+  // Messages to the open app (docs/CONTROLLERS.md, "In apps"): the
+  // controller, for an app that asks for it ("pad" in its package).
+  M.toApp = function (message) {
+    if (!appOpen || !openedApp || !openedApp.pad || appFrame.hidden || !appFrame.contentWindow) return;
+    var origin;
+    try { origin = new URL(openedApp.url).origin; } catch (e) { return; }
+    appFrame.contentWindow.postMessage(message, origin);
+  };
+  M.openAppPad = function () { return appOpen && openedApp ? openedApp.pad || '' : ''; };
+  // How many controllers are there (players): told when the app says it is
+  // ready, and whenever one comes or goes.
+  M.tellAppPads = function () {
+    var count = 0;
+    try { count = JSON.parse(M.bridge.listControllers()).connected.length; } catch (e) { count = 0; }
+    M.toApp({ maos: 'pads', count: Math.min(count, 4), mode: M.openAppPad() });
+  };
+
+  // From the open app: { maos: 'close' } (its own "Quitter") closes it;
+  // { maos: 'ready' } (its page loaded) is answered with the controllers.
   window.addEventListener('message', function (e) {
-    if (appOpen && e.source === appFrame.contentWindow && e.data && e.data.maos === 'close') M.closeApp();
+    if (!appOpen || e.source !== appFrame.contentWindow || !e.data) return;
+    if (e.data.maos === 'close') M.closeApp();
+    else if (e.data.maos === 'ready') M.tellAppPads();
   });
 })();

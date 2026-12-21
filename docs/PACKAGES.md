@@ -68,14 +68,16 @@ players, title screen and screenshot.
 
 ## App package (.mapp)
 
-A custom app is a web app of this console: an address maOS opens full screen
-(the home server's page, a site), with its own tile.
+A custom app is a web app of this console, opened full screen with its own
+tile: either an address (the home server's page, a site), or the app itself
+carried in its package (below).
 
 | Entry       | What                                                          |
 |-------------|---------------------------------------------------------------|
 | `app.json`  | the app's info (below), required                              |
 | `icon.svg` or `icon.png` | the drawing in the middle of its tile (optional; white on the tile's colours looks best) |
 | `cover.png` | a picture over the whole tile instead (optional)              |
+| `web/...`   | the app itself, when it is carried in the package (its pages, scripts, pictures, sounds) |
 
 ```json
 {
@@ -88,16 +90,44 @@ A custom app is a web app of this console: an address maOS opens full screen
 }
 ```
 
-`url` (http or https) is required. `icon` names one of maOS's drawings
-(`smile`, `globe`); with neither `icon` nor a picture, the tile shows the
-name's first letter.
+`url` (http or https), or `start` (below), is required. `icon` names one
+of maOS's drawings (`smile`, `globe`); with neither `icon` nor a picture,
+the tile shows the name's first letter. `pad` gives the app the controller
+(`docs/CONTROLLERS.md`, "In apps"): `"menu"` or `"game"`; without it, the
+controller only does back and home there.
+
+**An app carried in its package** (shell 0.4.68+, UI 0.9.85+): instead of
+`url`, `"start": "index.html"` names its first page in `web/`, and the
+package holds the whole app under `web/`. maOS serves it from the console
+itself, at `https://<id>.apps.maos.invalid/` (`.invalid` never exists on
+the network: `AppPackages.serve` answers every request, from
+`apps/<id>/web/`), so it **works without Wi-Fi** and nothing of it is
+online. Its links may be relative (`img/a.png`) or from the root
+(`/img/a.png`): the app is the whole site. That address is the app's own origin, not
+maOS's (`file://`): it cannot read maOS's page nor its key, and its saves
+(`localStorage`, IndexedDB) are its own. Paths: folders apart by `/`, no
+name starting with a dot (hidden files are left out), no `\` or `:`; up to
+64 MB a file, 512 MB and 10,000 files in all. For the MCU fighting game
+(`maattisc/mcu`), whose pictures of the family must never be public: such a
+package holds private pictures, so it goes by cable or through the
+family's server, never through a public place.
+
+```json
+{ "format": 1, "id": "mcu", "name": "MCU", "start": "index.html", "pad": "game" }
+```
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/pack-app.ps1 -Name "Elon" -Url "http://192.168.1.36:8080/console/" -Colors "#ff8a8a,#ff5d73" -Icon smile
 ```
 
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/pack-app.ps1 -Name "MCU" -Web ..\mcu\dist -Pad game
+```
+
 Options: `-Id` (default: from the name), `-Colors` (two colours), `-Icon`
-(`smile`, `globe`, or a `.svg` / `.png` file), `-Cover` (a `.png`).
+(`smile`, `globe`, or a `.svg` / `.png` file), `-Cover` (a `.png`), `-Pad`
+(`menu` or `game`). `-Web` (a folder: the app carried in the package,
+instead of `-Url`) and `-Start` (its first page, default `index.html`).
 
 On the console (`AppPackages.java`, shell 0.4.42+): packages arrive in
 `files/apps`; when maOS lists its apps, each becomes the folder
@@ -105,15 +135,7 @@ On the console (`AppPackages.java`, shell 0.4.42+): packages arrive in
 of the same app replaces it. The app is on the home at once (like a game on
 the console) and listed in the Bibliothèque under "Sur la console", where
 Désinstaller removes its folder. Without Wi-Fi, maOS says so instead of
-opening it.
-
-**Planned: an app carried in its package.** Today an app is an address.
-An app package may also carry the web app itself (its pages, scripts and
-pictures, in a folder of the `.mapp`), which maOS opens full screen from
-the console: it **works without Wi-Fi** and nothing of it is online. For
-the MCU fighting game (`maattisc/mcu`), whose pictures of the family must
-never be public. Such a package holds private pictures: it goes by cable
-or through the family's server, never through a public place.
+opening an address; an app carried in its package opens all the same.
 
 Leaving an app: the round Accueil button in the bottom left corner, the
 gamepad's back or home. An app may offer its own way out: it sends
