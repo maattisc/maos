@@ -86,7 +86,9 @@
     if (!M.bridge || !M.bridge.setServerProfiles) return;
     if (!window.maosKey) { setTimeout(sendProfiles, 1000); return; }   // given by the shell once the page loaded
     M.bridge.setServerProfiles(window.maosKey, JSON.stringify(profiles.map(function (p) {
-      return { id: p.id, name: p.name, color: p.color, admin: !!p.admin };
+      var out = { id: p.id, name: p.name, color: p.color, admin: !!p.admin };
+      if (p.member) out.member = p.member;             // the family's member it is (docs/MEMBERS.md)
+      return out;
     })));
   }
   setTimeout(sendProfiles, 0);           // at start
@@ -96,7 +98,9 @@
     var added = 0;
     (list || []).forEach(function (p) {
       if (!p || p.admin || typeof p.id !== 'string' || typeof p.name !== 'string' || M.profileById(p.id)) return;
-      profiles.push({ id: p.id, name: p.name, color: M.PROFILE_COLORS[p.color] ? p.color : 'blue' });
+      var back = { id: p.id, name: p.name, color: M.PROFILE_COLORS[p.color] ? p.color : 'blue' };
+      if (typeof p.member === 'string') back.member = p.member;
+      profiles.push(back);
       added++;
     });
     if (added) { saveProfiles(); profileChanged(); }
@@ -116,10 +120,58 @@
     return 'linear-gradient(135deg, ' + c[0] + ', ' + c[1] + ')';
   };
   M.profileInitial = function (p) { return (p.name.trim().charAt(0) || '?').toUpperCase(); };
-  // A profile's round avatar (its initial on its colour); cls: small, big, huge.
+  // What a profile's round avatar holds: its member's picture (docs/MEMBERS.md),
+  // else its initial.
+  M.avatarInner = function (p) {
+    var m = M.memberOf(p);
+    var src = m && m.avatar && M.avatarSrc(m.avatar);
+    return src ? '<img alt="" src="' + M.esc(src) + '">' : M.esc(M.profileInitial(p));
+  };
+  // A profile's round avatar (its picture or initial on its colour); cls: small, big, huge.
   M.avatar = function (p, cls) {
     return '<span class="avatar ' + (cls || '') + '" style="background:' + M.profileGradient(p) + '">' +
-      M.esc(M.profileInitial(p)) + '</span>';
+      M.avatarInner(p) + '</span>';
+  };
+
+  // ------------------------------------------------------------- Family ----
+  // With a server, the family's members (docs/MEMBERS.md): the same people on
+  // every console, made in maOS Admin. A profile may be linked to one
+  // (profile.member): it shows their picture. The shell keeps a copy of the
+  // family and its pictures on the console (android Backup, shell 0.4.69+).
+
+  M.FAMILY_DIR = 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/members/avatars/';
+  var family = { members: [], unlocks: [], avatars: [] };
+  function loadFamily() {
+    if (!M.bridge || !M.bridge.getFamily) return;
+    if (!window.maosKey) { setTimeout(function () { loadFamily(); profileChanged(); }, 1000); return; }
+    var f;
+    try { f = JSON.parse(M.bridge.getFamily(window.maosKey)) || {}; } catch (e) { f = {}; }
+    family = { members: Array.isArray(f.members) ? f.members : [], unlocks: Array.isArray(f.unlocks) ? f.unlocks : [],
+      avatars: Array.isArray(f.avatars) ? f.avatars : [] };
+  }
+  M.family = function () { return family; };
+  M.memberById = function (id) { return family.members.filter(function (m) { return m.id === id; })[0] || null; };
+  M.memberOf = function (p) { return p && p.member ? M.memberById(p.member) : null; };
+  M.avatarSrc = function (id) {
+    var a = family.avatars.filter(function (x) { return x.id === id; })[0];
+    return a && a.file ? M.FAMILY_DIR + encodeURIComponent(a.file) : '';
+  };
+  // The avatars a member may wear: their own picture, then those unlocked for them.
+  M.memberAvatars = function (m) {
+    var ids = [m.id];
+    family.unlocks.forEach(function (u) { if (u.member === m.id && u.kind === 'avatar' && ids.indexOf(u.item) === -1) ids.push(u.item); });
+    return ids.filter(function (id) { return M.avatarSrc(id); });
+  };
+  M.refreshFamily = function () { if (M.bridge && M.bridge.refreshFamily && window.maosKey) M.bridge.refreshFamily(window.maosKey); };
+  // The shell got a new family (maosServerEvent "family"): everything showing a profile redraws.
+  M.familyChanged = function () { loadFamily(); profileChanged(); };
+  setTimeout(function () { loadFamily(); profileChanged(); }, 0);   // at start: the copy on the console
+  M.wearAvatar = function (memberId, avatarId) {
+    var m = M.memberById(memberId);
+    if (!m || !M.bridge || !M.bridge.setMemberAvatar) return;
+    m.avatar = avatarId || null;                     // at once here; the server says it for every console
+    M.bridge.setMemberAvatar(window.maosKey, memberId, avatarId || '');
+    profileChanged();
   };
 
   // Parts of maOS that show profile data redraw on this event.
@@ -130,7 +182,10 @@
   // Adds the profile when its id is new, otherwise updates it. Returns it.
   M.saveProfile = function (p) {
     var existing = M.profileById(p.id);
-    if (existing) { existing.name = p.name; existing.color = p.color; }
+    if (existing) {
+      existing.name = p.name; existing.color = p.color;
+      if ('member' in p) { if (p.member) existing.member = p.member; else delete existing.member; }
+    }
     else {
       p.id = p.id || 'p' + Date.now().toString(36);
       profiles.push(p);

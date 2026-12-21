@@ -71,7 +71,7 @@
     $('lock-date').textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
     var p = M.currentProfile();
     $('lock-avatar').style.background = M.profileGradient(p);
-    $('lock-avatar').textContent = M.profileInitial(p);
+    $('lock-avatar').innerHTML = M.avatarInner(p);   // its member's picture, else its initial
     $('lock-user-name').textContent = p.name;
     var app = M.currentApp();          // locked while an app is open: show it too
     var lockApp = $('lock-app');

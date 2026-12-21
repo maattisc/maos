@@ -295,6 +295,7 @@
         M.showToast('<span>Sauvegardes <b>récupérées</b>' + (added ? ' (' + added + ' profil' + (added > 1 ? 's' : '') + ')' : '') + '</span>');
       }
     }
+    if (e.family) M.familyChanged();      // the family's members or pictures changed (docs/MEMBERS.md)
     if (!page.hidden && currentSection === 'server') showSection('server');
   };
 

@@ -14,7 +14,7 @@
 
   // What the page shows: the picker (both null), the editor (`editing`) or
   // the code pad (`pad`).
-  //   editing: { id (null for a new one), name, color, admin, from: 'picker' | 'settings' }
+  //   editing: { id (null for a new one), name, color, admin, member (a family member's id or ''), from: 'picker' | 'settings' }
   //   pad:     { mode: 'enter' | 'new' | 'confirm', digits, first, onDone, onCancel }
   var editing = null;
   var pad = null;
@@ -28,11 +28,17 @@
     var p = M.currentProfile();
     var a = $('avatar');
     a.style.background = M.profileGradient(p);
-    a.textContent = M.profileInitial(p);
+    a.innerHTML = M.avatarInner(p);
     $('profile-chip-name').textContent = p.name;
   }
   M.onProfileChange(renderChip);
   M.onProfileChange(function () { M.renderShelf(); });
+  // The family came (or changed) while the editor is open: its rows and preview follow, the rest stays as typed.
+  M.onProfileChange(function () {
+    if (!editing || pad || !$('profile-family')) return;
+    $('profile-family').innerHTML = familyRows();
+    $('profile-preview').innerHTML = M.avatar(previewProfile(), 'huge');
+  });
   $('profile-chip').addEventListener('click', function () { M.haptic(10); M.openProfiles(); });
 
   // ----------------------------------------------------------- Picker ----
@@ -78,7 +84,7 @@
     var isNew = !editing.id;
     var players = M.profiles().filter(function (p) { return !p.admin; }).length;
     title.textContent = isNew ? 'Nouveau profil' : 'Modifier le profil';
-    var preview = { name: editing.name || '?', color: editing.color };
+    var preview = previewProfile();
     content.innerHTML = '<div class="profile-editor">' +
       '<div id="profile-preview">' + M.avatar(preview, 'huge') + '</div>' +
       '<div class="profile-form">' +
@@ -90,6 +96,7 @@
           return '<button class="swatch' + (c === editing.color ? ' selected' : '') + '" data-color="' + c + '" ' +
             'aria-label="' + c + '" style="background:' + M.profileGradient({ color: c }) + '"></button>';
         }).join('') + '</div>' +
+        '<div id="profile-family">' + familyRows() + '</div>' +
         '<div class="detail-actions">' +
           '<button class="get-btn wide" data-action="save"><span class="get-label">' + (isNew ? 'Créer' : 'Enregistrer') + '</span></button>' +
           (editing.admin
@@ -100,16 +107,52 @@
     var input = $('profile-name-input');
     input.addEventListener('input', function () {
       editing.name = input.value;
-      $('profile-preview').innerHTML = M.avatar({ name: editing.name || '?', color: editing.color }, 'huge');
+      $('profile-preview').innerHTML = M.avatar(previewProfile(), 'huge');
     });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') save(); });
   }
 
   function edit(profile, from) {
     editing = profile
-      ? { id: profile.id, name: profile.name, color: profile.color, admin: !!profile.admin, from: from }
-      : { id: null, name: '', color: unusedColor(), admin: false, from: from };
+      ? { id: profile.id, name: profile.name, color: profile.color, admin: !!profile.admin, member: profile.member || '', from: from }
+      : { id: null, name: '', color: unusedColor(), admin: false, member: '', from: from };
+    M.refreshFamily();                   // the family as the server has it now (renders again if it changed)
     renderEditor();
+  }
+
+  function previewProfile() {
+    return { name: editing.name || '?', color: editing.color, member: editing.member };
+  }
+
+  // The family (docs/MEMBERS.md), with a server that has members: the admin
+  // links the profile to one (Membre); a linked profile picks the picture its
+  // member wears among theirs (Avatar), for every console.
+  function familyRows() {
+    var members = M.family().members;
+    var html = '';
+    if (members.length && adminUnlocked() && !editing.admin) {
+      var linked = M.memberById(editing.member);
+      html += '<span class="field-label">Membre de la famille' + (linked ? ' : ' + M.esc(linked.name) : '') + '</span>' +
+        '<div class="member-choices">' +
+          '<button class="member-choice none' + (!linked ? ' selected' : '') + '" data-member="" aria-label="Aucun">–</button>' +
+          members.map(function (m) {
+            return '<button class="member-choice' + (linked === m ? ' selected' : '') + '" data-member="' + M.esc(m.id) + '" aria-label="' + M.esc(m.name) + '">' +
+              M.avatar({ name: m.name, color: m.color, member: m.id }, '') + '</button>';
+          }).join('') +
+        '</div>';
+    }
+    var member = M.memberById(editing.member);
+    var choices = member ? M.memberAvatars(member) : [];
+    if (member && editing.id && M.profileById(editing.id) && M.profileById(editing.id).member === member.id && choices.length) {
+      html += '<span class="field-label">Avatar</span><div class="member-choices">' +
+        '<button class="member-choice none' + (!member.avatar ? ' selected' : '') + '" data-wear="" aria-label="Initiale">' + M.esc(M.profileInitial(previewProfile())) + '</button>' +
+        choices.map(function (id) {
+          return '<button class="member-choice' + (member.avatar === id ? ' selected' : '') + '" data-wear="' + M.esc(id) + '">' +
+            '<span class="avatar"><img alt="" src="' + M.esc(M.avatarSrc(id)) + '"></span></button>';
+        }).join('') +
+      '</div>';
+    }
+    return html;
   }
 
   // A new profile gets a colour nobody uses yet, if there is one.
@@ -135,7 +178,8 @@
     }
     var isNew = !editing.id;
     var from = editing.from;
-    var p = M.saveProfile({ id: editing.id, name: name, color: editing.color });
+    var p = M.saveProfile(editing.member ? { id: editing.id, name: name, color: editing.color, member: editing.member }
+                                         : { id: editing.id, name: name, color: editing.color, member: '' });
     M.sfx.toggle();
     M.haptic(15);
     if (isNew && from === 'picker') {   // a new player plays right away: back home
@@ -286,7 +330,24 @@
       M.sfx.select();
       var all = content.querySelectorAll('.swatch');
       for (var i = 0; i < all.length; i++) all[i].classList.toggle('selected', all[i] === swatch);
-      $('profile-preview').innerHTML = M.avatar({ name: editing.name || '?', color: editing.color }, 'huge');
+      $('profile-preview').innerHTML = M.avatar(previewProfile(), 'huge');
+      return;
+    }
+    var member = e.target.closest('[data-member]');
+    if (member && editing) {
+      editing.member = member.getAttribute('data-member');
+      var m = M.memberById(editing.member);
+      if (m && !editing.name.trim()) { editing.name = m.name.slice(0, 16); editing.color = M.PROFILE_COLORS[m.color] ? m.color : editing.color; }
+      M.sfx.select();
+      renderEditor();
+      return;
+    }
+    var wear = e.target.closest('[data-wear]');
+    if (wear && editing) {
+      M.wearAvatar(editing.member, wear.getAttribute('data-wear'));
+      M.sfx.select();
+      M.haptic(10);
+      renderEditor();
       return;
     }
     var action = e.target.closest('[data-action]');

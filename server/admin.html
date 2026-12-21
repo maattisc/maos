@@ -92,6 +92,16 @@ nav button.on { color: var(--accent-text); }
   body { background: #fff; padding: 0; }
   .code-card { border: 1px dashed #aaa; break-inside: avoid; }
 }
+.face { border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; flex: none; overflow: hidden; }
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 14px; }
+.swatch { width: 38px; height: 38px; padding: 0; border-radius: 50%; }
+.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent); }
+.avatars { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 14px; padding: 16px; }
+.avatars figure { margin: 0; text-align: center; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.avatars figure .face { margin: 0 auto 6px; }
+.member-top { display: flex; align-items: center; gap: 16px; padding: 18px; }
+select.field { appearance: auto; }
 .login { text-align: center; padding-top: 12vh; }
 .login svg { width: 72px; height: 72px; }
 .login h1 { font-size: 26px; margin: 18px 0 8px; }
@@ -103,9 +113,11 @@ nav button.on { color: var(--accent-text); }
 <nav id="nav" hidden><div class="in">
   <button data-tab="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>État</button>
   <button data-tab="consoles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M7 10v4M5 12h4"/><circle cx="16" cy="11" r=".6"/><circle cx="18" cy="13" r=".6"/></svg>Consoles</button>
+  <button data-tab="family"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.6"/></svg>Famille</button>
   <button data-tab="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Jeux</button>
   <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Réglages</button>
 </div></nav>
+<input type="file" id="pick-face" hidden accept="image/*">
 <input type="file" id="pick" hidden accept=".mgame,.mapp,.mpack,.nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.bin,.sms,.gg,.nds,.zip">
 <script>
 "use strict";
@@ -151,6 +163,12 @@ const ERRORS = [
   [/not a game file|zip must hold/, "Ce fichier n'est pas un jeu que maOS connaît."],
   [/not a maOS (package|pack)|must have the id|needs format|is missing|http\(s\) url/, "Ce fichier n'est pas un paquet maOS valide."],
   [/sudo maos-server update/, "Une fois sur le serveur : sudo maos-server update"],
+  [/is already a member/, "Ce prénom est déjà celui d'un membre."],
+  [/a first name/, "Un prénom : de 1 à 24 lettres."],
+  [/a picture: PNG/, "Une image PNG, JPEG ou WebP."],
+  [/picture of 4 MB/, "Image trop grosse (4 Mo au plus)."],
+  [/no such member/, "Ce membre n'existe plus."],
+  [/no such avatar/, "Cet avatar n'existe plus."],
   [/address is unknown/, "L'adresse du serveur est inconnue : sudo maos-server admin-link --url https://…"],
 ];
 const french = e => { const m = String((e && e.message) || e); const f = ERRORS.find(([re]) => re.test(m)); return f ? f[1] : "Le serveur a refusé (" + m + ")."; };
@@ -223,7 +241,7 @@ function render() {
   nav.hidden = !me;
   nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   if (!me) { painting++; return showLogin(); }
-  ({ state: showState, consoles: showConsoles, library: showLibrary, settings: showSettings })[tab]();
+  ({ state: showState, consoles: showConsoles, family: showFamily, library: showLibrary, settings: showSettings })[tab]();
 }
 
 function showLogin(message) {
@@ -443,6 +461,188 @@ function paintLibrary(r, packs) {
     try { await api("DELETE", "library/" + enc(b.dataset.rm)); toast("« " + b.dataset.name + " » est retiré."); } catch (e) { toast(e, true); }
     showLibrary();
   });
+}
+
+// ---------------------------------------------------------------- Family ----
+// docs/MEMBERS.md. The family's members, the same on every console; their
+// faces (pictures kept in the server's vault, never public) and what they
+// unlocked. On a console, the admin links a profile to a member.
+
+const COLORS = { blue: ["#5ccbf2", "#2f8fe0"], pink: ["#ff9ac2", "#f0568f"], orange: ["#ffc06b", "#ff8a3d"],
+  green: ["#7fe0a6", "#2fb879"], purple: ["#b9a2ff", "#7a5cf0"], red: ["#ff9a8a", "#ef5a5a"],
+  teal: ["#7ce8dc", "#16b3a3"], black: ["#5b606e", "#1d2028"] };          // maOS's profile colours (ui/js/core.js)
+const KINDS = { avatar: "Avatar", badge: "Badge" };
+const grad = c => { const g = COLORS[c] || COLORS.blue; return "linear-gradient(135deg, " + g[0] + ", " + g[1] + ")"; };
+function avatarSrc(fam, id) {
+  const a = fam.avatars.find(x => x.id === id);
+  return a ? "/admin/api/avatars/" + enc(id) + "?v=" + a.mtime : "";
+}
+function face(fam, m, px) {
+  const src = m.avatar && avatarSrc(fam, m.avatar);
+  return '<span class="face" style="width:' + px + 'px;height:' + px + 'px;font-size:' + Math.round(px * .45) + 'px;background:' + grad(m.color) + '">' +
+    (src ? '<img src="' + esc(src) + '" alt="">' : esc((m.name || "?").charAt(0).toUpperCase())) + '</span>';
+}
+function swatches(chosen) {
+  return '<div class="swatches">' + Object.keys(COLORS).map(c =>
+    '<button class="swatch' + (c === chosen ? ' on' : '') + '" data-color="' + c + '" aria-label="' + c + '" style="background:' + grad(c) + '"></button>').join("") + '</div>';
+}
+function bindSwatches(onPick) {
+  app.querySelectorAll("[data-color]").forEach(b => b.onclick = () => {
+    app.querySelectorAll("[data-color]").forEach(x => x.classList.toggle("on", x === b));
+    onPick(b.dataset.color);
+  });
+}
+
+// A picture chosen on this device: squared and made small here (512 px), so
+// the vault keeps a light JPEG, never the original photo.
+function pickPicture() {
+  const input = document.getElementById("pick-face");
+  input.value = "";
+  return new Promise(resolve => {
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return resolve(null);
+      try {
+        const img = await createImageBitmap(file);
+        const side = Math.min(img.width, img.height), out = 512;
+        const c = document.createElement("canvas");
+        c.width = c.height = out;
+        c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out);
+        resolve({ name: file.name, blob: await new Promise(r => c.toBlob(r, "image/jpeg", 0.9)) });
+      } catch (e) { toast("Cette image ne s'ouvre pas.", true); resolve(null); }
+    };
+    input.click();
+  });
+}
+async function putAvatar(id, blob) {
+  const r = await fetch("/admin/api/avatars/" + enc(id), { method: "PUT", credentials: "same-origin", headers: { "X-Maos-Admin": "1" }, body: blob });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+}
+
+function showFamily() {
+  if (view && view.member) return showMember(view.member);
+  if (view && view.newMember) return showNewMember();
+  screen("family", '<h2>Membres de la famille</h2>' + skRows(2), () => api("GET", "members"), paintFamily);
+}
+function paintFamily(fam) {
+  const members = fam.members;
+  const linked = id => fam.profiles.filter(p => p.member === id);
+  shell('<h2>Membres de la famille</h2><div class="card">' + (members.length ? members.map(m => {
+    const ps = linked(m.id), n = fam.unlocks.filter(u => u.member === m.id).length;
+    return '<div class="row tap" data-member="' + esc(m.id) + '">' + face(fam, m, 44) + '<div class="main"><div class="t">' + esc(m.name) + '</div><div class="s">' +
+      esc((ps.length ? ps.map(p => p.console + " › " + p.name).join(", ") : "Aucun profil relié") + (n ? " · " + plural(n, "déblocage", "déblocages") : "")) +
+      '</div></div><span class="chev">›</span></div>';
+  }).join("") : '<div class="empty">Aucun membre</div>') + '</div>' +
+    '<div style="margin-top:16px"><button class="primary wide" id="add-member">Ajouter un membre</button></div>' +
+    '<p class="muted">Un membre est une personne de la famille, la même sur toutes les consoles. Sur une console, le profil admin relie un profil à un membre : Profil › Modifier.</p>' +
+    '<h2>Avatars du coffre</h2><div class="card">' + (fam.avatars.length ? '<div class="avatars">' + fam.avatars.map(a => {
+      const owner = members.find(m => m.id === a.id);
+      return '<figure>' + face(fam, { name: a.id, color: owner ? owner.color : "black", avatar: a.id }, 72) +
+        esc(owner ? owner.name : a.id) + (owner ? '' : '<br><button class="small" data-rm-avatar="' + esc(a.id) + '" style="margin-top:6px">Retirer</button>') + '</figure>';
+    }).join("") + '</div>' : '<div class="empty">Aucun avatar</div>') + '</div>' +
+    '<div style="margin-top:12px"><button class="wide" id="add-avatar">Ajouter un avatar à débloquer</button></div>' +
+    '<p class="muted">Les images du coffre restent sur ce serveur : seules les consoles de la famille les reçoivent. Un avatar à débloquer se donne à un membre depuis sa fiche.</p>');
+  app.querySelectorAll("[data-member]").forEach(el => el.onclick = () => { view = { member: el.dataset.member }; showMember(el.dataset.member); });
+  document.getElementById("add-member").onclick = () => { view = { newMember: true }; showNewMember(); };
+  document.getElementById("add-avatar").onclick = async () => {
+    const pic = await pickPicture();
+    if (!pic) return;
+    const id = prompt("Nom de cet avatar (lettres, chiffres, tirets) :", slug(pic.name.replace(/\.[^.]*$/, "")));
+    if (!id) return;
+    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || members.some(m => m.id === id)) return toast("Un nom en minuscules, chiffres et tirets.", true);
+    try { await putAvatar(id, pic.blob); toast("Avatar ajouté."); } catch (e) { toast(e, true); }
+    showFamily();
+  };
+  app.querySelectorAll("[data-rm-avatar]").forEach(b => b.onclick = async () => {
+    if (!confirm("Retirer cet avatar du coffre ?")) return;
+    try { await api("DELETE", "avatars/" + enc(b.dataset.rmAvatar)); } catch (e) { toast(e, true); }
+    showFamily();
+  });
+}
+
+function showNewMember() {
+  painting++;
+  let color = "blue";
+  shell('<button class="back" id="back">‹ Famille</button><h2>Ajouter un membre</h2><div class="card block">' +
+    '<p>Prénom :</p><input class="field" id="m-name" maxlength="24" autocomplete="off" spellcheck="false" style="margin-bottom:14px">' +
+    '<p>Couleur :</p>' + swatches(color) +
+    '<button class="primary wide" id="m-create">Ajouter</button></div>');
+  bindSwatches(c => { color = c; });
+  document.getElementById("back").onclick = () => { view = null; showFamily(); };
+  document.getElementById("m-name").focus();
+  document.getElementById("m-create").onclick = async () => {
+    try {
+      const m = await api("POST", "members", { name: document.getElementById("m-name").value, color });
+      view = { member: m.id };
+      toast(m.name + " fait partie de la famille.");
+      showMember(m.id);
+    } catch (e) { toast(e, true); }
+  };
+}
+
+function showMember(id) {
+  screen("member:" + id, '<button class="back">‹ Famille</button><h2>Membre</h2>' + skRows(2), () => api("GET", "members"), fam => paintMember(id, fam),
+    e => toast(e, true));
+}
+function paintMember(id, fam) {
+  const m = fam.members.find(x => x.id === id);
+  if (!m) { view = null; return showFamily(); }
+  let color = m.color;
+  const profiles = fam.profiles.filter(p => p.member === id);
+  const unlocks = fam.unlocks.filter(u => u.member === id);
+  const others = fam.avatars.filter(a => !fam.members.some(x => x.id === a.id) &&
+    !unlocks.some(u => u.kind === "avatar" && u.item === a.id));     // not a member's own photo, not given already
+  shell('<button class="back" id="back">‹ Famille</button><h2>' + esc(m.name) + '</h2>' +
+    '<div class="card"><div class="member-top">' + face(fam, m, 88) + '<div class="btns">' +
+      '<button class="small" id="m-photo">' + (m.avatar === id ? 'Changer la photo' : 'Ajouter une photo') + '</button>' +
+      (m.avatar ? '<button class="small" id="m-nophoto">Sans photo</button>' : '') + '</div></div></div>' +
+    '<div class="card block" style="margin-top:12px"><p>Prénom :</p><input class="field" id="m-name" maxlength="24" autocomplete="off" spellcheck="false" value="' + esc(m.name) + '" style="margin-bottom:14px">' +
+      '<p>Couleur :</p>' + swatches(color) + '<button class="primary wide" id="m-save">Enregistrer</button></div>' +
+    '<h2>Profils reliés</h2><div class="card">' + (profiles.length ? profiles.map(p =>
+      '<div class="row"><div class="main"><div class="t">' + esc(p.name) + '</div><div class="s">Console ' + esc(p.console) + '</div></div></div>').join("")
+      : '<div class="empty">Aucun : sur la console, Profil › Modifier › Membre</div>') + '</div>' +
+    '<h2>Débloqué</h2><div class="card">' + (unlocks.length ? unlocks.map((u, i) =>
+      '<div class="row"><div class="main"><div class="t">' + esc((KINDS[u.kind] || u.kind) + " · " + u.item) + '</div><div class="s">' +
+      esc("Par " + (u.from === "admin" ? "maOS Admin" : u.from) + ", " + when(u.when)) + '</div></div>' +
+      '<button class="small" data-unlock="' + i + '">Retirer</button></div>').join("") : '<div class="empty">Rien pour l\'instant</div>') + '</div>' +
+    '<div class="card block" style="margin-top:12px"><p>Donner un avatar du coffre :</p>' +
+      (others.length ? '<select class="field" id="u-item" style="margin-bottom:12px">' + others.map(a => '<option value="' + esc(a.id) + '">' + esc(a.id) + '</option>').join("") + '</select>' +
+        '<button class="wide" id="u-add">Débloquer pour ' + esc(m.name) + '</button>'
+        : '<p style="margin:0">Aucun : Famille › Ajouter un avatar à débloquer.</p>') + '</div>' +
+    '<div style="margin-top:24px"><button class="danger wide" id="m-remove">Retirer ' + esc(m.name) + ' de la famille</button></div>' +
+    '<p class="muted">Ses profils restent sur les consoles, sans membre.</p>');
+  bindSwatches(c => { color = c; });
+  document.getElementById("back").onclick = () => { view = null; showFamily(); };
+  document.getElementById("m-save").onclick = async () => {
+    try { await api("POST", "members/" + enc(id), { name: document.getElementById("m-name").value, color }); toast("Enregistré."); } catch (e) { toast(e, true); }
+    showMember(id);
+  };
+  document.getElementById("m-photo").onclick = async () => {
+    const pic = await pickPicture();
+    if (!pic) return;
+    try { await putAvatar(id, pic.blob); await api("POST", "members/" + enc(id), { avatar: id }); toast("Photo enregistrée dans le coffre."); } catch (e) { toast(e, true); }
+    showMember(id);
+  };
+  const none = document.getElementById("m-nophoto");
+  if (none) none.onclick = async () => {
+    try { await api("POST", "members/" + enc(id), { avatar: null }); } catch (e) { toast(e, true); }
+    showMember(id);
+  };
+  const add = document.getElementById("u-add");
+  if (add) add.onclick = async () => {
+    try { await api("POST", "unlocks", { member: id, kind: "avatar", item: document.getElementById("u-item").value }); toast("Débloqué."); } catch (e) { toast(e, true); }
+    showMember(id);
+  };
+  app.querySelectorAll("[data-unlock]").forEach(b => b.onclick = async () => {
+    const u = unlocks[+b.dataset.unlock];
+    try { await api("POST", "unlocks/remove", { member: id, kind: u.kind, item: u.item }); } catch (e) { toast(e, true); }
+    showMember(id);
+  });
+  document.getElementById("m-remove").onclick = async () => {
+    if (!confirm("Retirer " + m.name + " de la famille ? Sa photo et ses déblocages partent avec."))  return;
+    try { await api("DELETE", "members/" + enc(id)); toast(m.name + " est retiré."); } catch (e) { toast(e, true); }
+    view = null; showFamily();
+  };
 }
 
 // ------------------------------------------------------- Packs and codes ----
