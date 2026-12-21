@@ -82,7 +82,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 23                       # maos-server update and the web page compare it with GitHub's
+VERSION = 24                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -764,12 +764,20 @@ def add_console(name):
 
 
 def remove_console(name):
-    """Its key stops working; its saves stay."""
+    """The console leaves: its key stops working and its folder (saves
+    included) is kept aside in consoles-removed/."""
     with lock:
         consoles = read_consoles()
-        if consoles.pop(name, None) is None:
+        linked = consoles.pop(name, None) is not None
+        folder = console_dir(name) if CONSOLE.match(name or "") else None
+        if not linked and not (folder and os.path.isdir(folder)):
             raise ValueError("No console named %s." % name)
-        write_consoles(consoles)
+        if linked:
+            write_consoles(consoles)
+        if folder and os.path.isdir(folder):
+            gone = os.path.join(DATA, "consoles-removed", stamp(), name)
+            os.makedirs(os.path.dirname(gone), exist_ok=True)
+            os.replace(folder, gone)
 
 
 # ---------------------------------------------------------------- Admin ----
@@ -1970,8 +1978,8 @@ def cmd_remove(args):
         remove_console(args.console)
     except ValueError as e:
         sys.exit(str(e))
-    print("Console %s removed: its key no longer works. Its saves stay in %s."
-          % (args.console, console_dir(args.console)))
+    print("Console %s removed: its key no longer works. Its saves are kept aside in %s."
+          % (args.console, os.path.join(DATA, "consoles-removed")))
 
 
 def size_label(n):
@@ -2619,7 +2627,7 @@ def main():
     a = sub.add_parser("add", help="new console: prints its key")
     a.add_argument("console")
     a.set_defaults(fn=cmd_add)
-    r = sub.add_parser("remove", help="forget a console's key")
+    r = sub.add_parser("remove", help="a console leaves (its saves kept aside)")
     r.add_argument("console")
     r.set_defaults(fn=cmd_remove)
     sub.add_parser("list", help="known consoles: saves, last contact, last backup").set_defaults(fn=cmd_list)

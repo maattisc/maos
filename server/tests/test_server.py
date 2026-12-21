@@ -6,6 +6,7 @@ the server; nothing reaches the internet.
 """
 
 import datetime
+import glob
 import http.server
 import importlib.util
 import io
@@ -177,12 +178,25 @@ class ConsolesTest(ServerCase):
         with self.assertRaises(ValueError):
             m.add_console("salon")
 
-    def test_removed_key_stops_working_saves_stay(self):
+    def test_removed_console_leaves_saves_kept_aside(self):
         key = self.console()
         self.put_save(key, "leo/zelda.srm", b"save")
         m.remove_console("salon")
         self.assertEqual(self.v1("GET", "hello", key)[0], 401)
-        self.assertTrue(os.path.isfile(os.path.join(self.data, "consoles/salon/saves/leo/zelda.srm")))
+        self.assertEqual(m.consoles_summary(), [])                              # gone from the list
+        self.assertFalse(os.path.exists(os.path.join(self.data, "consoles/salon")))
+        kept = glob.glob(os.path.join(self.data, "consoles-removed/*/salon/saves/leo/zelda.srm"))
+        self.assertEqual(len(kept), 1)
+        with self.assertRaises(ValueError):
+            m.remove_console("salon")
+
+    def test_console_without_key_can_leave(self):
+        key = self.console()
+        self.put_save(key, "leo/zelda.srm", b"save")
+        m.write_consoles({})                                                    # its key lost, its saves left
+        self.assertEqual([c["name"] for c in m.consoles_summary()], ["salon"])
+        m.remove_console("salon")
+        self.assertEqual(m.consoles_summary(), [])
 
     def test_seen_and_upload_times(self):
         key = self.console()
@@ -788,7 +802,7 @@ class PairingTest(ServerCase):
         old = self.console("salon")
         self.put_save(old, "leo/zelda.srm", b"one")
         self.v1("GET", "hello", old, headers={"X-Maos-Device": self.PHONE})      # the phone, noted
-        m.remove_console("salon")                                               # its key removed
+        m.write_consoles({})                                                    # its key lost
         pid, code = m.new_pairing("redmi")                                      # added again, other name
         got = json.loads(call("POST", self.pub + "/v1/pair", {"code": code, "device": self.PHONE})[2])
         self.assertEqual(got["console"], "salon")
