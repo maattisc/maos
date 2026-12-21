@@ -107,6 +107,14 @@ the console) and listed in the Bibliothèque under "Sur la console", where
 Désinstaller removes its folder. Without Wi-Fi, maOS says so instead of
 opening it.
 
+**Planned: an app carried in its package.** Today an app is an address.
+An app package may also carry the web app itself (its pages, scripts and
+pictures, in a folder of the `.mapp`), which maOS opens full screen from
+the console: it **works without Wi-Fi** and nothing of it is online. For
+the MCU fighting game (`maattisc/mcu`), whose pictures of the family must
+never be public. Such a package holds private pictures: it goes by cable
+or through the family's server, never through a public place.
+
 Leaving an app: the round Accueil button in the bottom left corner, the
 gamepad's back or home. An app may offer its own way out: it sends
 `parent.postMessage({ maos: 'close' }, '*')` and maOS closes it (UI 0.9.83+).
