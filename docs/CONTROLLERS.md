@@ -58,6 +58,14 @@ How the ring moves (`nearest` in pad.js):
 - **No Retour.** A page's back button never gets the ring: the right button
   (Circle, B) is "back".
 
+## In apps (planned)
+
+Today, while an app (`.mapp`) is open, the controller only does back and
+home (`layer()` in `ui/js/pad.js` returns nothing for an app's page). Apps
+made for the console, such as the MCU (`docs/MEMBERS.md`), need the
+directions and ok too: maOS will pass the controller's words to the app.
+Planned with the GameSir G8 Galileo work and moving around maOS.
+
 ## In games
 
 `GameActivity` sends the controller to the emulator (LibretroDroid):
