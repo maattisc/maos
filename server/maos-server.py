@@ -82,7 +82,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 22                       # maos-server update and the web page compare it with GitHub's
+VERSION = 23                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -1073,10 +1073,10 @@ def code_text(text):
 
 
 def normalize_code(text):
-    """What a code's hash is made of: its 12 symbols, O read as 0 and I or L
-    as 1 (so a code typed either way opens); None if it is not a code."""
+    """What a code's hash is made of: its 12 letters or digits, exactly as
+    written (only the case, dashes and spaces are free); None if not a code."""
     s = code_text(text)
-    return s.replace("-", "").replace("O", "0").replace("I", "1").replace("L", "1") if s else None
+    return s.replace("-", "") if s else None
 
 
 def make_code():

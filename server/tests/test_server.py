@@ -523,6 +523,12 @@ class CodesTest(unittest.TestCase):
         for bad in ("Z3RO", "7KQ2-X9PF-3M8T-0", "MAOS-7KQ2-X9PF-3M8T", ""):
             self.assertIsNone(m.code_text(bad), bad)
 
+    def test_letters_are_not_digits(self):
+        stored = m.code_hash("7KQ2-X9PF-EL0N", "noel", 1000)
+        self.assertTrue(m.code_matches("7kq2 x9pf el0n", "noel", stored))
+        for other in ("7KQ2-X9PF-ELON", "7KQ2-X9PF-E10N", "7KQ2-X9PF-EI0N"):
+            self.assertFalse(m.code_matches(other, "noel", stored), other)
+
     def test_bad_hashes_never_match(self):
         for stored in ("", "pbkdf2$1000$zz", "sha256$abc", "pbkdf2$1000$" + "0" * 64):
             self.assertFalse(m.code_matches("7KQ2-X9PF-3M8T", "p", stored))
@@ -604,8 +610,8 @@ class ServerPacksTest(ServerCase):
         a = self.console("a")
         status, _, body = self.owner("POST", "packs", {"id": "noel", "name": "Noël", "files": ["tetris.mgame"], "code": "7kq2 x9pf z3ro"})
         self.assertEqual((status, json.loads(body)["code"]), (200, "7KQ2-X9PF-Z3RO"))
-        self.assertEqual(self.redeem(a, "7KQ2-X9PF-Z3R0")[0], 200)                 # typed with a 0: the same code
-        self.assertRaisesRegex(ValueError, "taken", m.add_code, "noel", "7KQ2 X9PF Z3R0")
+        self.assertEqual(self.redeem(a, "7KQ2-X9PF-Z3R0")[0], 404)                 # typed with a 0: another code
+        self.assertRaisesRegex(ValueError, "taken", m.add_code, "noel", "7KQ2 X9PF Z3RO")
         self.assertRaisesRegex(ValueError, "taken", m.create_pack, "autre", "Autre", ["zelda.mgame"], "7kq2-x9pf-z3ro")
         self.assertEqual(m.pack_ids(), ["noel"])                                   # refused before it was made
         for bad in ({"code": "Z3RO"}, {"code": "MAOS-7KQ2-X9PF-3M8T"}, {}, {"code": "SUPE-RMAR-IOU8", "uses": 5000}):

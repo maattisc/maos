@@ -25,13 +25,12 @@ final class Codes {
 
     private Codes() { }
 
-    /** What a code's hash is made of: its 12 letters or digits whatever the
-     *  case, dashes and spaces, O read as 0 and I or L as 1 (so a code typed
-     *  either way opens); null if not a code. */
+    /** What a code's hash is made of: its 12 letters or digits, exactly as
+     *  written (only the case, dashes and spaces are free); null if not a code. */
     static String normalize(String text) {
         if (text == null) return null;
         String s = text.replaceAll("[^0-9A-Za-z]", "").toUpperCase(Locale.ROOT);
-        return s.length() == 12 ? s.replace('O', '0').replace('I', '1').replace('L', '1') : null;
+        return s.length() == 12 ? s : null;
     }
 
     /** "pbkdf2$<rounds>$<hex>" of a code for a pack. */

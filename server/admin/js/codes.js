@@ -15,11 +15,11 @@ export function codeText(text) {
   return s.length === 12 ? `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}` : null;
 }
 
-// What a code's hash is made of: its 12 symbols, O read as 0 and I or L as 1
-// (so a code typed either way opens); null if it is not a code.
+// What a code's hash is made of: its 12 letters or digits, exactly as written
+// (only the case, dashes and spaces are free); null if it is not a code.
 export function normalizeCode(text) {
   const s = codeText(text);
-  return s ? s.replace(/-/g, '').replace(/O/g, '0').replace(/[IL]/g, '1') : null;
+  return s ? s.replace(/-/g, '') : null;
 }
 
 // A code drawn at random, as people see it (a secure source; never Math.random).
