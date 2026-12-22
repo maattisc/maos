@@ -21,8 +21,9 @@ moving in the Bibliothèque left holes of 70 ms.
 - A direction held on the cross or the stick repeats after 300 ms, then every
   90 ms (400 and 130 before); vibrating no longer makes the page wait.
 
-**Result**: Paramètres open in 0.33 s and the Bibliothèque in 0.55 s, from
-0.86 s and more; scrolling the covers has no hole above 25 ms.
+**Result**: Paramètres open in 0.34 s (0.86 before), the Bibliothèque in
+0.55 s once its covers are composed and 0.9 s the first time after a start,
+covers included (1.9 before); scrolling the covers has no hole above 26 ms.
 
 ## 2026-12-22 — The Dock shows the whole console, by itself (built)
 

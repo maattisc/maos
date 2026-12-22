@@ -43,6 +43,9 @@
 /* A controller's ring (pad.js): the selection's ring (4 px of air, 3 px of
    blue), in the shape of what it is on. At once: a fade would come after the button. */
 .pad-mode .pad-focus { outline: 3px solid var(--accent); outline-offset: 4px; }
+/* One ring only: Android gives the first button the web view's own focus when
+   the controller takes over from the touch screen, or when a page closes. */
+.pad-mode :focus-visible:not(.pad-focus) { outline: none; }
 /* On the shelves, a selected game already wears that ring; the ring being
    elsewhere (the dock, a game's panel), the selection only stays in grey. */
 .pad-mode .tile.pad-focus, .pad-mode .lib-card.pad-focus { outline: none; }
