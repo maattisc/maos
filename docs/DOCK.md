@@ -86,8 +86,9 @@ kiosk comes back (6 s).
   answers `tv` or `no` and nothing else). If so it makes a Wi-Fi network for
   the Dock alone, on the router's channel; both also stay on the router.
   Screen off, or no TV any more: it takes the network down.
-- **The Dock follows** (`console-on-tv.py`): it joins that network by itself
-  and shows the console over the kiosk, which keeps running underneath. When
+- **The Dock follows** (`console-on-tv.py`): asked by the console, it looks
+  for that network at once (by itself NetworkManager may wait 2 minutes; it
+  accepts this from the service, not over SSH), joins it, and shows the console over the kiosk, which keeps running underneath. When
   the network goes, the TV's mode and the kiosk come back.
 - The Dock never calls the console: that would wake it in standby.
 - To turn it off: remove `maos-dock.sh` from `/data/adb/service.d/`, restart.
@@ -130,7 +131,8 @@ enough to be sure of.
   plays in hand with a TV plugged into the Dock.
 - Many TVs still look plugged in when they are off: the console then shows
   its screen to nobody. To be checked on each TV.
-- Not tested: a cold start of the Pi and of the console, and the family TV.
+- After a cold start: 12 s for the Pi, 50 s for the console.
+- Not tested: the family TV.
 
 ## The device
 

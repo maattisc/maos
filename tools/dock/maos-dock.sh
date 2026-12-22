@@ -5,6 +5,9 @@
 # screen (console-on-tv.py). Screen off, or no TV: the network goes away.
 # Goes in /data/adb/service.d/ (Magisk runs it at every start, as root), with
 # /data/adb/maos/dock.cfg: SSID=, PASS=, DOCK= (the Dock's name).
+
+# Magisk starts it with its busybox, whose ip and nc lack what is used here.
+case "$(readlink /proc/$$/exe)" in *busybox*) ASH_STANDALONE=0 exec /system/bin/sh "$0";; esac
 CFG=/data/adb/maos/dock.cfg
 LOCK=maos-dock
 until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
@@ -12,8 +15,13 @@ until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
 . $CFG
 echo $$ > /data/adb/maos/dock.pid
 
-screen_on() { [ "$(getprop debug.tracing.screen_state)" = 2 ]; }
-tv_there() { [ "$(timeout 3 nc -w 2 "$DOCK" 8471 < /dev/null 2>/dev/null | head -c 2)" = tv ]; }
+screen_on() {
+  s=$(getprop debug.tracing.screen_state)
+  # Empty from the start until the screen first changes: ask Android.
+  [ -n "$s" ] || { dumpsys power | grep -q "^ *mWakefulness=Awake" && s=2; }
+  [ "$s" = 2 ]
+}
+tv_there() { [ "$(timeout 3 nc -4 -w 2 "$DOCK" 8471 < /dev/null 2>/dev/null | head -c 2)" = tv ]; }
 ap() { iw dev | grep -B8 "type AP" | sed -n 's/.*Interface //p' | tail -1; }
 start() {
   # On the router's channel: one radio, no hopping between two.
