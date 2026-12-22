@@ -488,6 +488,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        PadPower.screenOn();               // the screen is on: a USB controller cut meanwhile gets its power back
         castPicking = false;               // back from the mirroring list, TV or not
         kiosk.apply();
         if (fromGame) {                    // back from a game: did its emulator crash?

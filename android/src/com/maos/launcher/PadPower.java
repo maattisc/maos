@@ -6,6 +6,7 @@ import android.content.IntentFilter;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.os.BatteryManager;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.InputDevice;
@@ -39,15 +40,24 @@ final class PadPower {
 
     private PadPower() { }
 
-    /** Screen off: cut the port if a USB controller is plugged in. */
+    /** Screen off: cut the port if a USB controller is plugged in. Android
+     *  may hand maOS a "screen off" late, once the screen is back on (seen
+     *  on the console: one second after waking up): the screen's real state
+     *  decides. */
     static void screenOff(Context ctx) {
+        PowerManager power = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        if (power != null && power.isInteractive()) {
+            Log.i("maOS", "pad power: late screen off, the screen is on");
+            return;
+        }
         if (!usbControllerPlugged(ctx) || charging(ctx)) return;
         held = true;
         ONE.execute(() -> SystemSetup.Root.run("pad power off",
                 "if [ -w " + HOLD + " ]; then echo 1 > " + HOLD + "; fi"));
     }
 
-    /** Screen on: power the port again (only if maOS cut it). */
+    /** Screen on, or maOS back in front: power the port again (only if
+     *  maOS cut it). */
     static void screenOn() {
         if (!held) return;
         held = false;
