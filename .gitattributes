@@ -5,3 +5,4 @@ tools/kernel/** text eol=lf
 tools/wifi/** text eol=lf
 android/overlay/*.cfg text eol=lf
 server/** text eol=lf
+tools/dock/** text eol=lf
