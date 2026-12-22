@@ -40,10 +40,9 @@ final class PadPower {
 
     private PadPower() { }
 
-    /** Screen off: cut the port if a USB controller is plugged in. Android
-     *  may hand maOS a "screen off" late, once the screen is back on (seen
-     *  on the console: one second after waking up): the screen's real state
-     *  decides. */
+    /** Screen off: cut the port if a USB controller is plugged in. The
+     *  broadcast comes asynchronously: if the screen is already on again,
+     *  nothing is cut (the screen's real state decides). */
     static void screenOff(Context ctx) {
         PowerManager power = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         if (power != null && power.isInteractive()) {

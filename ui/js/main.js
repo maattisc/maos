@@ -135,11 +135,14 @@
 
   // Phone's power button (sent by the shell, 0.4.0+): the screen comes back on
   // the lock screen, even over an open app.
+  // The 10 s before going back to sleep start when the screen comes on, not
+  // when it goes off: the page is paused meanwhile, and a countdown started
+  // then ran out the instant the screen came back (it went off again at once).
   function lockNow(screenOff) {
     if (unlocking) return;
     sleep(true);
     showLock(screenOff === true);
-    idleTimer = setTimeout(sleep, 10000);
+    if (screenOff !== true) idleTimer = setTimeout(sleep, 10000);
   }
   window.maosScreenOff = function () { lockNow(true); };
   window.maosScreenOn = function () { lockNow(false); };
