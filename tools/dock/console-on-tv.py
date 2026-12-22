@@ -40,13 +40,17 @@ def tv():
     return plugged and os.path.exists(f"{ENV['XDG_RUNTIME_DIR']}/{ENV['WAYLAND_DISPLAY']}")
 
 
+def linked():
+    try:
+        return open(f"/sys/class/net/{LINK}/carrier").read().strip() == "1"
+    except OSError:   # the interface is down
+        return False
+
+
 def console():
     """The console's address on the direct link, "" without it."""
     # The carrier first: the address stays 15 s after the network is gone.
-    try:
-        if open(f"/sys/class/net/{LINK}/carrier").read().strip() != "1":
-            return ""
-    except OSError:
+    if not linked():
         return ""
     if " inet " not in run("ip", "-4", "addr", "show", LINK):
         return ""
@@ -55,16 +59,23 @@ def console():
 
 
 def answer():
-    s = socket.create_server(("", PORT))
+    s = socket.create_server(("::", PORT), family=socket.AF_INET6, dualstack_ipv6=True)
+    looked = 0
     while True:
         c, _ = s.accept()
+        there = tv()
         try:
             c.settimeout(2)
-            c.sendall(b"tv\n" if tv() else b"no\n")
+            c.sendall(b"tv\n" if there else b"no\n")
         except OSError:
             pass
         finally:
             c.close()
+        # The console is awake: look for its network now. By itself
+        # NetworkManager looks only every 2 minutes after a while.
+        if there and not linked() and time.monotonic() - looked > 4:
+            looked = time.monotonic()
+            run("nmcli", "device", "wifi", "rescan", "ifname", LINK)
 
 
 def show(host):
