@@ -75,7 +75,9 @@ public class MainActivity extends Activity {
         @Override public void onInputDeviceAdded(int id) {
             android.view.InputDevice d = android.view.InputDevice.getDevice(id);
             if (Pads.isController(d)) {
-                try { controllerEvent(new JSONObject().put("state", "connected").put("name", d.getName()).toString()); }
+                // quiet: the USB controller is back after standby (PadPower), no toast.
+                try { controllerEvent(new JSONObject().put("state", "connected").put("name", d.getName())
+                        .put("quiet", PadPower.quiet()).toString()); }
                 catch (Exception ignored) { /* never */ }
             }
         }
@@ -86,10 +88,13 @@ public class MainActivity extends Activity {
     };
     // Power button: maOS shows its lock screen when the screen goes off, and
     // again when it comes back on (in case the page was paused in between).
+    // A USB controller's power is cut meanwhile (PadPower), in a game too.
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            String fn = Intent.ACTION_SCREEN_OFF.equals(intent.getAction()) ? "maosScreenOff" : "maosScreenOn";
+            boolean off = Intent.ACTION_SCREEN_OFF.equals(intent.getAction());
+            if (off) PadPower.screenOff(context); else PadPower.screenOn();
+            String fn = off ? "maosScreenOff" : "maosScreenOn";
             web.evaluateJavascript("window." + fn + " && window." + fn + "()", null);
         }
     };
@@ -259,6 +264,7 @@ public class MainActivity extends Activity {
         // the UI as window.maosControllerEvent(json).
         controllers = new Controllers(this, on -> runOnUiThread(() -> kiosk.allowPairingDialog(on)), this::controllerEvent);
         ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(padListener, handler);
+        PadPower.restore();   // a USB controller's power, cut by an earlier run (PadPower)
 
         loadUi();
         hideSystemUi();

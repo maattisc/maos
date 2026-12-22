@@ -232,7 +232,8 @@
   window.maosControllerEvent = function (json) {
     var e;
     try { e = JSON.parse(json); } catch (err) { return; }
-    if (e.state === 'connected') { M.sfx.installed(); M.showToast('<span><b>' + M.esc(padName(e.name || 'Manette')) + '</b> est connectée</span>'); }
+    // quiet: a USB controller back after standby (its power was cut), not news.
+    if (e.state === 'connected' && !e.quiet) { M.sfx.installed(); M.showToast('<span><b>' + M.esc(padName(e.name || 'Manette')) + '</b> est connectée</span>'); }
     else if (e.state === 'paired') M.showToast('<span>Manette <b>associée</b></span>');
     else if (e.state === 'failed') { M.haptic(30); M.showToast('<span>L\'association n\'a pas marché : réessayer</span>'); }
     if (!page.hidden && currentSection === 'controllers') showSection('controllers');

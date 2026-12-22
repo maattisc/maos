@@ -317,13 +317,18 @@
 
   // --------------------------------------------------------------- Sounds ----
   // Soft UI sounds made with the Web Audio API (no audio files to ship).
+  // A running AudioContext keeps the phone's audio output open, and with it
+  // a wake lock: it is suspended again once the sounds are over.
 
   var audio = null;
+  var audioIdle = null;
   function tone(freq, ms, type, volume, glideTo) {
     if (!M.getSetting('sound')) return;
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
       if (audio.state === 'suspended') audio.resume();
+      clearTimeout(audioIdle);
+      audioIdle = setTimeout(function () { if (audio && audio.state === 'running') audio.suspend(); }, 2000);
       var t = audio.currentTime;
       var osc = audio.createOscillator();
       var gain = audio.createGain();

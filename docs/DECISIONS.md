@@ -4,6 +4,29 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-22 — The family console runs maOS's own kernel; USB controllers sleep with the screen (built)
+
+**Decided** (built; `docs/CRDROID.md` "The kernel", `docs/CONTROLLERS.md`
+"Standby"; shell 0.4.70, UI 0.9.87): the family console runs crDroid's own
+kernel with one change, `tools/kernel/vbus_hold_off.patch`: a switch that
+cuts the USB-C port's 5 V and the USB host. maOS cuts them when the screen
+goes off with a USB controller plugged in (not while charging), and brings
+them back when it comes on and at every start.
+**Why:** the GameSir G8 has no battery and the phone kept powering it in
+standby: about 200 mA, the phone never asleep, a full battery gone in a
+day. Measured with the switch: 27–43 mA, as without the G8 (21 mA).
+Everything short of the kernel was tried first and fails: the Type-C sink
+role (the driver undoes it within 0.4 s), Android's port roles (need USB
+PD), the charger's settings (read-only), Xiaomi's `pd_vbus` (a pulse
+only), USB suspend (the G8 ignores it); no kernel modules; turning the
+console off was refused (too slow to come back), so was a switch on a
+cable (nothing to buy).
+**The cost:** a controller no longer wakes the console (the power button
+does; the G8 had no wakeup anyway); each crDroid update needs the kernel
+built and put back (`docs/CRDROID.md`, "Updating crDroid", step 5); until
+then maOS does nothing and the G8 drains as before. maOS itself stays a
+layer on Android: without the switch it behaves as before.
+
 ## 2026-12-21 — The Dock's device: the Raspberry Pi 3B (tested)
 
 **Decided** (`docs/DOCK.md`, "The device"; nothing of maOS built): the
