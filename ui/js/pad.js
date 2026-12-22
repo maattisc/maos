@@ -212,15 +212,15 @@
 
   // After something opens or closes, the ring finds its place on the new
   // layer: where it was there, else its start. A page still opening has
-  // nothing to ring yet: again a bit later.
+  // nothing to ring yet: again right after.
   function settleSoon(tries) {
     setTimeout(function () {
       var root = layer();
       if (!document.body.classList.contains('pad-mode') || !root || (current && root.contains(current) && visible(current))) return;
       var was = root.padAt;
       ring(was && root.contains(was) && visible(was) ? was : start(root));
-      if (!current && tries !== 0) settleSoon((tries || 6) - 1);
-    }, 420);
+      if (!current && tries !== 0) settleSoon((tries || 30) - 1);
+    }, 40);
   }
 
   function goHome() {

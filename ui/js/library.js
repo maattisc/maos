@@ -298,6 +298,7 @@
           }).join('')
         : '<div class="row"><span class="row-value">Aucune sauvegarde pour l\'instant</span></div>') +
       '</div>';
+    paint(savesContent);
   }
 
   function openSaves(app, from) {
@@ -329,11 +330,101 @@
   // A game's cover (jaquette), at any size: the picture whole in front of a
   // blurred copy of itself (a box art fills it, a wide title screen gets
   // soft bands), on the game's colours. No picture: its drawn icon.
+  //
+  // Each cover is drawn once, at the size of a card, and kept: a blur filter
+  // on every card was computed again for every image of a scroll, and the
+  // pictures (up to 1000 px) decoded again at each size and each redraw.
+  var pics = {};                       // picture's address -> its canvas, 'loading' or 'missing'
+  var waiting = [];                    // addresses to load, one at a time
+  var loading = false;
+  var opening = 0;                     // the page opens until then: the covers after it
+
+  function compose(img, w) {
+    var h = Math.round(w * 4 / 3);
+    var out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    var g = out.getContext('2d');
+    var iw = img.naturalWidth, ih = img.naturalHeight;
+    // The blurred copy: the picture shrunk to a few pixels, then enlarged.
+    var small = document.createElement('canvas');
+    small.width = 9; small.height = 12;
+    var fill = Math.max(9 / iw, 12 / ih) * 1.3;
+    var s = small.getContext('2d');
+    s.imageSmoothingQuality = 'high';
+    s.filter = 'saturate(1.3)';
+    s.drawImage(img, (9 - iw * fill) / 2, (12 - ih * fill) / 2, iw * fill, ih * fill);
+    var mid = document.createElement('canvas');
+    mid.width = 54; mid.height = 72;
+    var m = mid.getContext('2d');
+    m.imageSmoothingQuality = 'high';
+    m.filter = 'blur(5px)';            // once, on 54 x 72 pixels
+    m.drawImage(small, -6, -8, 66, 88);   // past the edges, or they would fade
+    g.imageSmoothingQuality = 'high';
+    g.globalAlpha = 0.85;
+    g.drawImage(mid, 0, 0, w, h);
+    g.globalAlpha = 1;
+    var fit = Math.min(w / iw, h / ih);
+    g.imageSmoothingEnabled = fit < 1;   // enlarged title screens stay crisp
+    g.drawImage(img, (w - iw * fit) / 2, (h - ih * fit) / 2, iw * fit, ih * fit);
+    out.className = 'lib-cover-pic';
+    return out;
+  }
+
+  // Puts the covers in place: the kept one in its card, a copy elsewhere (the
+  // panel, the saves' page). Those not drawn yet come one by one.
+  function paint(root) {
+    var holes = root.querySelectorAll('[data-pic]');
+    for (var i = 0; i < holes.length; i++) {
+      var url = holes[i].getAttribute('data-pic');
+      var pic = pics[url];
+      if (!pic) { if (waiting.indexOf(url) === -1) waiting.push(url); continue; }
+      if (pic === 'loading') continue;
+      var box = holes[i].parentNode;
+      if (pic === 'missing') { holes[i].remove(); box.classList.add('no-art'); continue; }
+      if (!box.closest('.lib-card')) {
+        var copy = pic.cloneNode();
+        copy.getContext('2d').drawImage(pic, 0, 0);
+        pic = copy;
+      }
+      holes[i].replaceWith(pic);
+    }
+    loadNext();
+  }
+  function loadNext() {
+    if (loading || !waiting.length) return;
+    var wait = opening - Date.now();
+    if (wait > 0) { loading = true; setTimeout(function () { loading = false; loadNext(); }, wait); return; }
+    loading = true;
+    var url = waiting.shift();
+    pics[url] = 'loading';
+    var img = new Image();
+    img.decoding = 'async';
+    function done(pic) {
+      pics[url] = pic;
+      loading = false;
+      paint(page);
+      if (!savesPage.hidden) paint(savesPage);
+      loadNext();
+    }
+    img.onload = function () {
+      var ready = function () {
+        var card = content.querySelector('.lib-card .lib-cover');
+        done(compose(img, Math.round((card && card.clientWidth || 110) * (window.devicePixelRatio || 1))));
+      };
+      if (img.decode) img.decode().then(ready, ready); else ready();
+    };
+    img.onerror = function () {        // not in maOS's folder: the old one (M.artMissing)
+      if (img.src.indexOf(M.ART_DIR) === 0) img.src = M.OLD_ART_DIR + img.src.slice(M.ART_DIR.length);
+      else done('missing');
+    };
+    img.src = url;
+  }
+
   function cover(app, cls) {
-    var art = M.appArt(app, 'lib-cover-img');
+    var art = M.artUrl(app);
     return '<div class="lib-cover ' + (cls || '') + (art ? '' : ' no-art') + '" style="background:' + M.gradient(app) + '">' +
       '<span class="tile-icon">' + app.icon + '</span>' +
-      (art ? M.appArt(app, 'lib-cover-bg') + art : '') +
+      (art ? '<span data-pic="' + M.esc(art) + '"></span>' : '') +
       '<span class="lib-progress" data-progress="' + app.id + '"' + (installing[app.id] == null ? ' hidden' : '') + '>' +
         '<i style="width:' + (installing[app.id] || 0) + '%"></i></span>' +
       '</div>';
@@ -430,6 +521,7 @@
     var app = selectedId && find(selectedId);
     side.hidden = !app;
     side.innerHTML = app ? panel(app) : '';
+    paint(content);
     list.scrollTop = y;
     side.scrollTop = py;
   }
@@ -441,6 +533,7 @@
     var side = content.querySelector('.lib-panel');
     side.hidden = false;
     side.innerHTML = panel(find(id));
+    paint(side);
     side.scrollTop = 0;
   }
 
@@ -492,6 +585,8 @@
   M.openLibrary = function () {
     selectedId = null;                 // the first game in focus
     if (bridge && bridge.serverLibrary) bridge.serverLibrary(window.maosKey);   // no server or no network: no section
+    Object.keys(pics).forEach(function (u) { if (pics[u] === 'missing') delete pics[u]; });   // it may have come since
+    opening = Date.now() + 300;
     content.innerHTML = '';
     render();
     M.openPage(page);

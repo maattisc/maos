@@ -127,7 +127,7 @@ final class Pads {
 
     /**
      * Turns stick and cross motions into menu words, a held direction
-     * repeating (first after 400 ms, then every 130 ms).
+     * repeating (first after 300 ms, then every 90 ms).
      */
     static final class Repeater {
         interface Listener { void word(String word); }
@@ -139,7 +139,7 @@ final class Pads {
             @Override public void run() {
                 if (held == null) return;
                 listener.word(held);
-                handler.postDelayed(this, 130);
+                handler.postDelayed(this, 90);
             }
         };
 
@@ -153,7 +153,7 @@ final class Pads {
             held = w;
             if (w == null) return;
             listener.word(w);
-            handler.postDelayed(repeat, 400);
+            handler.postDelayed(repeat, 300);
         }
 
         void stop() {
