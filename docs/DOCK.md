@@ -43,11 +43,84 @@ It needs the family's server (`docs/MEMBERS.md`).
 
 ## Limits
 
-- Web screens only. Retro games run on the console: for them it is still
-  Diffusion (Miracast), with its lag. The Redmi Note 7's USB-C has no video
-  output, and the port is the GameSir G8's.
+- The Dock's own screens are web screens. Retro games run on the console:
+  they reach the TV with Diffusion (Miracast), or with scrcpy (below, on
+  trial). The Redmi Note 7's USB-C has no video output, and the port is the
+  GameSir G8's.
 - The shared screen stays light (still pictures, text, simple fades),
   above all on a small device.
+
+## The whole console on the TV (scrcpy, on trial since 2026-12-22)
+
+The Dock can show the console itself, games included, with its sound:
+`scrcpy` on the Pi receives the console's screen over ADB. No button in maOS
+yet: it is started on the Pi with `~/scrcpy/console-on-tv.sh`, and
+`console-on-tv.sh stop` gives the TV back to the kiosk.
+
+### Setting it up
+
+1. **Console**: `tools/dock/maos-adb-tcp.sh` in `/data/adb/service.d/`
+   (executable) opens ADB on port 5555 at every start. It stays protected by
+   its key; `ro.adb.secure` is never touched. The Pi's public key
+   (`~/.android/adbkey.pub`) goes in `/data/misc/adb/adb_keys`.
+2. **Console**: the module `tools/wifi/maos-wifi` (`docs/CRDROID.md`, "Wi-Fi:
+   no scan while connected"). Without it, picture and sound break up.
+3. **Pi**: scrcpy 5.1, built from its source (the official Linux build is
+   x86 only): `meson setup x --buildtype=release -Dprebuilt_server=...`, with
+   the official server file, its SHA-256 checked. It needs SDL3
+   (`libsdl3-dev`).
+4. **Pi**: `sudo sh tools/dock/direct-on.sh`, once, then `console-on-tv.sh`
+   in `~/scrcpy/`.
+
+### How it runs
+
+`console-on-tv.sh` finds the console (its address changes), and has it make a
+Wi-Fi network for the Pi alone, on the router's channel; both also stay on
+the router. The kiosk keeps running underneath. At the end the network, the
+TV's mode and the console's Wi-Fi settings go back as they were. If the
+direct network fails, it goes through the router.
+
+### What was found (from worst to least)
+
+Gaps between two pictures on the TV, over about 24 s of a retro game:
+
+| | Over 55 ms | Worst |
+|---|---|---|
+| Through the router, scrcpy's own bit rate mode | 16 | 258 ms |
+| Constant bit rate | 3 | 80 to 123 ms |
+| and lost packets sent again after 30 ms, not 200 | 2 | 159 ms |
+| and the direct network | 3 | 71 ms |
+
+One run each, on different moments of the game: only the first step is large
+enough to be sure of.
+
+- **crDroid's Wi-Fi scans** every 10 s: see `docs/CRDROID.md`.
+- **Bursts**: at each change of scene the encoder sent up to 15 Mbit/s for 4
+  asked, and choked the Wi-Fi. `bitrate-mode=2` (constant) stops it.
+- **The Pi keeps up**: 60 pictures a second with the TV at 1280×720. At
+  1920×1200 it dropped a third of them; `--render-driver=opengles2` showed
+  only 19 a second.
+- **Direct against the router**, pings at the same time while streaming: mean
+  4.7 ms against 10.3; over 33 ms, 0 of 90 against 5.
+- **Sound** went to the headphone jack: `ALSA_CARD=vc4hdmi`.
+
+### Limits
+
+- **1024×472** at most: the phone's H.264 encoder refuses more. Fine for
+  games, a little soft for maOS's menus.
+- A delay remains, from 50 ms of buffer plus encoding, decoding and the TV
+  itself. It was not measured, nor compared with Miracast. The TV's game mode
+  helps.
+- In some passages 2 to 3 % of the pictures are skipped at the source; the
+  cause is not known.
+- The Pi reaches 68 °C without a heatsink.
+- Not tested: a restart of the Pi, and the family TV.
+
+### The button to come (proposal, not built)
+
+"Sur la télé" in maOS asks the Dock to start; the Pi runs a small service
+that waits for it and starts `console-on-tv.sh`. The same button, or the
+console going to sleep, stops it and the web kiosk comes back by itself.
 
 ## The device
 
@@ -116,4 +189,5 @@ the shared screen in its own browser, depending on its model.
 ## Revisits
 
 "Orientations" (2026-12-01) kept casting as Miracast, no maOS TV. The Dock
-revisits it for web screens only; retro games stay on Miracast.
+revisits it for web screens; retro games stay on Miracast, with scrcpy on
+trial since 2026-12-22.
