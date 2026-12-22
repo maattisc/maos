@@ -87,10 +87,62 @@ setup. To update, from the PC, when there is time to repair:
 3. Patch the new zip's `boot.img` with Magisk as in "Root" step 2, flash it
    (step 3); keep the stock and patched images in `root/magisk/`.
 4. Restart: Paramètres › Système › Accès root must say "Actif".
+5. Put maOS's kernel back (below, "The kernel"): crDroid's own kernel has
+   no USB power switch, and the G8 drains the battery in standby again
+   (maOS then simply does nothing). If crDroid's kernel changed version,
+   build from its new branch first.
 
 If root is ever lost anyway, maOS says so: "Accès root: Perdu" in Paramètres ›
 Système and a notice at start (`RootCheck`), and the log
 `Android/data/com.maos.launcher/files/logs/maos.log` notes it.
+
+## The kernel: a switch for the USB port's power (2026-12-21)
+
+**Why**: the GameSir G8 has no battery, the phone powers it from its USB-C
+port, screen off too: about 200 mA in standby, and the USB host keeps the
+phone from sleeping (21 mA without the G8). Nothing in Android or root
+holds the port's 5 V off while the G8 is plugged in: the Type-C `sink` role
+is undone by the driver within 0.4 s, Android's `set-port-roles` needs USB
+PD, the charger's `typec_power_role` is read-only, Xiaomi's `pd_vbus` only
+pulses it, and the G8 ignores USB suspend. The kernel has no modules.
+
+**What**: crDroid's kernel (`crdroidandroid/android_kernel_xiaomi_sdm660`,
+branch `17.0`, SouthWest-NG 0.17.3, the exact one the console runs) with
+`tools/kernel/vbus_hold_off.patch`, 64 lines in the USB PD driver:
+`/sys/class/usbpd/usbpd0/vbus_hold_off`, 1 cuts the port's 5 V and stops
+the USB host, 0 (the default) brings them back if the controller is still
+there. maOS writes it (`PadPower`, `docs/CONTROLLERS.md` "Standby").
+Measured, screen off, G8 plugged in: 200 mA before, 27–43 mA cut, the
+phone really asleep.
+
+**Build** (Ubuntu in WSL, as root; about 4 GB downloaded once, 3 minutes
+on 10 cores; the clang and the config are the console's own):
+
+```sh
+adb exec-out 'su -c "cat /proc/config.gz"' > config.gz
+bash tools/kernel/build.sh config.gz
+```
+
+Built without the patch, the same way gives a kernel identical to
+crDroid's (same version, config and DTB): checked before the first flash.
+
+**Into the boot image, on the console** (Magisk's `magiskboot`; only the
+kernel changes, Magisk's ramdisk, the DTBs and the command line stay):
+
+```sh
+adb push Image /data/local/tmp/Image
+adb shell su -c 'mkdir -p /data/local/tmp/boot && cd /data/local/tmp/boot &&
+  cat /dev/block/by-name/boot > boot.img &&
+  /data/adb/magisk/magiskboot unpack boot.img &&
+  cp /data/local/tmp/Image kernel &&
+  /data/adb/magisk/magiskboot repack boot.img new-boot.img'
+```
+
+Keep a copy of `boot.img` on the PC first (outside git), then
+`dd if=new-boot.img of=/dev/block/by-name/boot`, check its SHA-256 against
+the partition, restart. Check: `uname -r` unchanged, root works,
+`vbus_hold_off` exists. **Going back**: `fastboot flash boot` the saved
+image (G8 unplugged, cable).
 
 ## Lighter console: apps frozen (same evening)
 

@@ -35,6 +35,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `tools/link-server.sh` | Links the plugged-in console to the household's server from Linux or macOS (`.ps1`: Windows) |
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
+| `tools/kernel/`   | The family console's kernel: crDroid's, plus a switch for the USB port's power (docs/CRDROID.md) |
 | `server/admin.html`, `server/admin/js/` | maOS Admin: the server's page, and by cable (WebUSB) at https://maattisc.github.io/maos/admin/: install maOS, games, packs |
 | `installer/`      | `qr.html` (install from a reset phone's welcome screen); the old installer now points to maOS Admin |
 | `site/`           | The showcase page (the console in 3D), published with the installer by `.github/workflows/installer.yml` |

@@ -16,15 +16,39 @@ The list shows the controllers connected now and the Bluetooth ones paired
 with the console. A toast says when one connects. Only external devices
 count: the Redmi's fingerprint sensor also says "joystick" to Android.
 
-The DualSense (DualShock 5) has no Linux driver on this phone
-(hid-playstation came with kernel 5.12, the phone's is 4.19), but crDroid
-ships Android's fallback key map for it
-(`/system/usr/keylayout/Vendor_054c_Product_0ce6_fallback.kl`, for the
-kernel's generic HID codes), so its buttons, sticks and triggers should
-arrive as on any pad. Not tested yet; its light, rumble and touchpad are
-not used. maOS shows the two Sony pads as "DualShock 4" and "DualSense"
+The DualSense (DualShock 5): the console's kernel (SouthWest-NG, 4.19) has
+the `playstation` driver backported (upstream since 5.12), and crDroid
+ships Android's key map for it
+(`/system/usr/keylayout/Vendor_054c_Product_0ce6_fallback.kl`). The G8
+says it is one over USB (Sony's ids `054c:0ce6`) and goes through that
+driver, so a real DualSense should work too; not tested yet. Its light,
+rumble and touchpad are not used. maOS shows the two Sony pads as "DualShock 4" and "DualSense"
 (they call themselves "Wireless Controller" and "DualSense Wireless
 Controller").
+
+## Standby (USB controllers)
+
+Shell 0.4.70+, UI 0.9.87+, and maOS's kernel on the console
+(`docs/CRDROID.md`, "The kernel"). The G8 has no battery: the phone powers
+it through its USB-C port, and kept doing so with the screen off, about
+200 mA, the phone never really asleep.
+
+- **Screen off** (power button, auto sleep, in a game too): if a USB
+  controller is plugged in and the phone is not charging, maOS cuts the
+  port's power and the USB host (`PadPower`, root). The G8's lights go out;
+  the console sleeps at about 30 mA, as without the G8 (21 mA).
+- **Screen on**: maOS powers it again; the G8 is back within a second,
+  without the "connectée" toast. A game is paused while the screen is off
+  (its save kept, as before) and goes on; players follow the order Android
+  lists controllers, so with a second pad (a DualShock over Bluetooth) the
+  G8, back last, may become player 2.
+- **The trade-off: a controller cannot wake the console**: the phone's
+  power button does. (The G8 could not anyway: it has no USB remote wakeup.)
+- **Charging** (a charger on the G8's own port): nothing is cut.
+- Without root, or with crDroid's own kernel (after an update, until maOS's
+  kernel is put back), maOS does nothing and the G8 stays powered, as
+  before. maOS writes 0 at every start, so a stop between the two never
+  leaves the port cut.
 
 ## In maOS's menus
 

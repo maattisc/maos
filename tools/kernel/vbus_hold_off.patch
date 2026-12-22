@@ -1,0 +1,97 @@
+diff --git a/drivers/usb/pd/policy_engine.c b/drivers/usb/pd/policy_engine.c
+index d620d1a5b..26c3c899a 100644
+--- a/drivers/usb/pd/policy_engine.c
++++ b/drivers/usb/pd/policy_engine.c
+@@ -462,6 +462,9 @@ struct usbpd {
+ 	struct regulator	*vbus;
+ 	struct regulator	*vconn;
+ 	bool			vbus_enabled;
++	bool			vbus_hold_off;
++	bool			vbus_hold_host_stopped;
++	struct work_struct	vbus_hold_work;
+ 	bool			vconn_enabled;
+ 
+ 	u8			tx_msgid[SOPII_MSG + 1];
+@@ -2042,6 +2045,11 @@ static int enable_vbus(struct usbpd *pd)
+ 	int count = 100;
+ 	int ret;
+ 
++	if (pd->vbus_hold_off) {
++		usbpd_info(&pd->dev, "VBUS held off\n");
++		return 0;
++	}
++
+ 	/*
+ 	 * Check to make sure there's no lingering charge on
+ 	 * VBUS before enabling it as a source. If so poll here
+@@ -4710,7 +4718,62 @@ static ssize_t pd_vbus_store(struct device *dev,
+ static DEVICE_ATTR_RW(pd_vbus);
+ #endif
+ 
++static void usbpd_vbus_hold_work(struct work_struct *w)
++{
++	struct usbpd *pd = container_of(w, struct usbpd, vbus_hold_work);
++
++	if (pd->vbus_hold_off) {
++		if (pd->vbus_enabled) {
++			regulator_disable(pd->vbus);
++			pd->vbus_enabled = false;
++			usbpd_info(&pd->dev, "VBUS off (hold)\n");
++		}
++		/* the host controller keeps a wakeup source: stop it too */
++		if (pd->current_dr == DR_DFP && !pd->vbus_hold_host_stopped) {
++			stop_usb_host(pd);
++			pd->vbus_hold_host_stopped = true;
++		}
++		return;
++	}
++
++	if (!pd->vbus_enabled && pd->current_pr == PR_SRC) {
++		enable_vbus(pd);
++		usbpd_info(&pd->dev, "VBUS on (hold released)\n");
++	}
++	if (pd->vbus_hold_host_stopped) {
++		pd->vbus_hold_host_stopped = false;
++		if (pd->current_dr == DR_DFP)
++			start_usb_host(pd, true);
++	}
++}
++
++static ssize_t vbus_hold_off_show(struct device *dev,
++		struct device_attribute *attr, char *buf)
++{
++	struct usbpd *pd = dev_get_drvdata(dev);
++
++	return scnprintf(buf, PAGE_SIZE, "%d\n", pd->vbus_hold_off);
++}
++
++static ssize_t vbus_hold_off_store(struct device *dev,
++		struct device_attribute *attr, const char *buf, size_t size)
++{
++	struct usbpd *pd = dev_get_drvdata(dev);
++	bool val;
++
++	if (kstrtobool(buf, &val))
++		return -EINVAL;
++
++	pd->vbus_hold_off = val;
++	queue_work(pd->wq, &pd->vbus_hold_work);
++	flush_work(&pd->vbus_hold_work);
++
++	return size;
++}
++static DEVICE_ATTR_RW(vbus_hold_off);
++
+ static struct attribute *usbpd_attrs[] = {
++	&dev_attr_vbus_hold_off.attr,
+ 	&dev_attr_contract.attr,
+ 	&dev_attr_initial_pr.attr,
+ 	&dev_attr_current_pr.attr,
+@@ -4872,6 +4935,7 @@ struct usbpd *usbpd_create(struct device *parent)
+ 		goto del_pd;
+ 	}
+ 	INIT_WORK(&pd->sm_work, usbpd_sm);
++	INIT_WORK(&pd->vbus_hold_work, usbpd_vbus_hold_work);
+ #ifdef CONFIG_MACH_XIAOMI_SDM660
+ 	INIT_DELAYED_WORK(&pd->vbus_work,usbpd_vbus_sm);
+ #endif
