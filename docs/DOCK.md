@@ -53,9 +53,10 @@ It needs the family's server (`docs/MEMBERS.md`).
 ## The whole console on the TV (scrcpy, on trial since 2026-12-22)
 
 The Dock can show the console itself, games included, with its sound:
-`scrcpy` on the Pi receives the console's screen over ADB. No button in maOS
-yet: it is started on the Pi with `~/scrcpy/console-on-tv.sh`, and
-`console-on-tv.sh stop` gives the TV back to the kiosk.
+`scrcpy` on the Pi receives the console's screen over ADB. **Nothing to
+start**: when the console's screen is on, at home, and a TV is plugged into
+the Dock, it is on the TV about 8 s later. When the console sleeps, the web
+kiosk comes back (6 s).
 
 ### Setting it up
 
@@ -69,16 +70,27 @@ yet: it is started on the Pi with `~/scrcpy/console-on-tv.sh`, and
    x86 only): `meson setup x --buildtype=release -Dprebuilt_server=...`, with
    the official server file, its SHA-256 checked. It needs SDL3
    (`libsdl3-dev`).
-4. **Pi**: `sudo sh tools/dock/direct-on.sh`, once, then `console-on-tv.sh`
-   in `~/scrcpy/`.
+4. **Pi**: `sudo sh tools/dock/direct-on.sh`, once. Then
+   `console-on-tv.py` in `~/scrcpy/`, `console-on-tv.service` in
+   `~/.config/systemd/user/`, and `systemctl --user enable --now
+   console-on-tv`.
+5. **Console**: `/data/adb/maos/dock.cfg` (root only, 600) with the `SSID=`
+   and `PASS=` lines of the Pi's `~/scrcpy/direct.cfg` and `DOCK=` the Pi's
+   name (`....local`), then `tools/dock/maos-dock.sh` in
+   `/data/adb/service.d/` (executable).
 
 ### How it runs
 
-`console-on-tv.sh` finds the console (its address changes), and has it make a
-Wi-Fi network for the Pi alone, on the router's channel; both also stay on
-the router. The kiosk keeps running underneath. At the end the network, the
-TV's mode and the console's Wi-Fi settings go back as they were. If the
-direct network fails, it goes through the router.
+- **The console decides** (`maos-dock.sh`): every 3 s while its screen is on,
+  it asks the Dock, by its name, whether a TV is there (port 8471, which
+  answers `tv` or `no` and nothing else). If so it makes a Wi-Fi network for
+  the Dock alone, on the router's channel; both also stay on the router.
+  Screen off, or no TV any more: it takes the network down.
+- **The Dock follows** (`console-on-tv.py`): it joins that network by itself
+  and shows the console over the kiosk, which keeps running underneath. When
+  the network goes, the TV's mode and the kiosk come back.
+- The Dock never calls the console: that would wake it in standby.
+- To turn it off: remove `maos-dock.sh` from `/data/adb/service.d/`, restart.
 
 ### What was found (from worst to least)
 
@@ -114,13 +126,11 @@ enough to be sure of.
 - In some passages 2 to 3 % of the pictures are skipped at the source; the
   cause is not known.
 - The Pi reaches 68 °C without a heatsink.
-- Not tested: a restart of the Pi, and the family TV.
-
-### The button to come (proposal, not built)
-
-"Sur la télé" in maOS asks the Dock to start; the Pi runs a small service
-that waits for it and starts `console-on-tv.sh`. The same button, or the
-console going to sleep, stops it and the web kiosk comes back by itself.
+- Making the network and encoding use the console's battery, also when one
+  plays in hand with a TV plugged into the Dock.
+- Many TVs still look plugged in when they are off: the console then shows
+  its screen to nobody. To be checked on each TV.
+- Not tested: a cold start of the Pi and of the console, and the family TV.
 
 ## The device
 
