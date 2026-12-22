@@ -6,8 +6,10 @@
 // on whatever is on top (the home, a page, the lock screen); ok taps it,
 // back is the Android back button, home goes back to the home, menu opens
 // Paramètres. On the home and in the Bibliothèque the ring and the
-// selection are one: moving onto a game selects it, ok plays it. A touch on
-// the screen puts the ring away until the controller is used again.
+// selection are one: moving onto a game selects it, ok plays it. In the
+// Bibliothèque, ok on a game to install and menu on any game go to its panel
+// on the right; back or left return to that game. A touch on the screen puts
+// the ring away until the controller is used again.
 
 (function () {
   'use strict';
@@ -23,7 +25,7 @@
     if (M.isUnlockPadOpen()) return $('profiles');   // the admin's code, over the lock screen
     if (!$('sleep').hidden) return $('sleep');
     if (M.isAppOpen()) return null;     // an app's own page: only back and home
-    var pages = ['profiles', 'saves', 'library', 'cast', 'settings'];   // the one opened last is on top
+    var pages = ['profiles', 'code', 'saves', 'library', 'cast', 'settings'];   // the one opened last is on top
     for (var i = 0; i < pages.length; i++) { if (open($(pages[i]))) return $(pages[i]); }
     return $('home');
   }
@@ -46,27 +48,89 @@
   // Where the ring starts on a layer: what is selected there, else the first.
   function start(root) {
     var all = candidates(root);
-    var picked = root.querySelector('.tile.selected, .lib-card.selected, .menu-item.active, .profile-item.current');
+    var picked = root.querySelector(PICKED);
     return picked && all.indexOf(picked) !== -1 ? picked : all[0] || null;
   }
+  // What is selected on a shelf, in a menu, among the profiles.
+  var PICKED = '.tile.selected, .lib-card.selected, .menu-item.active, .profile-item.current';
 
   function ring(el) {
     if (current) current.classList.remove('pad-focus');
     current = el;
     if (!el) return;
     el.classList.add('pad-focus');
-    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    place = el.getBoundingClientRect();
+    onPanel = !!el.closest('.lib-panel');
+    var root = layer();
+    if (root && root.contains(el)) root.padAt = el;   // found again when what opens over it closes
+    reveal(el);
     // On the shelves, being on a game is selecting it (its panel, its name);
     // in Paramètres, being on a section shows it.
     if (el.matches('.tile, .lib-card') && !el.classList.contains('selected')) el.click();
     if (el.matches('.menu-item') && !el.classList.contains('active')) el.click();
   }
 
+  // Scrolls so that el has room around it: never against an edge, a bit of the
+  // next row (or tile) showing, and the title of its list with its first row.
+  function reveal(el) {
+    var air = window.innerHeight * 0.06;
+    var r = el.getBoundingClientRect();
+    var box = { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+    for (var p = el.parentElement, child = el; p && p !== document.body; child = p, p = p.parentElement) {
+      var title = child.previousElementSibling;
+      if (title && title.matches('.section-title') && r.top - child.getBoundingClientRect().top < 2) {
+        box.top = title.getBoundingClientRect().top;
+      }
+      var css = getComputedStyle(p);
+      var down = /auto|scroll/.test(css.overflowY) && p.scrollHeight > p.clientHeight + 1;
+      var across = /auto|scroll/.test(css.overflowX) && p.scrollWidth > p.clientWidth + 1;
+      if (!down && !across) continue;
+      var v = p.getBoundingClientRect();
+      p.scrollTo({
+        top: down ? along(p.scrollTop, box.top, box.bottom, v.top, v.bottom, css.paddingTop, css.paddingBottom, air) : p.scrollTop,
+        left: across ? along(p.scrollLeft, box.left, box.right, v.left, v.right, css.paddingLeft, css.paddingRight, air) : p.scrollLeft,
+        behavior: 'smooth' });
+      return;                          // one scroller per screen part
+    }
+  }
+  // The scroll that shows a..b between v1 and v2, each side keeping its
+  // padding and some air; too big for that: its start.
+  function along(now, a, b, v1, v2, pad1, pad2, air) {
+    v1 += parseFloat(pad1) + air;
+    v2 -= parseFloat(pad2) + air;
+    if (a < v1 || b - a > v2 - v1) return now + a - v1;
+    return b > v2 ? now + b - v2 : now;
+  }
+
+  // A page redrawn under the ring (a game installed, a setting changed): the
+  // ring goes to the same button, else to the selected game, else to what is
+  // now nearest to where it was.
+  var place = null, onPanel = false;
+  function twin(old, root) {
+    var all = candidates(root);
+    var data = JSON.stringify(old.dataset);
+    if (data !== '{}') {
+      var same = all.filter(function (el) { return JSON.stringify(el.dataset) === data; })[0];
+      if (same) return same;
+    }
+    if (onPanel || old.matches('.lib-card')) return start(root);
+    var far = function (el) {
+      var r = el.getBoundingClientRect();
+      return Math.abs(r.left + r.width / 2 - place.left - place.width / 2) + Math.abs(r.top + r.height / 2 - place.top - place.height / 2);
+    };
+    return all.sort(function (p, q) { return far(p) - far(q); })[0] || null;
+  }
+  new MutationObserver(function () {
+    if (!current || current.isConnected || !document.body.classList.contains('pad-mode')) return;
+    var root = layer();
+    if (root) ring(twin(current, root));
+  }).observe(document.body, { childList: true, subtree: true });
+
   // Columns of a screen: the ring goes up and down inside one, left and
   // right from one to the next (Paramètres: menu | section; Bibliothèque:
   // covers | game panel). On the home they are stacked (top bar, tiles,
   // bottom row), so up and down go from one to the other.
-  var ZONES = '.page-menu, .page-content, .lib-list, .lib-panel, .page-scroll, .topbar, .tiles, .home-foot, .toast';
+  var ZONES = '.page-menu, .page-content, .lib-list, .lib-panel, .page-scroll, .topbar, .tiles, .home-foot, .page-bar, .toast';
   function zoneOf(el, root) { return el.closest(ZONES) || root; }
   function overlap(a1, a2, b1, b2) { return Math.min(a2, b2) - Math.max(a1, b1) > 1; }
 
@@ -86,9 +150,14 @@
         zone: zoneOf(el, root) };
     }).filter(function (w) {
       if (w.el === from || w.ahead <= 1) return false;
-      if (dx || w.zone === zone) return true;
+      if (w.zone === zone) return true;
+      if (dx) {   // sideways: only into a column beside this one, not one above or below
+        var o = w.zone.getBoundingClientRect();
+        return !overlap(z.left, z.right, o.left, o.right);
+      }
       // Up or down into another column only if it is above or below this one.
-      return overlap(z.left, z.right, w.b.left, w.b.right);
+      // A page's bar is above all of its columns.
+      return w.el.closest('.page-bar') || overlap(z.left, z.right, w.b.left, w.b.right);
     });
     if (!ways.length) return null;
     if (dy) {
@@ -102,6 +171,7 @@
     // else the nearest that way.
     var sameRow = ways.filter(function (w) { return overlap(a.top, a.bottom, w.b.top, w.b.bottom); });
     var pool = sameRow.filter(function (w) { return w.zone === zone; });
+    if (!pool.length && dx > 0 && zone.matches('.lib-list')) return candidates(root.querySelector('.lib-panel'))[0] || null;   // the end of a row of games: the panel
     if (!pool.length) pool = sameRow;
     if (!pool.length) pool = ways;
     pool.sort(function (p, q) { return (p.ahead + p.aside * 2) - (q.ahead + q.aside * 2); });
@@ -121,14 +191,35 @@
       return;
     }
     var next = nearest(current, dx, dy, candidates(root), root);
-    if (next) { ring(next); M.sfx.select(); }
+    // Coming back to a shelf or a menu from elsewhere: on what is selected
+    // there, never on another one that happens to be nearer.
+    if (next && next.matches(SHELVED) && !current.matches(SHELVED)) next = next.parentNode.closest(ZONES).querySelector(PICKED) || next;
+    go(next);
+  }
+  var SHELVED = '.tile, .lib-card, .menu-item';
+  function go(el) {
+    if (!el) return;
+    var picks = el.matches(SHELVED) && !el.matches(PICKED);   // selecting it already makes the sound
+    ring(el);
+    if (!picks || el.matches('.menu-item')) M.sfx.select();
   }
 
-  // After something opens or closes, the ring finds its place on the new layer.
-  function settleSoon() {
+  // Bibliothèque: from a game to its panel (Installer, Désinstaller, its
+  // saves), and back to that game.
+  function toPanel() { go(candidates($('library').querySelector('.lib-panel'))[0]); }
+  function toGame() { go($('library').querySelector('.lib-card.selected')); }
+  function inPanel(root) { return root === $('library') && !!current && current.isConnected && !!current.closest('.lib-panel'); }
+
+  // After something opens or closes, the ring finds its place on the new
+  // layer: where it was there, else its start. A page still opening has
+  // nothing to ring yet: again a bit later.
+  function settleSoon(tries) {
     setTimeout(function () {
       var root = layer();
-      if (document.body.classList.contains('pad-mode') && root && (!current || !root.contains(current) || !visible(current))) ring(start(root));
+      if (!document.body.classList.contains('pad-mode') || !root || (current && root.contains(current) && visible(current))) return;
+      var was = root.padAt;
+      ring(was && root.contains(was) && visible(was) ? was : start(root));
+      if (!current && tries !== 0) settleSoon((tries || 6) - 1);
     }, 420);
   }
 
@@ -150,12 +241,19 @@
         if (root === $('sleep')) { $('sleep').click(); break; }   // a tap on the lock screen
         if (!root) break;
         if (!current || !root.contains(current) || !visible(current)) { ring(start(root)); break; }
+        if (current.matches('.lib-card') && !M.isInstalled(current.dataset.select)) { toPanel(); break; }   // to its Installer
         current.click();
         settleSoon();
         break;
-      case 'back': window.maosBack(); settleSoon(); break;
+      case 'back':
+        if (inPanel(root)) { toGame(); break; }
+        window.maosBack(); settleSoon(); break;
       case 'home': goHome(); settleSoon(); break;
-      case 'menu': if (root === $('home')) { M.openSettings(); settleSoon(); } break;
+      case 'menu':
+        if (root === $('home')) { M.openSettings(); settleSoon(); }
+        else if (inPanel(root)) toGame();
+        else if (root === $('library')) toPanel();
+        break;
     }
   };
 
@@ -173,5 +271,6 @@
     document.body.classList.remove('pad-mode');
     if (current) current.classList.remove('pad-focus');
     current = null;
+    ['profiles', 'code', 'saves', 'library', 'cast', 'settings', 'home'].forEach(function (id) { $(id).padAt = null; });
   }, true);
 })();
