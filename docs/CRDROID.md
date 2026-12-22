@@ -153,6 +153,39 @@ a test that forced `sink` then `dual` left the charger stuck at about
 maOS's kernel charges at 1.9 A, as on crDroid's). Check charging after a
 restart, never after such tests.
 
+## Wi-Fi: no scan while connected (2026-12-22)
+
+crDroid 13.1's SystemUI looks for Wi-Fi networks every 10 s, for as long as
+the screen is on. Its own service `AxPlatformServiceImpl` registers an access
+point callback at start-up and never removes it, so the scanner of
+`AccessPointControllerImpl` never stops. No setting turns it off. Restarting
+SystemUI, removing the Wi-Fi tile and `cmd wifi force-low-latency-mode` do
+not help.
+
+While the chip scans (about 7 s out of 10) it is away from the network's
+channel: anything live stutters. It was found with scrcpy on the TV, where
+sound and picture broke up. Measured by pings from the console to the router
+(5 per second):
+
+| | Mean | Over 50 ms |
+|---|---|---|
+| Scans on, streaming | 32 ms | 23 of 100 |
+| SystemUI frozen for 28 s, streaming | 10 ms | 1 of 80 |
+| The module below, after a restart, not streaming | 20 ms | 3 of 150 |
+
+The Magisk module `tools/wifi/maos-wifi` adds `gEnableConnectedScan=0` to the
+Wi-Fi driver's settings (`WCNSS_qcom_cfg.ini`): the driver refuses scans while
+the console is connected. Android still asks every 10 s; the time spent
+scanning is 0. The file is made again from the ROM's own at every start, so a
+crDroid update needs nothing.
+
+**The cost:** while connected, the list of other networks is not refreshed. To
+change network, disconnect first. Not connected, scans work as before.
+
+**Install:** copy `tools/wifi/maos-wifi` to `/data/adb/modules/` as root
+(`post-fs-data.sh` executable) and restart. **Going back:** remove the module
+in Magisk, or delete its folder from OrangeFox, and restart.
+
 ## Lighter console: apps frozen (same evening)
 
 Memory before: 2.7 GB in all, about 0.9 GB available (`MemAvailable`), with
