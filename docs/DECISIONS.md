@@ -4,6 +4,22 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-22 — The Dock shows the whole console, by itself (built)
+
+**Decided** (built; `docs/DOCK.md`, "The whole console on the TV"): the Dock
+no longer shows web screens only. When the console is on, at home, with a TV
+on the Dock, its screen and sound go to the TV with scrcpy; asleep, the web
+kiosk comes back. No command and no button: the family has nothing to start.
+**Why:** retro games run on the console, and the Redmi has no video output.
+The first trials stuttered badly; the causes were found one by one (crDroid's
+Wi-Fi scans, bursts of data at each change of scene, a slow resend of lost
+packets) and most freezes are gone.
+**How the two talk:** a Wi-Fi network the console makes for the Dock alone,
+since no cable can reach the router. The console starts everything: a Dock
+that called the console would wake it in standby.
+**The cost:** the console's battery while its picture is sent; 1024×472 at
+most; a small delay. Miracast stays for TVs without a Dock.
+
 ## 2026-12-22 — The family console runs maOS's own kernel; USB controllers sleep with the screen (built)
 
 **Decided** (built; `docs/CRDROID.md` "The kernel", `docs/CONTROLLERS.md`
