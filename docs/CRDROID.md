@@ -142,7 +142,16 @@ Keep a copy of `boot.img` on the PC first (outside git), then
 `dd if=new-boot.img of=/dev/block/by-name/boot`, check its SHA-256 against
 the partition, restart. Check: `uname -r` unchanged, root works,
 `vbus_hold_off` exists. **Going back**: `fastboot flash boot` the saved
-image (G8 unplugged, cable).
+image (G8 unplugged, cable), or `dd` it as above (done once, over the
+network: restored, then maOS's kernel put back).
+
+**Never write the Type-C port's role** (`/sys/class/typec/port0/port_type`,
+or Xiaomi's `/sys/class/usbpd/usbpd0/pd_vbus`, which even a read pulses):
+a test that forced `sink` then `dual` left the charger stuck at about
+15 mA, recognised as a QC 2.0 charger instead of USB PD, until a restart
+(seen 2026-12-22, wrongly blamed on the kernel at first: a fresh start on
+maOS's kernel charges at 1.9 A, as on crDroid's). Check charging after a
+restart, never after such tests.
 
 ## Lighter console: apps frozen (same evening)
 

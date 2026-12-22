@@ -42,8 +42,12 @@ it through its USB-C port, and kept doing so with the screen off, about
   (its save kept, as before) and goes on; players follow the order Android
   lists controllers, so with a second pad (a DualShock over Bluetooth) the
   G8, back last, may become player 2.
-- **The trade-off: a controller cannot wake the console**: the phone's
-  power button does. (The G8 could not anyway: it has no USB remote wakeup.)
+- **The trade-off: the G8 no longer wakes the console**: the phone's power
+  button does. Before, a button on the G8 turned the screen on, because
+  the G8's power kept the phone half awake (that was the 200 mA). The G8
+  has no USB remote wakeup, so it cannot wake a phone that really sleeps.
+  Kept as is for now (2026-12-22); a way back, if missed: cut only after
+  some minutes with the screen off.
 - **Charging** (a charger on the G8's own port): nothing is cut.
 - Without root, or with crDroid's own kernel (after an update, until maOS's
   kernel is put back), maOS does nothing and the G8 stays powered, as
