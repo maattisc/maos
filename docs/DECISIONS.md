@@ -22,7 +22,8 @@ only), USB suspend (the G8 ignores it); no kernel modules; turning the
 console off was refused (too slow to come back), so was a switch on a
 cable (nothing to buy).
 **The cost:** a controller no longer wakes the console (the power button
-does; the G8 had no wakeup anyway); each crDroid update needs the kernel
+does; correction, same day: the G8 did wake it before, its power keeping
+the phone half awake, see `docs/CONTROLLERS.md` "Standby"); each crDroid update needs the kernel
 built and put back (`docs/CRDROID.md`, "Updating crDroid", step 5); until
 then maOS does nothing and the G8 drains as before. maOS itself stays a
 layer on Android: without the switch it behaves as before.
