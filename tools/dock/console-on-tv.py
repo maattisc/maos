@@ -40,6 +40,22 @@ def tv():
     return plugged and os.path.exists(f"{ENV['XDG_RUNTIME_DIR']}/{ENV['WAYLAND_DISPLAY']}")
 
 
+def mode(m):
+    out = run("wlr-randr").split(" ", 1)[0]
+    if out:
+        run("wlr-randr", "--output", out, "--mode", m)
+
+
+def kiosk_mode():
+    """The mode the kiosk's session.sh chooses: a TV that comes back after
+    being off takes its own preferred one, sometimes wrong (1920x1200)."""
+    try:
+        m = open(f"{HOME}/dock/mode").readline().strip()
+    except OSError:
+        m = ""
+    mode(m or "1920x1080")
+
+
 def linked():
     try:
         return open(f"/sys/class/net/{LINK}/carrier").read().strip() == "1"
@@ -88,10 +104,7 @@ def show(host):
         print("the console does not answer", flush=True)
         return
     # 720p: at 1920x1200 the Pi drops a third of the pictures.
-    screen = run("wlr-randr")
-    out = screen.split(" ", 1)[0]
-    m = re.search(r"([0-9x]+) px, ([0-9.]+) Hz[^\n]*current", screen)
-    run("wlr-randr", "--output", out, "--mode", "1280x720")
+    mode("1280x720")
     print("on the TV", flush=True)
     p = subprocess.Popen(SCRCPY + ["-s", device], env=ENV, stdin=subprocess.DEVNULL)
     try:
@@ -105,14 +118,20 @@ def show(host):
             p.kill()
             p.wait()
         run("adb", "disconnect", device)
-        if m:
-            run("wlr-randr", "--output", out, "--mode", f"{m[1]}@{m[2]}")
+        if tv():
+            kiosk_mode()
         print("back to the kiosk", flush=True)
 
 
 threading.Thread(target=answer, daemon=True).start()
+was = False
 while True:
-    host = console() if tv() else ""
+    now = tv()
+    if now and not was:
+        time.sleep(2)   # cage first sets the TV up its own way
+        kiosk_mode()
+    was = now
+    host = console() if now else ""
     if host:
         show(host)
     time.sleep(1)

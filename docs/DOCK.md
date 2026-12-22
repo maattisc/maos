@@ -129,8 +129,10 @@ enough to be sure of.
 - The Pi reaches 68 °C without a heatsink.
 - Making the network and encoding use the console's battery, also when one
   plays in hand with a TV plugged into the Dock.
-- Many TVs still look plugged in when they are off: the console then shows
-  its screen to nobody. To be checked on each TV.
+- Some TVs still look plugged in when they are off: the console would then
+  show its screen to nobody. The test TV is seen as gone after some seconds,
+  and gets the kiosk's mode again when it comes back. To be checked on each
+  TV.
 - After a cold start: 12 s for the Pi, 50 s for the console.
 - Not tested: the family TV.
 
