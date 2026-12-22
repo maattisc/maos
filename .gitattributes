@@ -2,5 +2,6 @@
 *.sh text eol=lf
 tools/magisk-grant/** text eol=lf
 tools/kernel/** text eol=lf
+tools/wifi/** text eol=lf
 android/overlay/*.cfg text eol=lf
 server/** text eol=lf

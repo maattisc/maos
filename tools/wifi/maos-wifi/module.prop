@@ -1,0 +1,6 @@
+id=maos-wifi
+name=maOS Wi-Fi
+version=1
+versionCode=1
+author=maOS
+description=No Wi-Fi scan while connected: crDroid scans every 10 s, which froze streams for up to 1 s (docs/CRDROID.md). Remove this module to go back.
