@@ -66,10 +66,13 @@ keys.
 | Bottom button (Cross, A)   | ok    | taps what the ring is on                  |
 | Right button (Circle, B)   | back  | the Android back button                   |
 | PS / Home                  | home  | back to the home                          |
-| Options / Start            | menu  | Paramètres (from the home)                |
+| Options / Start            | menu  | Paramètres (from the home); in the Bibliothèque, from a game to its panel and back |
 
 On the home and in the Bibliothèque the ring is the selection: moving onto
-a game selects it, ok plays it. In Paramètres, moving onto a section shows
+a game selects it, ok plays it. In the Bibliothèque, ok on a game that is
+not installed goes to its Installer button, and menu (≡ "Options" on the
+panel) goes to the panel of any game; right (Circle, B), left or menu come
+back to that game. In Paramètres, moving onto a section shows
 it; on a slider, left and right change it. The lock screen takes ok as a
 tap. A touch on the screen puts the ring away until the controller is used
 again.
@@ -83,6 +86,15 @@ How the ring moves (`nearest` in pad.js):
 - **Rows first.** Down goes to the next row wherever its button sits (a
   switch on the far right, a slider in the middle), then to the closest one
   in that row; left and right stay on the same row when they can.
+- **Back to what is selected.** Entering a shelf or a menu from elsewhere
+  (the dock, a panel, a section) lands on what is selected there, never on a
+  nearer neighbour. A closed page gives the ring back to the button that
+  opened it, and a redrawn page (a game installed) to the same button.
+- **Room around.** The page scrolls so that a bit of the next row shows, and
+  the first row brings its title (`reveal`).
+- **The shape of what it is on** (`maos.css`, "A controller's ring"): a
+  game's cover, a profile's avatar, a slider's knob, the inside of a row.
+  While the ring is elsewhere, the selection stays in grey: one blue ring.
 - **No Retour.** A page's back button never gets the ring: the right button
   (Circle, B) is "back".
 

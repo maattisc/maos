@@ -357,6 +357,9 @@
   var SAVES_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">' +
     '<path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>';
 
+  // The controller's Menu button (Options on a DualShock): it goes to the panel (pad.js).
+  var MENU_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
+
   // The panel: the game in focus, whole on the screen (it never scrolls).
   // Its cover, console, name, year and players; one button that installs it,
   // or once installed uninstalls it; and, for an installed game, a round
@@ -366,7 +369,8 @@
     var on = M.isInstalled(app.id);
     var busy = installing[app.id] != null;
     var details = meta('Année', app.year) + meta('Joueurs', app.players);
-    return '<div class="panel-head">' + cover(app, 'panel-cover') +
+    return '<span class="panel-hint">' + MENU_ICON + 'Options</span>' +
+      '<div class="panel-head">' + cover(app, 'panel-cover') +
         '<div class="panel-title">' +
           '<small class="detail-cat">' + M.esc(app.category || 'Application') + '</small>' +
           '<h2 class="panel-name">' + M.esc(app.name) + '</h2>' +

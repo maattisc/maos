@@ -39,11 +39,35 @@
 
 /* No outline after a tap; a clear one when moving with a keyboard or a pad. */
 :focus:not(:focus-visible) { outline: none; }
-:focus-visible { outline: 0.6vh solid var(--accent); outline-offset: 0.6vh; }
-/* A controller's ring (pad.js): the same blue ring, on whatever it is on. On the
-   shelves, a selected game already wears its own ring. */
-.pad-mode .pad-focus { outline: 0.6vh solid var(--accent); outline-offset: 0.6vh; }
-.pad-mode .tile.pad-focus, .pad-mode .lib-card.pad-focus { outline: none; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+/* A controller's ring (pad.js): the selection's ring (4 px of air, 3 px of
+   blue), in the shape of what it is on. It closes in on it, once. */
+.pad-mode .pad-focus { outline: 3px solid var(--accent); outline-offset: 4px; animation: pad-ring 0.22s var(--ease); }
+@keyframes pad-ring { from { outline-color: transparent; outline-offset: 10px; } }
+/* On the shelves, a selected game already wears that ring; the ring being
+   elsewhere (the dock, a game's panel), the selection only stays in grey. */
+.pad-mode .tile.pad-focus, .pad-mode .lib-card.pad-focus { outline: none; animation: none; }
+.pad-mode .tile.selected:not(.pad-focus),
+.pad-mode .lib-card.selected:not(.pad-focus) .lib-cover,
+.pad-mode .profile-item.current:not(.pad-focus) .avatar { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--line-strong), var(--tile-shadow); }
+/* A profile: round its avatar, not its name too. */
+.pad-mode .profile-item.pad-focus { outline: none; animation: none; }
+.pad-mode .profile-item.pad-focus .avatar { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow) !important; }
+/* A row of a card: inside it, its corners following the card's. */
+.pad-mode .row-button.pad-focus { position: relative; outline: none; animation: none; }
+.pad-mode .row-button.pad-focus::after {
+  content: '';
+  position: absolute;
+  inset: 0.8vh;
+  border-radius: calc(var(--r-m) - 0.8vh);
+  box-shadow: inset 0 0 0 3px var(--accent);
+  pointer-events: none;
+}
+/* A slider: round its knob. */
+.pad-mode .slider.pad-focus { outline: none; animation: none; }
+.pad-mode .slider.pad-focus::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--surface), 0 0 0 7px var(--accent); }
+/* A colour or picture already chosen wears its own dark ring: outside it. */
+.pad-mode .swatch.selected.pad-focus, .pad-mode .member-choice.selected.pad-focus { outline-offset: 9px; }
 
 /* Elements with a display rule must still disappear when [hidden]. */
 [hidden] { display: none !important; }
@@ -575,7 +599,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   padding: max(var(--m), env(safe-area-inset-top)) var(--m) var(--s2);
   border-bottom: 1px solid var(--line);   /* a hairline under every page bar */
 }
-.page-bar .bar-action { margin-left: auto; }    /* a page's own action, at the right of its bar */
+.page-bar .bar-action { margin: 0 0 0 auto; }    /* a page's own action, at the right of its bar */
 .code-page { max-width: 120vh; padding: var(--s4) var(--m); }
 .code-page .text-field { max-width: none; font-size: var(--fs-l); letter-spacing: 0.08em; text-transform: uppercase; }
 .code-page .code-actions { display: flex; gap: var(--s2); margin-top: var(--s3); }
@@ -839,7 +863,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.lib-sub { margin-top: 0.4vh; color: var(--text-3); font-size: var(--fs-xs); }
+.lib-sub { margin-top: 0.4vh; overflow: hidden; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; text-overflow: ellipsis; }
 
 /* A cover (jaquette): the box's 3:4 shape. The picture whole in front of a
    blurred copy of itself; no picture: the game's colours and drawn icon. */
@@ -884,10 +908,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .lib-list::-webkit-scrollbar, .lib-panel::-webkit-scrollbar { display: none; }
 /* The game in focus: its cover ringed like a selected home tile. */
+.lib-card .lib-cover { transition: box-shadow 0.25s var(--ease); }
 .lib-card.selected .lib-cover { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow); }
 /* The game in focus, whole on the screen: it never scrolls. Cover, console,
    name, year and players at the top, its buttons at the bottom. */
 .lib-panel {
+  position: relative;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -899,6 +925,20 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   overflow: hidden;
 }
 .lib-panel[hidden] { display: none; }
+/* With a controller, on a game: the button that goes to its panel. */
+.panel-hint {
+  position: absolute;
+  top: var(--s3);
+  right: var(--s4);
+  display: none;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.panel-hint svg { width: 3.6vh; height: 3.6vh; }
+.pad-mode .lib-list:has(.pad-focus) + .lib-panel .panel-hint { display: flex; }
 /* A two-line name takes its room from the cover, which shrinks: the buttons
    stay on the screen. */
 .panel-head { display: flex; flex-direction: column; align-items: flex-start; flex: 0 1 auto; min-height: 0; }
