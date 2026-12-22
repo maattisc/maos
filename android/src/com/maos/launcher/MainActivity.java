@@ -560,10 +560,14 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void vibrate(int ms) {
-            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (v != null && v.hasVibrator()) {
-                v.vibrate(VibrationEffect.createOneShot(Math.max(1, Math.min(ms, 500)), VibrationEffect.DEFAULT_AMPLITUDE));
-            }
+            // Later, on the main thread: the page waits for this method's answer,
+            // and it vibrates on every press.
+            handler.post(() -> {
+                Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (v != null && v.hasVibrator()) {
+                    v.vibrate(VibrationEffect.createOneShot(Math.max(1, Math.min(ms, 500)), VibrationEffect.DEFAULT_AMPLITUDE));
+                }
+            });
         }
 
         /**

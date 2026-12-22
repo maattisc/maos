@@ -102,7 +102,7 @@
       }, 300);
       return;
     }
-    reveal(400);
+    reveal(200);
   }
   function reveal(delay) {
     setTimeout(function () {
@@ -116,7 +116,7 @@
       lockEl.hidden = true;
       setTaps(0);
       unlocking = false;
-    }, delay + 350);
+    }, delay + 200);
   }
 
   function sleepTap() {

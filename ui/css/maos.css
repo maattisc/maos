@@ -41,20 +41,19 @@
 :focus:not(:focus-visible) { outline: none; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 /* A controller's ring (pad.js): the selection's ring (4 px of air, 3 px of
-   blue), in the shape of what it is on. It closes in on it, once. */
-.pad-mode .pad-focus { outline: 3px solid var(--accent); outline-offset: 4px; animation: pad-ring 0.22s var(--ease); }
-@keyframes pad-ring { from { outline-color: transparent; outline-offset: 10px; } }
+   blue), in the shape of what it is on. At once: a fade would come after the button. */
+.pad-mode .pad-focus { outline: 3px solid var(--accent); outline-offset: 4px; }
 /* On the shelves, a selected game already wears that ring; the ring being
    elsewhere (the dock, a game's panel), the selection only stays in grey. */
-.pad-mode .tile.pad-focus, .pad-mode .lib-card.pad-focus { outline: none; animation: none; }
+.pad-mode .tile.pad-focus, .pad-mode .lib-card.pad-focus { outline: none; }
 .pad-mode .tile.selected:not(.pad-focus),
 .pad-mode .lib-card.selected:not(.pad-focus) .lib-cover,
 .pad-mode .profile-item.current:not(.pad-focus) .avatar { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--line-strong), var(--tile-shadow); }
 /* A profile: round its avatar, not its name too. */
-.pad-mode .profile-item.pad-focus { outline: none; animation: none; }
+.pad-mode .profile-item.pad-focus { outline: none; }
 .pad-mode .profile-item.pad-focus .avatar { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow) !important; }
 /* A row of a card: inside it, its corners following the card's. */
-.pad-mode .row-button.pad-focus { position: relative; outline: none; animation: none; }
+.pad-mode .row-button.pad-focus { position: relative; outline: none; }
 .pad-mode .row-button.pad-focus::after {
   content: '';
   position: absolute;
@@ -64,7 +63,7 @@
   pointer-events: none;
 }
 /* A slider: round its knob. */
-.pad-mode .slider.pad-focus { outline: none; animation: none; }
+.pad-mode .slider.pad-focus { outline: none; }
 .pad-mode .slider.pad-focus::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--surface), 0 0 0 7px var(--accent); }
 /* A colour or picture already chosen wears its own dark ring: outside it. */
 .pad-mode .swatch.selected.pad-focus, .pad-mode .member-choice.selected.pad-focus { outline-offset: 9px; }
@@ -204,7 +203,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-radius: var(--radius-pill);
   border: 1px solid var(--line-strong);
   background: var(--surface);
-  transition: background 0.2s var(--ease), transform 0.2s var(--ease);
+  transition: background 0.12s var(--ease), transform 0.12s var(--ease);
 }
 .profile-chip:active { background: var(--surface-2); transform: scale(0.97); }
 .profile-chip-name { margin-left: var(--s2); font-size: var(--fs-m); font-weight: 500; }
@@ -279,7 +278,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   min-width: 0;
   margin-left: var(--m);
-  transition: opacity 0.25s var(--ease);
 }
 .now-play {
   display: flex;
@@ -332,7 +330,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   justify-content: center;
   box-shadow: var(--tile-shadow);
-  transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
+  transition: transform 0.15s var(--ease);   /* the ring itself at once */
 }
 .tile-icon { width: 30%; height: 30%; }   /* icons fill their viewBox square */
 .tile-icon svg, .tile-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }   /* a custom app's drawing can be a picture */
@@ -379,7 +377,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.25s var(--ease), background 0.25s var(--ease), color 0.25s var(--ease);
+  transition: transform 0.12s var(--ease), background 0.12s var(--ease), color 0.12s var(--ease);
 }
 .dock-btn svg { width: 40%; height: 40%; }
 .dock-btn:active { transform: scale(0.92); background: var(--surface-2); }
@@ -392,9 +390,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   z-index: 30;                         /* above the pages: apps open from the Store too */
   background: var(--bg);
   transform-origin: var(--ox, 50%) var(--oy, 50%);
-  animation: app-open 0.5s var(--ease) both;
+  animation: app-open 0.24s var(--ease) both;
 }
-.app-view.closing { animation: app-close 0.32s var(--ease) both; }
+.app-view.closing { animation: app-close 0.18s var(--ease) both; }
 @keyframes app-open {
   from { opacity: 0; transform: scale(0.35); }   /* transform and opacity only: no repaint */
   to { opacity: 1; transform: none; }
@@ -457,7 +455,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   line-height: 1.3;
   white-space: nowrap;
   transform: translateX(-50%);
-  animation: toast-up 0.45s var(--ease) both;
+  animation: toast-up 0.25s var(--ease) both;
 }
 .toast.with-action { padding-top: var(--s1); padding-bottom: var(--s1); padding-right: var(--s1); }
 .toast b { color: var(--text); font-weight: 600; }
@@ -484,7 +482,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   animation: fade-in 0.6s var(--ease) both;
 }
 @keyframes fade-in { from { opacity: 0; } }
-.sleep.unlocking { animation: fade-out 0.35s var(--ease) both; }
+.sleep.unlocking { animation: fade-out 0.2s var(--ease) both; }
 @keyframes fade-out { to { opacity: 0; } }
 
 /* Lock screen shown on the first tap: time, date and three dots to fill. */
@@ -577,17 +575,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  animation: page-in 0.35s var(--ease) both;
+  animation: page-in 0.18s var(--ease) both;
 }
-.page.closing { animation: page-out 0.26s var(--ease) both; }
+.page.closing { animation: page-out 0.14s var(--ease) both; }
 
 /* A tile becoming its page or app (M.morph, view transitions): the page's own
    animation steps aside; the shared snapshot glides and grows, the rest of
    the screen cross-fades quickly. */
 .page.morphing, .app-view.morphing { animation: none; }
-::view-transition-group(maos-morph) { animation-duration: 0.45s; animation-timing-function: var(--ease); }
-::view-transition-old(maos-morph), ::view-transition-new(maos-morph) { animation-duration: 0.3s; height: 100%; object-fit: cover; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.25s; }
+::view-transition-group(maos-morph) { animation-duration: 0.2s; animation-timing-function: var(--ease); }
+::view-transition-old(maos-morph), ::view-transition-new(maos-morph) { animation-duration: 0.14s; height: 100%; object-fit: cover; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.14s; }
 .page.over-lock { z-index: 45; }   /* admin code asked over the lock screen (z 40) */
 @keyframes page-in { from { opacity: 0; transform: translateY(2.5vh); } }
 @keyframes page-out { to { opacity: 0; transform: translateY(2.5vh); } }
@@ -656,7 +654,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   color: var(--text-2);
   font-size: var(--fs-m);
   text-align: left;
-  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+  transition: background 0.12s var(--ease), color 0.12s var(--ease);
 }
 .menu-item + .menu-item { margin-top: 0.6vh; }
 .menu-item.active {
@@ -737,7 +735,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   color: var(--text-2);
   font-size: var(--fs-s);
   font-weight: 500;
-  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+  transition: background 0.12s var(--ease), color 0.12s var(--ease);
 }
 .seg.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(29, 32, 40, 0.12); }
 .pill-btn {
@@ -766,7 +764,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   height: 6.4vh;                        /* a switch stays smaller than a button: at button height it looks too heavy */
   border-radius: var(--radius-pill);
   background: var(--line-strong);
-  transition: background 0.25s var(--ease);
+  transition: background 0.12s var(--ease);
 }
 .switch span {
   position: absolute;
@@ -777,7 +775,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(29, 32, 40, 0.25);
-  transition: transform 0.25s var(--ease);
+  transition: transform 0.12s var(--ease);
 }
 .switch.on { background: var(--accent); }
 .switch.on span { transform: translateX(4.6vh); }
@@ -821,7 +819,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   color: #fff;
   font-size: var(--fs-s);
   font-weight: 600;
-  transition: background 0.25s var(--ease), transform 0.2s var(--ease);
+  transition: background 0.12s var(--ease), transform 0.12s var(--ease);
 }
 .get-btn:active { transform: scale(0.96); }
 .get-btn.open { background: var(--surface-2); color: var(--accent); }
@@ -851,7 +849,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   min-width: 0;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.25s var(--ease);
+  transition: transform 0.12s var(--ease);
 }
 .lib-card:active { transform: scale(0.97); }
 .lib-name {
@@ -880,9 +878,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .lib-cover .tile-icon { display: none; width: 34%; height: 34%; }
 .lib-cover.no-art .tile-icon { display: block; }
-.lib-cover-bg, .lib-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lib-cover-bg { object-fit: cover; filter: blur(3vh) saturate(1.3); transform: scale(1.3); opacity: 0.85; }
-.lib-cover-img { object-fit: contain; image-rendering: pixelated; }   /* title screens stay crisp */
+.lib-cover-pic { position: absolute; inset: 0; width: 100%; height: 100%; }   /* drawn once (library.js, compose) */
 /* Installing: a thin bar at the bottom of the cover. */
 .lib-progress {
   position: absolute;
@@ -908,7 +904,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .lib-list::-webkit-scrollbar, .lib-panel::-webkit-scrollbar { display: none; }
 /* The game in focus: its cover ringed like a selected home tile. */
-.lib-card .lib-cover { transition: box-shadow 0.25s var(--ease); }
 .lib-card.selected .lib-cover { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow); }
 /* The game in focus, whole on the screen: it never scrolls. Cover, console,
    name, year and players at the top, its buttons at the bottom. */
@@ -976,7 +971,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-radius: 50%;
   background: var(--surface-2);
   color: var(--text);
-  transition: transform 0.2s var(--ease);
+  transition: transform 0.12s var(--ease);
 }
 .round-btn svg { width: 45%; height: 45%; }
 .round-btn:active { transform: scale(0.94); }
@@ -1011,7 +1006,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   font-size: var(--fs-m);
   font-weight: 500;
 }
-.profile-item .avatar { transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease); box-shadow: var(--tile-shadow); }
+.profile-item .avatar { transition: transform 0.15s var(--ease); box-shadow: var(--tile-shadow); }
 .profile-item:active .avatar { transform: scale(0.95); }
 .profile-item.current .avatar { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow); }
 .profile-item-name { margin-top: var(--s2); }
@@ -1108,7 +1103,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   font: inherit;
   font-size: var(--fs-m);
   font-weight: 500;
-  transition: border-color 0.2s var(--ease);
+  transition: border-color 0.12s var(--ease);
   -webkit-user-select: text;
   user-select: text;
 }
@@ -1119,7 +1114,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   width: 8vh;
   height: 8vh;
   border-radius: 50%;
-  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  transition: transform 0.12s var(--ease);
 }
 .swatches { gap: var(--s3); }
 .swatch:active { transform: scale(0.9); }
@@ -1136,7 +1131,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   color: var(--text-3);
   font-size: 3.6vh;
   font-weight: 600;
-  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  transition: transform 0.12s var(--ease);
 }
 .member-choice .avatar { width: 100%; height: 100%; min-width: 0; min-height: 0; font-size: 3.6vh; }
 .member-choice.none { border: 2px dashed var(--text-3); }

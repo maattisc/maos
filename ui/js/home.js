@@ -11,7 +11,6 @@
 
   var tilesEl = $('tiles');
   var titleEl = $('shelf-title');
-  var nowEl = $('now');                // bottom left: play mark + the selected app's name
   var selected = null;
 
   M.renderShelf = function (fromStart) {
@@ -56,8 +55,7 @@
     if (selected) selected.classList.remove('selected');
     selected = tile;
     tile.classList.add('selected');
-    nowEl.style.opacity = 0;
-    setTimeout(function () { titleEl.textContent = name; nowEl.style.opacity = 1; }, 120);
+    titleEl.textContent = name;
     if (!silent) { M.sfx.select(); M.haptic(10); }
   }
   // The play mark opens the selected app, like a second tap on its tile.
@@ -169,7 +167,7 @@
     if (tile && M.morph(appView, tile, settleApp)) return;
     appView.classList.remove('morphing');
     appView.classList.add('closing');
-    closeTimer = setTimeout(settleApp, 320);
+    closeTimer = setTimeout(settleApp, 180);
   };
   pill.addEventListener('click', M.closeApp);
 

@@ -4,6 +4,26 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-22 — A quicker interface (UI 0.9.90, shell 0.4.73)
+
+**Measured** on the console, screen on the TV, with controller keys sent by
+`input gamepad keyevent` and the frames read from `dumpsys gfxinfo framestats`
+(from the press to the last frame): opening or closing a page took 0.8 s,
+moving in the Bibliothèque left holes of 70 ms.
+
+**Decided**:
+- Animations take 0.12 to 0.24 s (0.35 to 0.5 before); the ring, the
+  selection and the selected app's name change at once, without a fade
+  (a fading ring or shadow is repainted for every frame).
+- A cover is composed once in a canvas at the size of a card (`compose` in
+  library.js), not with a CSS blur on each card and pictures decoded again at
+  each size. On the first opening the covers come after the page.
+- A direction held on the cross or the stick repeats after 300 ms, then every
+  90 ms (400 and 130 before); vibrating no longer makes the page wait.
+
+**Result**: Paramètres open in 0.33 s and the Bibliothèque in 0.55 s, from
+0.86 s and more; scrolling the covers has no hole above 25 ms.
+
 ## 2026-12-22 — The Dock shows the whole console, by itself (built)
 
 **Decided** (built; `docs/DOCK.md`, "The whole console on the TV"): the Dock

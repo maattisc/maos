@@ -453,7 +453,7 @@
         M.morph(page, page.origin, function () { settle(page); })) return;
     page.classList.remove('morphing');                  // or its exit animation would be off
     page.classList.add('closing');
-    page.closeTimer = setTimeout(function () { settle(page); }, 260);
+    page.closeTimer = setTimeout(function () { settle(page); }, 140);
   };
   M.setupBackButton = function (id, action) {
     var b = M.$(id);
@@ -720,10 +720,7 @@
   M.artMissing = function (img) {
     if (img.src.indexOf(M.ART_DIR) === 0) { img.src = M.OLD_ART_DIR + img.src.slice(M.ART_DIR.length); return; }
     var box = img.parentNode;
-    if (!box) return;
-    box.removeChild(img);
-    // A cover with nothing left to show: its drawn icon comes back.
-    if (box.classList.contains('lib-cover') && !box.querySelector('img')) box.classList.add('no-art');
+    if (box) box.removeChild(img);
   };
   M.appIcon = function (app, cls) {
     return '<span class="app-icon ' + (cls || '') + '" style="background:' + M.gradient(app) + '">' +
