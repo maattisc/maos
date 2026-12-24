@@ -228,6 +228,13 @@ public class MainActivity extends Activity {
                 default: return null;
             }
         }
+        // An app carried in its package, opened on the TV: its files, as the WebView here gets them.
+        @Override public File appFile(String id, String path) throws java.io.IOException {
+            return AppPackages.webFile(id, path);
+        }
+        @Override public String appType(String path) {
+            return AppPackages.mime(path);
+        }
         @Override public String dockCoreSha(String core) {
             Cores.Pin pin = Cores.pinned(MainActivity.this, core, "x86_64-linux");
             return pin == null ? null : pin.sha256;

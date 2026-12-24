@@ -139,6 +139,36 @@ Every bridge method is of one kind:
   interface in Chromium; 19 checks.
 - **Not yet**: apps.
 
+## Apps on the Dock (built: step 6; UI 0.9.97, shell 0.4.83, Dock 0.5.0)
+
+An app carried in its package (`.mapp` with `"start"`, docs/PACKAGES.md),
+opened on the TV:
+
+- **Its own origin, as on the console.** The console serves it at
+  `https://<id>.apps.maos.invalid/`; the Dock at
+  `http://<id>.apps.localhost:8480/` (Chromium keeps every `*.localhost` on
+  the machine, and counts it as a secure page). The interface asks the
+  page's `window.maosAppOrigin(id)` (given by the Dock's `bridge.js`) for it.
+- **Its files come from the console** over the link (`read` of kind `app`, a
+  megabyte at a time, 64 MB a file at most), checked on both sides
+  (`AppPackages.webFile`: its id, a path inside its `web/` folder). The small
+  ones (2 MB or less, 64 MB in all) stay in memory while the console is on
+  the Dock; nothing is written to the Dock's disk.
+- **Apart from the interface**: on its address, the Dock serves that app's
+  files and nothing else: no bridge (403), no events, no console file; the
+  interface's page and key are another origin.
+- **The controller**: as on the console (`setAppPad`, `maosAppPad`, the
+  messages of docs/CONTROLLERS.md, "In apps"): the console sends the
+  buttons, the page gives them to the app.
+- **Web apps** (an address, `"url"`) open as they are: they need the Dock to
+  reach that address (the home server's, the Internet), which the console's
+  direct network does not give. Not tried yet.
+- Tested in CI (`dock-test.mjs --console java`): an app made for the test
+  opened from the console's packages, a button from the console reaching it,
+  a file of 3 MB whole, the app reaching neither the key nor the bridge nor
+  the interface's address, a path leaving its folder and an unknown app
+  refused.
+
 ## Games on the Dock (built: step 5; UI 0.9.95, shell 0.4.81, Dock 0.4.0)
 
 A game started on the TV (`playGame`, answered by the Dock):
@@ -318,6 +348,7 @@ console" and falls back to the picture (scrcpy).
    **Built** ("The player" and "Games on the Dock" below); still to try on
    the Kubb with a real screen.
 6. Apps carried in their package.
+   **Built** ("Apps on the Dock" below).
 7. The console's side: "Diffusion", the controller kept on, leaving.
    **Built** ("The two screens" below); still to try on the console.
 8. CI: the Dock's shell and the interface tested together in Chromium, with

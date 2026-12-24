@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.4.1"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.0"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -33,6 +33,8 @@ A game on the TV (playGame; docs/DOCKED.md, "Games on the Dock"):
   Dock:    {"t": "read", "id": i, "kind": "core" | "rom" | "srm" | "state",
             "core", "rom", "profile", "offset", "length"}
            -> {"t": "answer", "id": i, "data": base64 or null, "size": whole, "sha256": (a core's)}
+  Dock:    {"t": "read", "id": i, "kind": "app", "app": id, "path": "web path",
+            "offset", "length"}                               -> the same, with "type": mime
   Dock:    {"t": "put", "id": i, "kind": "srm" | "state", "core", "rom", "profile", "data": base64}
            -> {"t": "answer", "id": i, "value": true}
 
@@ -63,11 +65,12 @@ import socket
 import sys
 import tempfile
 import threading
+import urllib.parse
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.4.1"          # this shell, shown next to the interface's version
+VERSION = "0.5.0"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -79,6 +82,8 @@ CHUNK = 1 << 20            # a game comes from the console a megabyte at a time
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
 SAFE = re.compile(r"^[A-Za-z0-9_.()\[\] -]+$")   # Games.safeName on the console
 BUTTON = re.compile(r"^[a-z0-9]{1,8}$")
+APP_FILE = 64 << 20                       # an app's file at most (AppPackages.MAX_WEB_FILE)
+APP_CACHE = 64 << 20                      # an app's small files kept while the console is here
 BRIDGE = json.loads((HERE / "bridge.json").read_text(encoding="utf-8"))
 
 # The hand's methods: what the console says when it has none of it.
@@ -152,15 +157,26 @@ class Console:
 
     def read(self, kind, core, rom, profile, progress=None):
         """One of the game's files from the console, a megabyte at a time; None: it has none."""
-        out, offset, size, sha = bytearray(), 0, None, None
+        got = self.chunks({"kind": kind, "core": core, "rom": rom, "profile": profile}, progress)
+        return got and got[:2]
+
+    def app_file(self, app, path):
+        """A file of an app carried in its package: (type, bytes), or None."""
+        got = self.chunks({"kind": "app", "app": app, "path": path}, limit=APP_FILE)
+        return got and (got[2] or "application/octet-stream", got[0])
+
+    def chunks(self, what, progress=None, limit=None):
+        out, offset, size, sha, ctype = bytearray(), 0, None, None, None
         while size is None or offset < size:
-            answer = self.ask({"t": "read", "kind": kind, "core": core, "rom": rom, "profile": profile,
-                               "offset": offset, "length": CHUNK}, timeout=60)
+            answer = self.ask({"t": "read", **what, "offset": offset, "length": CHUNK}, timeout=60)
             if answer is None:
                 raise OSError("the console did not answer")
             if answer.get("data") is None:
                 return None
             size, sha = int(answer.get("size") or 0), sha or answer.get("sha256")
+            ctype = ctype or answer.get("type")
+            if limit and size > limit:
+                return None
             piece = base64.b64decode(answer["data"])
             if not piece and offset < size:
                 raise OSError("the console stopped giving the file")
@@ -168,7 +184,7 @@ class Console:
             offset += len(piece)
             if progress:
                 progress(offset, size)
-        return bytes(out), sha
+        return bytes(out), sha, ctype
 
     def put(self, kind, core, rom, profile, data):
         answer = self.ask({"t": "put", "kind": kind, "core": core, "rom": rom, "profile": profile,
@@ -213,6 +229,7 @@ class Dock:
         self.ui_version = ""
         self.game = None                         # the game on the TV, if any
         self.files = {}                          # the console's files asked by the page
+        self.files_size = 0                      # of the apps' files kept
         self.pages = []                          # one queue per open page (its events)
         self.volume = 50
         self.lock = threading.Lock()
@@ -301,7 +318,7 @@ class Dock:
         root = d / "ui" if (d / "ui" / "index.html").is_file() else d
         with self.lock:
             old, self.ui_tmp, self.ui_dir, self.ui_version = self.ui_tmp, d, root, version
-            self.files = {}
+            self.files, self.files_size = {}, 0
         if old:
             shutil.rmtree(old, ignore_errors=True)
         print(f"interface {version} from the console", flush=True)
@@ -312,6 +329,7 @@ class Dock:
             if self.console is not console:
                 return
             self.console, old, self.ui_tmp, self.ui_dir, self.files = None, self.ui_tmp, None, None, {}
+            self.files_size = 0
         if old:
             shutil.rmtree(old, ignore_errors=True)
         print("link: the console left", flush=True)
@@ -615,6 +633,36 @@ def handler(dock, port):
             self.end_headers()
             self.wfile.write(body)
 
+        def app_host(self):
+            """http://<id>.apps.localhost:<port>/: an app carried in its package, its own
+            origin apart from the interface's (as https://<id>.apps.maos.invalid/ on the
+            console): it reaches nothing else here, not the bridge, not its key."""
+            m = re.fullmatch(r"([a-z0-9-]{1,64})\.apps\.localhost:%d" % port, self.headers.get("Host") or "")
+            return m and m.group(1)
+
+        def app_file(self, app):
+            console = dock.console
+            path = urllib.parse.unquote(self.path.split("?", 1)[0].split("#", 1)[0])
+            rel = (path[1:] if path.startswith("/") else path) or "index.html"
+            if rel.endswith("/"):
+                rel += "index.html"
+            parts = rel.split("/")
+            if console is None or len(rel) > 1024 or any(not p or p.startswith(".") or "\\" in p or ":" in p for p in parts):
+                return self.reply(404, b"")
+            key = f"app:{app}/{rel}"
+            got = dock.files.get(key)
+            if got is None:
+                got = console.app_file(app, rel)
+                if got is None:
+                    return self.reply(404, b"")
+                if len(got[1]) <= CHUNK * 2 and dock.files_size + len(got[1]) <= APP_CACHE:
+                    dock.files[key] = got
+                    dock.files_size += len(got[1])
+            ctype = got[0]
+            if ctype.startswith("text/") or ctype.endswith(("javascript", "json", "xml")):
+                ctype += "; charset=utf-8"
+            self.reply(200, got[1], ctype)
+
         def mine(self):
             # Only the kiosk on this machine, by this shell's own name (no other
             # name pointed at 127.0.0.1 reaches the bridge).
@@ -642,6 +690,9 @@ def handler(dock, port):
             self.reply(200, out, "application/json")
 
         def do_GET(self):
+            app = self.app_host()
+            if app:
+                return self.app_file(app)
             if not self.mine():
                 return
             path = self.path.split("?", 1)[0]

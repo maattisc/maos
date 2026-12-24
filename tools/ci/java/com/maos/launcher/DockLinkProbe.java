@@ -72,7 +72,19 @@ public final class DockLinkProbe {
         public String getRootState() { got("getRootState"); return "ok"; }
         public boolean isRooted() { got("isRooted"); return true; }
         public String listGames() { got("listGames"); return "[]"; }
-        public String listApps() { got("listApps"); return "[]"; }
+        // PROBE_GAMES/apps/<id>/app.json: the console's apps carried in their package.
+        public String listApps() {
+            got("listApps");
+            JSONArray out = new JSONArray();
+            String games = System.getenv("PROBE_GAMES");
+            java.io.File[] apps = games == null ? null : new java.io.File(games, "apps").listFiles();
+            if (apps != null) for (java.io.File d : apps) {
+                try {
+                    out.put(new JSONObject(new String(Files.readAllBytes(d.toPath().resolve("app.json")), StandardCharsets.UTF_8)).put("files", new JSONArray()));
+                } catch (Exception ignored) { /* not an app */ }
+            }
+            return out.toString();
+        }
         public void setServerProfiles(String key, String json) { got("setServerProfiles", key, json); }
         // Not the console's (kind "hand"): the Dock must never get it called.
         public boolean power(String key, String what) { got("power", key, what); return true; }
@@ -134,6 +146,14 @@ public final class DockLinkProbe {
                 }
             }
             public String dockCoreSha(String core) { return pin(core, "sha256"); }
+            public java.io.File appFile(String id, String path) throws IOException {
+                java.io.File web = new java.io.File(System.getenv("PROBE_GAMES"), "apps/" + id + "/web");
+                java.io.File f = new java.io.File(web, path);
+                return f.isFile() && f.getCanonicalPath().startsWith(web.getCanonicalPath() + java.io.File.separator) ? f : null;
+            }
+            public String appType(String path) {
+                return path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "text/javascript" : "application/octet-stream";
+            }
             String pin(String core, String what) {
                 try {
                     return new JSONObject(new String(Files.readAllBytes(root.resolve("tools/cores/cores.json")), StandardCharsets.UTF_8))

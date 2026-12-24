@@ -123,6 +123,14 @@ if (JAVA) {
   if (process.env.CORES_DIR && existsSync(join(process.env.CORES_DIR, f.file))) copyFileSync(join(process.env.CORES_DIR, f.file), zip);
   else execFileSync('curl', ['-sSfL', '--retry', '4', '-o', zip, `https://github.com/${pinned.repo}/releases/download/${pinned.release}/${f.file}`]);
   gameReady = true;
+  // An app carried in its package, on the console (AppPackages): a page, and a file bigger than a chunk.
+  const web = join(games, 'apps/test-app/web');
+  mkdirSync(web, { recursive: true });
+  writeFileSync(join(games, 'apps/test-app/app.json'), JSON.stringify({ format: 1, id: 'test-app', name: 'Appli test', start: 'index.html', pad: 'game' }));
+  writeFileSync(join(web, 'index.html'), '<!doctype html><title>app</title><body>Bonjour de l\'appli<script>'
+    + 'window.got = []; addEventListener("message", (e) => window.got.push(e.data));'
+    + 'parent.postMessage({ maos: "ready" }, "*");</script>');
+  writeFileSync(join(web, 'big.bin'), Buffer.alloc(3 * 1024 * 1024 + 17, 7));
 }
 const dock = start(['dock/maos-dock.py', '--key-file', keyFile, '--link', `127.0.0.1:${LINK}`, '--page', String(PAGE)], 'dock',
   { XDG_RUNTIME_DIR: run, XDG_CACHE_HOME: cache, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy', MAOS_PLAY_ARGS: '--window' });
@@ -301,6 +309,38 @@ try {
     check(readdirSync(join(cache, 'maos-dock/cores')).some((n) => n.startsWith('fceumm-')), "the core is kept on the Dock (nobody's)");
     const bad = await page.evaluate(() => window.MaOS.playGame(window.maosKey, 'fceumm', '../x.nes', 'p-lola', 'x'));
     check(bad === 'no-rom', 'a name that leaves the folder is refused');
+  }
+
+  if (JAVA) {
+    // An app carried in its package, opened on the TV: the Dock serves it from
+    // the console, at its own origin; the console's controller reaches it.
+    await page.evaluate(() => { const M = window.maos; M.openApp(M.CATALOG.find((a) => a.id === 'test-app'), document.body); });
+    const appOrigin = `http://test-app.apps.localhost:${PAGE}`;
+    let frame = null;
+    await until(async () => { frame = page.frames().find((f) => f.url().startsWith(appOrigin)); return !!frame && (await frame.evaluate(() => document.readyState)) === 'complete'; }, 15000, 'the app');
+    check(frame && (await frame.textContent('body')).includes("Bonjour de l'appli"), "an app carried in its package opens on the TV, from the console");
+    consoleP.stdin.write('maosAppPad [0, "south", true]\n');
+    await until(async () => frame.evaluate(() => window.got.some((m) => m.maos === 'pad')), 5000, 'the button in the app');
+    check(await frame.evaluate(() => window.got.some((m) => m.maos === 'pad' && m.button === 'south' && m.pressed)), "the console's controller reaches the app");
+    check(await frame.evaluate(() => window.got.some((m) => m.maos === 'pads')), 'the app is told how many controllers there are');
+    const big = await frame.evaluate(() => fetch('big.bin').then((r) => r.arrayBuffer()).then((b) => b.byteLength));
+    check(big === 3 * 1024 * 1024 + 17, "an app's file bigger than a chunk comes whole");
+    const apart = await frame.evaluate(async (port) => {
+      let key = 'none';
+      try { key = String(window.parent.maosKey); } catch { key = 'apart'; }
+      const bridge = await fetch('/bridge', { method: 'POST', body: '{}' }).then((r) => r.status);
+      let other = 'blocked';
+      try { await fetch(`http://127.0.0.1:${port}/state`); other = 'reached'; } catch { other = 'blocked'; }
+      return [key, bridge, other];
+    }, PAGE);
+    check(apart[0] === 'apart' && apart[1] === 403 && apart[2] === 'blocked', "the app reaches neither the interface's key nor the bridge (" + apart.join(', ') + ')');
+    const ask = (path, host) => new Promise((resolve) => {
+      http.get({ host: '127.0.0.1', port: PAGE, path, headers: { Host: host } }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', () => resolve(0));
+    });
+    const host = `test-app.apps.localhost:${PAGE}`;
+    check(await ask('/../app.json', host) === 404 && await ask('/%2e%2e/app.json', host) === 404 && await ask('/index.html', `nope.apps.localhost:${PAGE}`) === 404,
+      'a file outside its folder, or another app, is refused');
+    await page.evaluate(() => window.maos.closeApp());
   }
 
   // The console leaves: the waiting page comes back.

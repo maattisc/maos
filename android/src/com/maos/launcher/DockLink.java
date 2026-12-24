@@ -63,6 +63,9 @@ final class DockLink {
         String dockCoreSha(String core);
         /** A save the Dock's game wrote: the console's own, from now on. */
         boolean putSave(String kind, String core, String rom, String profile, byte[] data) throws IOException;
+        /** A file of an app carried in its package (apps/<id>/web/<path>), or null; its type. */
+        java.io.File appFile(String id, String path) throws IOException;
+        String appType(String path);
         /** Which buttons the Dock wants: "", "menu" or "game" (Bridge.setAppPad). */
         void pad(String mode);
         /** The link is up, or gone. */
@@ -272,6 +275,9 @@ final class DockLink {
             java.io.File f = null;
             if (Arrays.asList("rom", "srm", "state", "core").contains(kind) && safe(core) && safe(rom) && safe(profile)) {
                 f = host.gameFile(kind, core, rom, profile);
+            } else if ("app".equals(kind) && appId(msg.optString("app")) && appPath(msg.optString("path"))) {
+                f = host.appFile(msg.optString("app"), msg.optString("path"));
+                if (f != null) a.put("type", host.appType(msg.optString("path")));
             }
             if (f != null && f.isFile()) {
                 long size = f.length(), offset = Math.max(0, msg.optLong("offset"));
@@ -289,6 +295,20 @@ final class DockLink {
             host.log("dock link: read " + e);
             try { send(a); } catch (IOException ignored) { /* the link is gone */ }
         }
+    }
+
+    /** An app's id, and a file of its web/ folder (AppPackages.validId, validPath). */
+    static boolean appId(String id) {
+        return id != null && id.matches("[a-z0-9-]{1,64}");
+    }
+
+    static boolean appPath(String path) {
+        if (path == null || path.isEmpty() || path.length() > 1024) return false;
+        for (String part : path.split("/", -1)) {
+            if (part.isEmpty() || part.startsWith(".") || part.length() > 255) return false;
+            for (char c : part.toCharArray()) if (c < 0x20 || c == 0x7f || c == '\\' || c == ':') return false;
+        }
+        return true;
     }
 
     private void put(JSONObject msg) {
