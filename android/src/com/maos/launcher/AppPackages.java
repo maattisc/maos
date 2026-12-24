@@ -204,11 +204,9 @@ final class AppPackages {
         if (path == null || path.isEmpty()) path = "/";
         if (path.endsWith("/")) path += "index.html";
         String rel = path.substring(1);
-        if (!validPath(rel)) return missing();
         try {
-            File web = new File(new File(dir(), id), "web");
-            File f = new File(web, rel);
-            if (!f.isFile() || !f.getCanonicalPath().startsWith(web.getCanonicalPath() + File.separator)) return missing();
+            File f = webFile(id, rel);
+            if (f == null) return missing();
             String type = mime(rel);
             boolean text = type.startsWith("text/") || type.endsWith("javascript") || type.endsWith("json") || type.endsWith("xml");
             return new WebResourceResponse(type, text ? "UTF-8" : null, 200, "OK", headers(),
@@ -216,6 +214,15 @@ final class AppPackages {
         } catch (IOException e) {
             return missing();
         }
+    }
+
+    /** A file of an app carried in its package (apps/<id>/web/<rel>), or null:
+     *  for the WebView here, and for the Dock (DockLink, "read" of kind "app"). */
+    static File webFile(String id, String rel) throws IOException {
+        if (!validId(id) || !validPath(rel)) return null;
+        File web = new File(new File(dir(), id), "web");
+        File f = new File(web, rel);
+        return f.isFile() && f.getCanonicalPath().startsWith(web.getCanonicalPath() + File.separator) ? f : null;
     }
 
     private static WebResourceResponse missing() {

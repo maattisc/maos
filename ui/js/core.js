@@ -550,8 +550,10 @@
   // (android AppPackages), without Wi-Fi.
   M.APPS_DIR = M.FILES + 'apps/';
   M.APPS_HOST = '.apps.maos.invalid';
+  // On the Dock, its shell serves them at its own address for each (window.maosAppOrigin).
   function startUrl(id, start) {
-    return 'https://' + id + M.APPS_HOST + '/' + String(start).split('/').map(encodeURIComponent).join('/');
+    var origin = window.maosAppOrigin ? window.maosAppOrigin(id) : 'https://' + id + M.APPS_HOST;
+    return origin + '/' + String(start).split('/').map(encodeURIComponent).join('/');
   }
   function personalApps(builtIn) {
     if (!M.hasModule('apps')) return [];

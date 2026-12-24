@@ -35,6 +35,10 @@
     bridge[m] = function () { return call(m, Array.prototype.slice.call(arguments)); };
   });
   window.MaOS = bridge;
+  // An app carried in its package: its own origin, as on the console
+  // (https://<id>.apps.maos.invalid/), here http://<id>.apps.localhost:<port>/
+  // (Chromium keeps *.localhost on this machine); the shell serves it there.
+  window.maosAppOrigin = function (id) { return 'http://' + id + '.apps.localhost:' + location.port; };
 
   var events = new EventSource('/events');
   events.onmessage = function (e) {

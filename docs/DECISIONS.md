@@ -4,6 +4,17 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-24 — Apps on the TV: their own origin on the Dock too
+
+**Built** (`docs/DOCKED.md`, "Apps on the Dock"; UI 0.9.97, shell 0.4.83,
+Dock 0.5.0): an app carried in its package opens on the TV from the
+console's files, at `http://<id>.apps.localhost:8480/`.
+**Why this way:** the same rule as on the console: an app is its own origin,
+apart from the interface's key. `*.localhost` never leaves the machine in
+Chromium, so no name to set up and nothing reachable from the network. The
+app's files stay on the console (rule 2: the Dock keeps nothing), read when
+asked, the small ones kept in memory while it is there.
+
 ## 2026-12-24 — Games on the TV: the console's game and saves, a megabyte at a time
 
 **Built** (`docs/DOCKED.md`, "Games on the Dock"; UI 0.9.95, shell 0.4.81,
