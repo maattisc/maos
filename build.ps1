@@ -51,7 +51,7 @@ Copy-Item "$root\tools\magisk-grant\maos-root.sh" "$out\assets\maos-root.sh"
 Copy-Item "$root\tools\cores\cores.json" "$out\assets\cores.json"   # the pinned emulators (Cores.java)
 Copy-Item "$root\dock\bridge.json" "$out\assets\bridge.json"   # the bridge's kinds (DockLink.java)
 New-Item -ItemType Directory -Force "$out\assets\dock" | Out-Null   # the Dock's shell: the console brings it
-foreach ($f in 'maos-dock.py', 'bridge.js', 'bridge.json', 'maos-dock.service') { Copy-Item "$root\dock\$f" "$out\assets\dock\$f" }
+foreach ($f in 'maos-dock.py', 'maos-play.py', 'bridge.js', 'bridge.json', 'maos-dock.service') { Copy-Item "$root\dock\$f" "$out\assets\dock\$f" }
 
 Step 'Unpacking the libraries (android\libs: LibretroDroid and what it needs)'
 # Fetched by tools/fetch-libs.ps1 (checked against tools/libs.sha256). A JAR is

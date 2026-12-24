@@ -84,7 +84,7 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
       - name: Lint the Dock's shell (pyflakes errors, bugbear)
-        run: pipx run ruff check --select F,E9,B dock/ tools/ci/dock-fake-console.py tools/cores/
+        run: pipx run ruff check --select F,E9,B dock/ tools/ci/dock-fake-console.py tools/ci/play-test.py tools/ci/make-test-nes.py tools/cores/
       - name: The Dock's page, the link, the bridge, the console's storage and controller
         run: node tools/ci/dock-test.mjs
       - uses: actions/setup-java@v4
@@ -93,6 +93,10 @@ jobs:
           java-version: '17'
       - name: The same with the console's real link (android DockLink.java, on the JVM)
         run: node tools/ci/dock-test.mjs --console java
+      - name: SDL2, for the Dock's player
+        run: sudo apt-get install -y --no-install-recommends libsdl2-2.0-0
+      - name: The Dock's player, with a pinned core and a game made for the test
+        run: python3 tools/ci/play-test.py
 
   android:
     name: Android shell (compile, package)

@@ -139,6 +139,32 @@ Every bridge method is of one kind:
   interface in Chromium; 19 checks.
 - **Not yet**: games (`launchGame` answers `no-rom`); apps.
 
+## The player (built: step 5, first part; Dock 0.3.0)
+
+`dock/maos-play.py`, the counterpart of LibretroDroid on the console: a small
+libretro frontend in Python 3 (standard library) with the system's SDL2
+(`libsdl2-2.0-0`) through ctypes, software video only.
+
+- **The same as the console**: the pinned cores (their x86-64 builds), the
+  same saves byte for byte (the game's SRAM as `.srm`, the pause menu's
+  state as `.state`), the same buttons by the same names (AppPad's), placed
+  as on the console (bottom B, right A, left Y, top X).
+- **Driven by the Dock's shell**, one line each way on its standard input
+  and output: `pad <player> <button> <1|0>`, `pause`, `resume`, `save`,
+  `save-state`, `load-state`, `quit`; it answers `ready`, `saved`,
+  `state-saved`... While paused, the controller is the menu's: no button
+  reaches the game.
+- **Saves** are written whole or not at all (a `.new` file, then renamed),
+  at the end, and every 30 s while the game's own save changes.
+- A controller plugged into the Dock, or its keyboard, plays as player 1;
+  its Home button (Escape on a keyboard) asks for the pause menu.
+- Shipped in the APK with the rest of `dock/`, so the console brings it.
+- **Tested in CI** (`tools/ci/play-test.py`, no screen): the pinned fceumm
+  for x86-64 (its SHA-256 checked) with a tiny game made for the test
+  (`tools/ci/make-test-nes.py`, nobody's game): its picture, the console's
+  button reaching it, its save written and read back, the pause menu's save
+  and load, no button while paused.
+
 ## The Dock updated by the console (built: step 4, shell 0.4.79, Dock 0.2.0)
 
 - **The interface** comes at every arrival already (step 3): the Dock never
@@ -240,6 +266,9 @@ console" and falls back to the picture (scrcpy).
    **Built** for the interface and the shell ("The Dock updated by the
    console" below); the cores come with games (step 5).
 5. Games on the Dock: start, saves back, leaving mid-game; the pause menu.
+   **The player is built** ("The player" below); next: the Dock's shell
+   starting it with the console's game, cores and saves, and the pause menu
+   in the Dock's page.
 6. Apps carried in their package.
 7. The console's side: "Diffusion", the controller kept on, leaving.
    **Built** ("The two screens" below); still to try on the console.
@@ -259,5 +288,7 @@ console" and falls back to the picture (scrcpy).
 - The Kubb's model (how far up the consoles go: N64, GameCube, PS2...).
 - HDMI-CEC: PCs seldom have it; a USB-CEC adapter (Pulse-Eight), or the TV
   turned on by hand.
-- The program around the cores on Linux (step 5).
+- ~~The program around the cores on Linux (step 5).~~ maOS's own small
+  player (`dock/maos-play.py`), chosen over RetroArch so that the TV has the
+  same thing as the console: same cores, same saves, maOS's pause menu.
 - A second controller: plugged into the Dock, or always through a console.

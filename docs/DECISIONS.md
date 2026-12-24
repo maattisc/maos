@@ -4,6 +4,17 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-24 — The Dock's games: maOS's own small player
+
+**Decided** (the family's choice, against RetroArch): the Dock runs games
+with its own small libretro frontend, `dock/maos-play.py`, so that the TV
+has the same thing as the console: the same pinned cores, the same saves
+byte for byte, the same buttons, and maOS's pause menu (in the Dock's page).
+RetroArch would have been quicker, with its own menu.
+**How:** Python 3 and the system's SDL2 through ctypes, like the rest of
+the Dock's shell (no build, brought by the console). Software video: the
+cores maOS uses need no more.
+
 ## 2026-12-24 — The console updates the Dock's shell
 
 **Built** (`docs/DOCKED.md`, "The Dock updated by the console"; shell

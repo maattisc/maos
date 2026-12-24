@@ -105,7 +105,7 @@ public final class DockLinkProbe {
             public byte[] dockShellZip() throws IOException {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 try (ZipOutputStream z = new ZipOutputStream(out)) {
-                    for (String n : new String[] { "maos-dock.py", "bridge.js", "bridge.json", "maos-dock.service" }) {
+                    for (String n : new String[] { "maos-dock.py", "maos-play.py", "bridge.js", "bridge.json", "maos-dock.service" }) {
                         z.putNextEntry(new ZipEntry(n));
                         z.write(Files.readAllBytes(root.resolve("dock").resolve(n)));
                         z.closeEntry();
