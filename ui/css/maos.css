@@ -487,6 +487,23 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 @keyframes fade-in { from { opacity: 0; } }
 .sleep.unlocking { animation: fade-out 0.2s var(--ease) both; }
 
+/* A game on the TV: black under the game, its pause menu in the middle. */
+.dockgame {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  color: #fff;
+}
+.dockgame[hidden], .dockgame-load[hidden], .dockgame-menu[hidden], .dockgame [hidden] { display: none; }
+.dockgame-load, .dockgame-menu { display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+.dockgame-menu .pill-btn { width: 68vh; margin-top: 0; white-space: nowrap; }
+.dockgame-name { font-size: 4.5vh; font-weight: 600; margin-bottom: var(--s2); }
+.dockgame-text { font-size: 2.6vh; opacity: 0.7; }
+
 /* On the Dock: above everything, the lock screen included. */
 .docked {
   position: fixed;

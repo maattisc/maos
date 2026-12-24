@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.3.0"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.4.0"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -29,6 +29,12 @@ The link: one JSON object per line, both ways.
   Dock:    {"t": "file", "id": i, "path": "art/x.png"}       -> {"t": "answer", "id": i, "data": base64 or null, "type": mime}
   Dock:    {"t": "pad", "mode": "" | "menu" | "game"}        which buttons the console sends
   console: {"t": "event", "name": "maosPad", "args": ["up"]}
+A game on the TV (playGame; docs/DOCKED.md, "Games on the Dock"):
+  Dock:    {"t": "read", "id": i, "kind": "core" | "rom" | "srm" | "state",
+            "core", "rom", "profile", "offset", "length"}
+           -> {"t": "answer", "id": i, "data": base64 or null, "size": whole, "sha256": (a core's)}
+  Dock:    {"t": "put", "id": i, "kind": "srm" | "state", "core", "rom", "profile", "data": base64}
+           -> {"t": "answer", "id": i, "value": true}
 
 The console updates the Dock (docs/DOCKED.md, "The Dock updated by the
 console"): when its own copy of this shell is newer, its hello says
@@ -51,6 +57,7 @@ import pathlib
 import queue
 import re
 import secrets
+import subprocess
 import shutil
 import socket
 import sys
@@ -60,13 +67,18 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.3.0"          # this shell, shown next to the interface's version
+VERSION = "0.4.0"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
 LINK_VERSION = 1           # the link's messages; the console says the same or is refused
 CALL_S = 3                 # a call the console does not answer in time gets null
 MAX_LINE = 64 << 20        # the interface comes in one line
+CHUNK = 1 << 20            # a game comes from the console a megabyte at a time
+# Cores are no family's: kept on the Dock, by their SHA-256 (the console gives them once).
+CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
+SAFE = re.compile(r"^[A-Za-z0-9_.()\[\] -]+$")   # Games.safeName on the console
+BUTTON = re.compile(r"^[a-z0-9]{1,8}$")
 BRIDGE = json.loads((HERE / "bridge.json").read_text(encoding="utf-8"))
 
 # The hand's methods: what the console says when it has none of it.
@@ -85,6 +97,12 @@ HAND = {
     "isDocked": False,
     "leaveDock": None,
 }
+
+
+def runtime():
+    """Where what is only for now goes: the session's folder in memory, else the system's."""
+    d = os.environ.get("XDG_RUNTIME_DIR")
+    return d if d and os.path.isdir(d) else None
 
 
 def proof(key, who, n1, n2):
@@ -132,6 +150,31 @@ class Console:
             return None
         return answer.get("type") or "application/octet-stream", base64.b64decode(answer["data"])
 
+    def read(self, kind, core, rom, profile, progress=None):
+        """One of the game's files from the console, a megabyte at a time; None: it has none."""
+        out, offset, size, sha = bytearray(), 0, None, None
+        while size is None or offset < size:
+            answer = self.ask({"t": "read", "kind": kind, "core": core, "rom": rom, "profile": profile,
+                               "offset": offset, "length": CHUNK}, timeout=60)
+            if answer is None:
+                raise OSError("the console did not answer")
+            if answer.get("data") is None:
+                return None
+            size, sha = int(answer.get("size") or 0), sha or answer.get("sha256")
+            piece = base64.b64decode(answer["data"])
+            if not piece and offset < size:
+                raise OSError("the console stopped giving the file")
+            out += piece
+            offset += len(piece)
+            if progress:
+                progress(offset, size)
+        return bytes(out), sha
+
+    def put(self, kind, core, rom, profile, data):
+        answer = self.ask({"t": "put", "kind": kind, "core": core, "rom": rom, "profile": profile,
+                           "data": base64.b64encode(data).decode()}, timeout=60)
+        return bool(answer and answer.get("value"))
+
     def run(self):
         """Reads the console's messages until it leaves."""
         try:
@@ -168,6 +211,7 @@ class Dock:
         self.ui_dir = None                       # the console's interface, unpacked
         self.ui_tmp = None                       # the folder that holds it
         self.ui_version = ""
+        self.game = None                         # the game on the TV, if any
         self.files = {}                          # the console's files asked by the page
         self.pages = []                          # one queue per open page (its events)
         self.volume = 50
@@ -247,7 +291,7 @@ class Dock:
 
     def take_ui(self, version, data):
         """The console's interface: unpacked in memory's place (a temporary folder)."""
-        d = pathlib.Path(tempfile.mkdtemp(prefix="maos-ui-", dir=os.environ.get("XDG_RUNTIME_DIR")))
+        d = pathlib.Path(tempfile.mkdtemp(prefix="maos-ui-", dir=runtime()))
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             for name in z.namelist():
                 target = (d / name).resolve()
@@ -271,9 +315,23 @@ class Dock:
         if old:
             shutil.rmtree(old, ignore_errors=True)
         print("link: the console left", flush=True)
+        game = self.game
+        if game:
+            game.stop()                          # its saves can only go back to the console
         self.to_pages("__reload", [])
 
     def console_event(self, name, args):
+        # A game on the TV has the controller: its buttons go to the player,
+        # Home opens the pause menu (as on the console).
+        game = self.game
+        if game and game.playing():
+            if name == "maosAppPad" and len(args) == 3:
+                game.pad(args[0], args[1], args[2])
+                return
+            if name == "maosPad":
+                if args and args[0] == "home":
+                    game.pause()
+                return
         # Only the console's own events and its controller's; never its screen's.
         if BRIDGE["events"].get(name) in ("console", "buttons"):
             self.to_pages(name, args)
@@ -340,10 +398,181 @@ class Dock:
                 pass
 
     def screen_launchGame(self, core, rom, profile):
-        return "no-rom"        # games on the Dock: docs/DOCKED.md, step 5
+        return self.screen_playGame(core, rom, profile, None)
 
     def screen_playGame(self, core, rom, profile, name):
-        return "no-rom"
+        console = self.console
+        if console is None or not all(isinstance(x, str) and SAFE.match(x) and ".." not in x for x in (core, rom, profile)):
+            return "no-rom"
+        with self.lock:
+            if self.game and not self.game.done:
+                return "ok"                      # one game at a time: that one goes on
+            self.game = Game(self, console, core, rom, profile, name or rom.rsplit(".", 1)[0])
+        threading.Thread(target=self.game.run, daemon=True).start()
+        return "ok"
+
+    def screen_gameMenu(self, action):
+        game = self.game
+        return bool(game and game.menu(action))
+
+
+class Game:
+    """One game on the TV: its pieces from the console, maos-play.py, its saves back.
+
+    Nothing of it stays on the Dock (rule 2): the game and its saves are in a
+    temporary folder in memory, gone at the end; only the core is kept, which
+    is nobody's. Every save the player writes goes back to the console at
+    once (rule 3: the console's is the one)."""
+
+    def __init__(self, dock, console, core, rom, profile, name):
+        self.dock, self.console = dock, console
+        self.core, self.rom, self.profile, self.name = core, rom, profile, name
+        self.base = rom.rsplit(".", 1)[0] if "." in rom else rom
+        self.proc = None
+        self.state = "loading"
+        self.done = False
+        self.has_state = False
+        self.stopping = False
+
+    def tell(self, state, **more):
+        self.state = state
+        self.dock.to_pages("maosDockGame", [json.dumps(dict(state=state, name=self.name, **more))])
+
+    def playing(self):
+        return self.state == "playing"
+
+    def send(self, line):
+        p = self.proc
+        if p and p.poll() is None:
+            try:
+                p.stdin.write(line + "\n")
+                p.stdin.flush()
+            except OSError:
+                pass
+
+    def pad_mode(self, mode):
+        try:
+            self.console.send({"t": "pad", "mode": mode})
+        except OSError:
+            pass
+
+    def core_file(self):
+        """The pinned core for this PC, from the console the first time."""
+        got = self.console.read("core", self.core, self.rom, self.profile)
+        if got is None:
+            raise OSError("no core " + self.core + " for the Dock")
+        data, sha = got
+        if not sha or hashlib.sha256(data).hexdigest() != sha:
+            raise OSError("the core " + self.core + " is not the pinned one")
+        target = CORES / f"{self.core}-{sha[:16]}_libretro.so"
+        if not target.is_file():
+            CORES.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                so = [n for n in z.namelist() if n.endswith(".so") and "/" not in n]
+                if not so:
+                    raise OSError("no core in the zip")
+                tmp = target.with_suffix(".new")
+                tmp.write_bytes(z.read(so[0]))
+                os.replace(tmp, target)
+        return target
+
+    def run(self):
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="maos-game-", dir=runtime()))
+        try:
+            self.tell("loading", progress=0)
+            core = self.core_file()
+            got = self.console.read("rom", self.core, self.rom, self.profile,
+                                    progress=lambda done, size: self.tell("loading", progress=round(100 * done / max(1, size))))
+            if got is None:
+                return self.tell("ended", error="Ce jeu n'est pas sur la console")
+            (tmp / self.rom).write_bytes(got[0])
+            for kind in ("srm", "state"):
+                save = self.console.read(kind, self.core, self.rom, self.profile)
+                if save is not None:
+                    (tmp / f"{self.base}.{kind}").write_bytes(save[0])
+            self.has_state = (tmp / f"{self.base}.state").is_file()
+            (tmp / "system").mkdir()
+            args = [sys.executable, str(HERE / "maos-play.py"), "--core", str(core), "--game", str(tmp / self.rom),
+                    "--save", str(tmp / f"{self.base}.srm"), "--state", str(tmp / f"{self.base}.state"),
+                    "--system", str(tmp / "system")] + os.environ.get("MAOS_PLAY_ARGS", "").split()
+            self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            if self.stopping:
+                self.send("quit")
+            for line in self.proc.stdout:
+                self.heard(line.split(), tmp)
+            self.proc.wait()
+            self.give_back("srm", tmp)                   # the last of it
+            self.tell("ended")
+        except (OSError, ValueError, zipfile.BadZipFile) as e:
+            print(f"game: {e}", flush=True)
+            self.tell("ended", error="Ce jeu ne peut pas démarrer sur la télé")
+        finally:
+            self.done = True
+            self.pad_mode("")
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def heard(self, w, tmp):
+        if not w:
+            return
+        if w[0] == "ready":
+            self.pad_mode("game")                         # every button, to the game
+            self.tell("playing")
+        elif w[0] == "saved":
+            self.give_back("srm", tmp)
+        elif w[0] == "state-saved":
+            self.has_state = self.give_back("state", tmp) or self.has_state
+            self.tell("paused", state_saved=True, has_state=self.has_state)
+        elif w[0] == "state-loaded":
+            self.resume()
+        elif w[0] == "pause":                             # a controller of the Dock's own
+            self.pause()
+
+    def give_back(self, kind, tmp):
+        f = tmp / f"{self.base}.{kind}"
+        if not f.is_file():
+            return False
+        try:
+            return self.console.put(kind, self.core, self.rom, self.profile, f.read_bytes())
+        except OSError:
+            return False
+
+    def pad(self, player, button, pressed):
+        if isinstance(player, int) and isinstance(button, str) and BUTTON.match(button):
+            self.send(f"pad {player} {button} {1 if pressed else 0}")
+
+    def pause(self):
+        if self.state != "playing":
+            return
+        self.send("pause")
+        self.send("hide")
+        self.pad_mode("")                                 # the menu's words, to the page
+        self.tell("paused", has_state=self.has_state)
+
+    def resume(self):
+        self.pad_mode("game")
+        self.send("show")
+        self.send("resume")
+        self.tell("playing")
+
+    def menu(self, action):
+        if self.state != "paused":
+            return False
+        if action == "resume":
+            self.resume()
+        elif action == "save":
+            self.send("save-state")
+        elif action == "load" and self.has_state:
+            self.send("load-state")
+        elif action == "quit":
+            self.send("quit")
+        else:
+            return False
+        return True
+
+    def stop(self):
+        """The console left: the game ends (its saves have nowhere else to go)."""
+        self.stopping = True
+        self.send("quit")
 
 
 WAITING = """<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>maOS</title>

@@ -4,6 +4,19 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-24 — Games on the TV: the console's game and saves, a megabyte at a time
+
+**Built** (`docs/DOCKED.md`, "Games on the Dock"; UI 0.9.95, shell 0.4.81,
+Dock 0.4.0): a game started on the TV takes its core, its game and its saves
+from the console over the link, plays in the Dock's player, and gives every
+save back at once. The TV's pause menu is the console's, in the page.
+**Why this way:** rule 2 and 3: the Dock keeps nothing of the family (the
+game and its saves live in memory for the game's length), and a save has one
+home, the console. The cores are kept on the Dock: they are nobody's, and
+the Dock has no Internet to fetch them again.
+**New kind in the bridge, "dock":** what only the Dock answers (its game's
+menu), checked against its shell, never looked for on the console.
+
 ## 2026-12-24 — The Dock's games: maOS's own small player
 
 **Decided** (the family's choice, against RetroArch): the Dock runs games

@@ -55,6 +55,14 @@ final class DockLink {
         String dockShellVersion();
         /** A file of the console's under one of FILES, or null. */
         byte[] file(String path) throws IOException;
+        /** A game on the TV (docs/DOCKED.md, "Games on the Dock"): one of its
+         *  files, kind "rom", "srm", "state" (the profile's saves) or "core"
+         *  (the pinned core for the Dock, as its zip); null: none. */
+        java.io.File gameFile(String kind, String core, String rom, String profile) throws IOException;
+        /** The pinned core's SHA-256 for the Dock (its zip). */
+        String dockCoreSha(String core);
+        /** A save the Dock's game wrote: the console's own, from now on. */
+        boolean putSave(String kind, String core, String rom, String profile, byte[] data) throws IOException;
         /** Which buttons the Dock wants: "", "menu" or "game" (Bridge.setAppPad). */
         void pad(String mode);
         /** The link is up, or gone. */
@@ -187,6 +195,12 @@ final class DockLink {
             case "pad":
                 host.pad(msg.optString("mode"));
                 break;
+            case "read":
+                calls.execute(() -> read(msg));
+                break;
+            case "put":
+                calls.execute(() -> put(msg));
+                break;
             default:
                 break;
         }
@@ -241,6 +255,53 @@ final class DockLink {
         } catch (Exception e) {
             host.log("dock link: file " + e);
         }
+    }
+
+    static final int CHUNK = 1 << 20;            // what the Dock asks at most at a time
+
+    /** A game's name, its core's, a profile's: Games.safeName. */
+    static boolean safe(String s) {
+        return s != null && s.matches("[A-Za-z0-9_.()\\[\\] -]+") && !s.contains("..") && !s.startsWith(".");
+    }
+
+    private void read(JSONObject msg) {
+        JSONObject a = new JSONObject();
+        try {
+            a.put("t", "answer").put("id", msg.optInt("id")).put("data", JSONObject.NULL);
+            String kind = msg.optString("kind"), core = msg.optString("core"), rom = msg.optString("rom"), profile = msg.optString("profile");
+            java.io.File f = null;
+            if (Arrays.asList("rom", "srm", "state", "core").contains(kind) && safe(core) && safe(rom) && safe(profile)) {
+                f = host.gameFile(kind, core, rom, profile);
+            }
+            if (f != null && f.isFile()) {
+                long size = f.length(), offset = Math.max(0, msg.optLong("offset"));
+                int length = (int) Math.max(0, Math.min(Math.min(msg.optInt("length", CHUNK), CHUNK), size - offset));
+                byte[] b = new byte[length];
+                try (java.io.RandomAccessFile in = new java.io.RandomAccessFile(f, "r")) {
+                    in.seek(offset);
+                    in.readFully(b);
+                }
+                a.put("data", Base64.getEncoder().encodeToString(b)).put("size", size);
+                if ("core".equals(kind)) a.put("sha256", host.dockCoreSha(core));
+            }
+            send(a);
+        } catch (Exception e) {
+            host.log("dock link: read " + e);
+            try { send(a); } catch (IOException ignored) { /* the link is gone */ }
+        }
+    }
+
+    private void put(JSONObject msg) {
+        boolean ok = false;
+        try {
+            String kind = msg.optString("kind"), core = msg.optString("core"), rom = msg.optString("rom"), profile = msg.optString("profile");
+            if (("srm".equals(kind) || "state".equals(kind)) && safe(core) && safe(rom) && safe(profile)) {
+                ok = host.putSave(kind, core, rom, profile, Base64.getDecoder().decode(msg.optString("data")));
+            }
+        } catch (Exception e) {
+            host.log("dock link: put " + e);
+        }
+        answer(msg.optInt("id"), ok);
     }
 
     static boolean allowed(String path) {
