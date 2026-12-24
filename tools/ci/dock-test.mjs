@@ -17,7 +17,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { createHmac, createHash } from 'node:crypto';
 import net from 'node:net';
 import http from 'node:http';
-import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +51,8 @@ function console_(log, wrongKey, name) {
   }
   let kf = keyFile;
   if (wrongKey) { kf = join(work, 'wrong.key'); writeFileSync(kf, 'b4'.repeat(32) + '\n'); }
-  const p = spawn('java', ['-cp', javaCp, 'com.maos.launcher.DockLinkProbe', kf, '127.0.0.1', String(LINK), log], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
+  const p = spawn('java', ['-cp', javaCp, 'com.maos.launcher.DockLinkProbe', kf, '127.0.0.1', String(LINK), log],
+    { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, PROBE_GAMES: games } });
   p.out = '';
   p.stdout.on('data', (d) => { p.out += d; process.stdout.write(`[${name}] ${d}`); });
   p.stderr.on('data', (d) => { if (!String(d).startsWith('Picked up')) process.stdout.write(`[${name}!] ${d}`); });
@@ -62,8 +63,8 @@ let failed = 0, checked = 0;
 function check(ok, what) { checked++; if (!ok) { failed++; console.log('FAIL ' + what); } else console.log('ok   ' + what); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const procs = [];
-function start(args, name) {
-  const p = spawn('python3', args, { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
+function start(args, name, env) {
+  const p = spawn('python3', args, { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], env: env ? { ...process.env, ...env } : process.env });
   p.stdout.on('data', (d) => process.stdout.write(`[${name}] ${d}`));
   p.stderr.on('data', (d) => process.stdout.write(`[${name}!] ${d}`));
   procs.push(p);
@@ -105,7 +106,26 @@ if (JAVA) {
   oldDock.kill();
 }
 
-const dock = start(['dock/maos-dock.py', '--key-file', keyFile, '--link', `127.0.0.1:${LINK}`, '--page', String(PAGE)], 'dock');
+// A game on the TV (with DockLink.java): the console's games folder, with a
+// game made for the test and the pinned core for the Dock (CORES_DIR: a
+// folder that holds its zip already; else from the pinned release).
+const games = join(work, 'games');
+const run = join(work, 'run');
+const cache = join(work, 'cache');
+let gameReady = false;
+mkdirSync(run);
+if (JAVA) {
+  mkdirSync(join(games, 'roms'), { recursive: true });
+  execFileSync('python3', ['tools/ci/make-test-nes.py', join(games, 'roms', 'test.nes')], { cwd: root });
+  const pinned = JSON.parse(readFileSync(join(root, 'tools/cores/cores.json'), 'utf8'));
+  const f = pinned.cores.fceumm.files['x86_64-linux'];
+  const zip = join(games, f.file);
+  if (process.env.CORES_DIR && existsSync(join(process.env.CORES_DIR, f.file))) copyFileSync(join(process.env.CORES_DIR, f.file), zip);
+  else execFileSync('curl', ['-sSfL', '--retry', '4', '-o', zip, `https://github.com/${pinned.repo}/releases/download/${pinned.release}/${f.file}`]);
+  gameReady = true;
+}
+const dock = start(['dock/maos-dock.py', '--key-file', keyFile, '--link', `127.0.0.1:${LINK}`, '--page', String(PAGE)], 'dock',
+  { XDG_RUNTIME_DIR: run, XDG_CACHE_HOME: cache, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy', MAOS_PLAY_ARGS: '--window' });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -239,6 +259,44 @@ try {
   check(noKey === 403, 'the bridge needs the page key');
 
   check(errors.length === 0, 'no error in the page' + (errors.length ? ': ' + errors.join(' | ') : ''));
+
+  if (gameReady) {
+    // A game on the TV: the console gives it, the controller plays it, Home
+    // pauses it, the TV's menu saves and quits, the saves go back to the console.
+    await page.evaluate(() => {
+      window.gameStates = [];
+      const f = window.maosDockGame;
+      window.maosDockGame = (j) => { window.gameStates.push(JSON.parse(j).state); f(j); };
+    });
+    const started = await page.evaluate(() => window.MaOS.playGame(window.maosKey, 'fceumm', 'test.nes', 'p-lola', 'Le test'));
+    check(started === 'ok', 'a game starts on the TV');
+    await until(async () => page.evaluate(() => window.gameStates.includes('playing')), 30000, 'the game plays');
+    const loading = await page.evaluate(() => window.gameStates[0]);
+    check(loading === 'loading' && await page.evaluate(() => window.gameStates.includes('playing')), 'the TV prepares it, then it plays');
+    check(logged(callsLog).some((m) => m.method === 'pad' && m.args[0] === 'game'), 'the game has every button of the console');
+    consoleP.stdin.write('maosAppPad [0, "east", true]\n');
+    await sleep(600);
+    consoleP.stdin.write('maosPad ["home"]\n');
+    await until(async () => page.isVisible('#dockgame-menu'), 10000, 'the pause menu');
+    check(await page.isVisible('#dockgame-menu') && (await page.textContent('#dockgame-menu')).includes('Quitter le jeu'), "Home: the TV's pause menu, the console's choices");
+    check(logged(callsLog).some((m) => m.method === 'pad' && m.args[0] === ''), 'paused: the menu has the controller');
+    await page.click('[data-game="save"]');
+    await until(async () => page.isVisible('#dockgame-saved'), 10000, 'the save');
+    await page.screenshot({ path: join(work, 'dock-pause.png') });
+    check(existsSync(join(games, 'saves/p-lola/test.state')), "the pause menu's save is the console's (its saves folder)");
+    check(await page.isVisible('#dockgame-reload'), '"Reprendre la sauvegarde" then shows');
+    await page.click('[data-game="quit"]');
+    await until(async () => page.evaluate(() => window.gameStates.includes('ended')), 15000, 'the end of the game');
+    await sleep(500);
+    const srm = existsSync(join(games, 'saves/p-lola/test.srm')) ? readFileSync(join(games, 'saves/p-lola/test.srm')) : Buffer.alloc(0);
+    check(srm.length === 8192 && srm[0] === 0x5a, "the game's own save goes back to the console");
+    check(srm[1] === 1, "the console's button reached the game");
+    check(await page.evaluate(() => document.getElementById('dockgame').hidden), 'the game ended: the TV is back on maOS');
+    check(readdirSync(run).filter((n) => n.startsWith('maos-game-')).length === 0, 'the Dock keeps nothing of the game');
+    check(readdirSync(join(cache, 'maos-dock/cores')).some((n) => n.startsWith('fceumm-')), "the core is kept on the Dock (nobody's)");
+    const bad = await page.evaluate(() => window.MaOS.playGame(window.maosKey, 'fceumm', '../x.nes', 'p-lola', 'x'));
+    check(bad === 'no-rom', 'a name that leaves the folder is refused');
+  }
 
   // The console leaves: the waiting page comes back.
   consoleP.kill();

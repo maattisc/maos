@@ -137,7 +137,48 @@ Every bridge method is of one kind:
 - **Tested** by `tools/ci/dock-test.mjs` (CI job "maOS on the Dock"): the
   shell, a made-up console (`tools/ci/dock-fake-console.py`) and the
   interface in Chromium; 19 checks.
-- **Not yet**: games (`launchGame` answers `no-rom`); apps.
+- **Not yet**: apps.
+
+## Games on the Dock (built: step 5; UI 0.9.95, shell 0.4.81, Dock 0.4.0)
+
+A game started on the TV (`playGame`, answered by the Dock):
+
+1. **The console gives its pieces**, a megabyte at a time over the link
+   (`read`): the pinned core for the Dock (its zip, checked by its SHA-256,
+   then kept on the Dock: it is nobody's), the game, and the profile's two
+   saves when it has them. The TV shows "Préparation du jeu…" and how far.
+   The console fetches the Dock's cores itself (the Dock has no Internet):
+   all of them, as soon as it is on the Dock, else when one is asked.
+2. **The player starts** (`maos-play.py`) over the page, the game and its
+   saves in a temporary folder in memory; the console sends every button
+   (pad mode `game`), and the Dock gives them to the player only.
+3. **Home pauses** (as on the console): the player hides, the page shows the
+   console's own pause menu (Reprendre, Sauvegarder la partie, Reprendre la
+   sauvegarde, Quitter le jeu), navigated with the controller; back resumes.
+4. **Every save goes back at once** (`put`): the game's own save each time
+   the player writes it (every 30 s while it changes, and at the end), the
+   pause menu's when it is made. The console writes it into the profile's
+   saves folder, the same files as its own games, and sends it on to the
+   server as usual.
+5. **At the end**, the TV is back on maOS and the temporary folder is gone:
+   the Dock keeps nothing of the game.
+
+- **Leaving mid-game** (the console taken away): the game ends; what the
+  game saved in the last 30 s, and a pause menu's save not yet made, are
+  lost. The console's saves are as they were last given back.
+- Names are checked on both sides (`Games.safeName`); the console answers
+  only for its games, its saves and the Dock's cores, never another file.
+- **New in the bridge**: the kind **dock** (the Dock's shell only):
+  `gameMenu(key, action)` and the event `maosDockGame`. `bridge-check.py`
+  checks them against `maos-dock.py`.
+- Tested in CI (`dock-test.mjs --console java`): with `DockLink.java` and
+  the pinned fceumm for x86-64, a game made for the test started from the
+  page, a button from the console reaching it, Home and the TV's menu, the
+  pause menu's save and the game's own save back in the console's folder,
+  nothing left on the Dock, the core kept; a name leaving the folder refused.
+- **To check on the Kubb**: the player's window over the kiosk's, and the
+  page back in front when it hides (its compositor: cage shows the newest
+  window; another may be needed).
 
 ## The player (built: step 5, first part; Dock 0.3.0)
 
@@ -266,9 +307,8 @@ console" and falls back to the picture (scrcpy).
    **Built** for the interface and the shell ("The Dock updated by the
    console" below); the cores come with games (step 5).
 5. Games on the Dock: start, saves back, leaving mid-game; the pause menu.
-   **The player is built** ("The player" below); next: the Dock's shell
-   starting it with the console's game, cores and saves, and the pause menu
-   in the Dock's page.
+   **Built** ("The player" and "Games on the Dock" below); still to try on
+   the Kubb with a real screen.
 6. Apps carried in their package.
 7. The console's side: "Diffusion", the controller kept on, leaving.
    **Built** ("The two screens" below); still to try on the console.

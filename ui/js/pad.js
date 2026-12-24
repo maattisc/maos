@@ -22,6 +22,8 @@
   // What is on top now: where the ring may go.
   function open(page) { return page.isOpen !== undefined ? page.isOpen : !page.hidden; }   // closing counts as closed
   function layer() {
+    // A game on the TV: its pause menu, else the game has every button.
+    if (!$('dockgame').hidden) return $('dockgame-menu').hidden ? null : $('dockgame');
     if (M.isUnlockPadOpen()) return $('profiles');   // the admin's code, over the lock screen
     if (!$('sleep').hidden) return $('sleep');
     if (M.isAppOpen()) return null;     // an app's own page: only back and home
@@ -227,6 +229,8 @@
       if (!current && tries !== 0) settleSoon((tries || 30) - 1);
     }, 40);
   }
+
+  M.padSettle = function () { settleSoon(); };   // something opened outside pad.js
 
   function goHome() {
     for (var i = 0; i < 6 && layer() !== $('home') && !(layer() === $('sleep')); i++) window.maosBack();

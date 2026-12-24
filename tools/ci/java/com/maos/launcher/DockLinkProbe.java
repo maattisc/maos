@@ -121,6 +121,33 @@ public final class DockLinkProbe {
                 } catch (IOException e) { return null; }
             }
             public byte[] file(String path) { return null; }
+            // A game on the TV: PROBE_GAMES holds roms/, saves/<profile>/ and the Dock's core zips.
+            public java.io.File gameFile(String kind, String core, String rom, String profile) {
+                String games = System.getenv("PROBE_GAMES");
+                if (games == null) return null;
+                String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
+                switch (kind) {
+                    case "rom": return new java.io.File(games, "roms/" + rom);
+                    case "srm": case "state": return new java.io.File(games, "saves/" + profile + "/" + base + "." + kind);
+                    case "core": return new java.io.File(games, pin(core, "file"));
+                    default: return null;
+                }
+            }
+            public String dockCoreSha(String core) { return pin(core, "sha256"); }
+            String pin(String core, String what) {
+                try {
+                    return new JSONObject(new String(Files.readAllBytes(root.resolve("tools/cores/cores.json")), StandardCharsets.UTF_8))
+                            .getJSONObject("cores").getJSONObject(core).getJSONObject("files").getJSONObject("x86_64-linux").getString(what);
+                } catch (Exception e) { return "none"; }
+            }
+            public boolean putSave(String kind, String core, String rom, String profile, byte[] data) throws IOException {
+                FakeBridge.got("putSave", kind, rom, profile, data.length);
+                String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
+                Path dir = Paths.get(System.getenv("PROBE_GAMES"), "saves", profile);
+                Files.createDirectories(dir);
+                Files.write(dir.resolve(base + "." + kind), data);
+                return true;
+            }
             public void pad(String mode) { FakeBridge.got("pad", mode); }
             public void linked(boolean on) {
                 System.out.println(on ? "linked" : "unlinked");

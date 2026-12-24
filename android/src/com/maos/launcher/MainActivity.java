@@ -212,18 +212,94 @@ public class MainActivity extends Activity {
             if (!f.isFile() || f.length() > (8 << 20)) return null;
             return java.nio.file.Files.readAllBytes(f.toPath());
         }
+        // A game on the TV: its files as GameActivity finds them, the profile's saves.
+        @Override public File gameFile(String kind, String core, String rom, String profile) throws java.io.IOException {
+            if (!Games.safeName(core) || !Games.safeName(rom) || !Games.safeName(profile)) return null;
+            File files = getExternalFilesDir(null);
+            if (files == null) return null;
+            String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
+            switch (kind) {
+                case "rom": {
+                    File f = new File(files, "roms/" + rom);
+                    return f.isFile() ? f : new File(Games.maosDir(), "roms/" + rom);
+                }
+                case "srm": case "state": return new File(files, "saves/" + profile + "/" + base + "." + kind);
+                case "core": return dockCore(core);
+                default: return null;
+            }
+        }
+        @Override public String dockCoreSha(String core) {
+            Cores.Pin pin = Cores.pinned(MainActivity.this, core, "x86_64-linux");
+            return pin == null ? null : pin.sha256;
+        }
+        @Override public boolean putSave(String kind, String core, String rom, String profile, byte[] data) throws java.io.IOException {
+            if (!Games.safeName(rom) || !Games.safeName(profile) || data.length == 0) return false;
+            File files = getExternalFilesDir(null);
+            if (files == null) return false;
+            String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
+            File dir = new File(files, "saves/" + profile);
+            dir.mkdirs();
+            File tmp = new File(dir, base + "." + kind + ".part");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+                out.write(data);
+                out.getFD().sync();
+            }
+            if (!tmp.renameTo(new File(dir, base + "." + kind))) return false;
+            handler.removeCallbacks(backupSoon);
+            handler.postDelayed(backupSoon, 10000);      // to the server too, if linked
+            return true;
+        }
         @Override public void pad(String mode) { dockPad = mode == null ? "" : mode; }
         @Override public void linked(boolean on) {
             dockPad = "";
             if (on) {
                 emit("maosDocked", true);         // the console's page: "Diffusion"
                 PadPower.screenOn();              // the controller plays on the TV
+                // The Dock's cores, fetched while the console may still have the Internet.
+                new Thread(() -> {
+                    try {
+                        JSONObject cores = new JSONObject(new String(asset("cores.json"), "UTF-8")).getJSONObject("cores");
+                        for (java.util.Iterator<String> it = cores.keys(); it.hasNext(); ) {
+                            String c = it.next();
+                            try { dockCore(c); } catch (java.io.IOException e) { android.util.Log.i("maOS", "dock core " + c + ": " + e.getMessage()); }
+                        }
+                    } catch (Exception e) { android.util.Log.w("maOS", "dock cores: " + e); }
+                }, "maos-dock-cores").start();
             } else {
                 // Back in hand: the page reads its storage again (the Dock may have changed it).
                 runOnUiThread(MainActivity.this::loadUi);
             }
         }
         @Override public void log(String what) { android.util.Log.i("maOS", what); }
+    }
+
+    private final Runnable backupSoon = () -> { if (backup != null) backup.backupAsync(); };
+
+    /** The pinned core for the Dock (x86-64, its zip), fetched once by the
+     *  console (the Dock has no Internet), checked by its SHA-256. */
+    private File dockCore(String core) throws java.io.IOException {
+        Cores.Pin pin = Cores.pinned(this, core, "x86_64-linux");
+        if (pin == null) return null;
+        File dir = new File(getFilesDir(), "dock-cores");
+        dir.mkdirs();
+        File zip = new File(dir, core + "-" + pin.sha256.substring(0, 16) + ".zip");
+        if (zip.isFile()) return zip;
+        File part = new File(dir, zip.getName() + ".part");
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(pin.url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        try (java.io.InputStream in = c.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(part)) {
+            byte[] buf = new byte[65536];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+        } finally {
+            c.disconnect();
+        }
+        if (!Cores.matches(part, pin.sha256)) {
+            part.delete();
+            throw new java.io.IOException("the Dock's core " + core + " is not the pinned one");
+        }
+        if (!part.renameTo(zip)) throw new java.io.IOException("the Dock's core " + core + ": not kept");
+        return zip;
     }
 
     private byte[] asset(String name) throws java.io.IOException {

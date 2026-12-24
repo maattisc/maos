@@ -49,6 +49,10 @@
    "kind": "console",
    "key": true
   },
+  "gameMenu": {
+   "kind": "dock",
+   "key": true
+  },
   "getBattery": {
    "kind": "console",
    "key": false
@@ -276,6 +280,7 @@
   "maosCastEvent": "hand",
   "maosCodeEvent": "console",
   "maosControllerEvent": "console",
+  "maosDockGame": "dock",
   "maosDocked": "hand",
   "maosDownloadEvent": "console",
   "maosLibraryEvent": "console",

@@ -5,7 +5,8 @@
   python3 tools/ci/bridge-check.py --write   # and write dock/bridge.json
 
 Fails when the Android shell has a bridge method or sends an event that
-docs/BRIDGE.md does not list (or the other way round), when a row has no
+docs/BRIDGE.md does not list (or the other way round; rows of kind "dock"
+are the Dock's shell's own, checked there instead), when a row has no
 known kind, when the interface calls a method that is not listed, or when
 dock/bridge.json (the same list, read by the Dock's shell) is not what
 docs/BRIDGE.md says.
@@ -17,8 +18,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHELL = ROOT / "android/src/com/maos/launcher"
-KINDS = {"console", "screen", "hand", "buttons"}
+KINDS = {"console", "screen", "hand", "buttons", "dock"}
 DOCK = ROOT / "dock/bridge.json"
+DOCK_SHELL = ROOT / "dock/maos-dock.py"
 
 
 def listed():
@@ -58,6 +60,12 @@ def shell_events():
     return found
 
 
+def dock_own():
+    """The Dock's shell's own methods (screen_x) and the events it sends ("maosX")."""
+    text = DOCK_SHELL.read_text(encoding="utf-8")
+    return set(re.findall(r"def screen_(\w+)\(", text)), set(re.findall(r"\"(maos[A-Z]\w*)\"", text))
+
+
 def ui_calls():
     """Bridge methods the interface calls: M.bridge.x, bridge.x, MaOS.x."""
     found = {}
@@ -84,14 +92,25 @@ def main():
         DOCK.write_text(want, encoding="utf-8")
     problems = list(bad)
     have, sent = shell_methods(), shell_events()
+    dock_methods, dock_events = dock_own()
+    android = {n for n, (k, _) in methods.items() if k != "dock"}
+    android_events = {n for n, (k, _) in events.items() if k != "dock"}
     for name in sorted(have - methods.keys()):
         problems.append(f"method {name}: in the Android shell, not in docs/BRIDGE.md")
-    for name in sorted(methods.keys() - have):
+    for name in sorted(android - have):
         problems.append(f"method {name}: in docs/BRIDGE.md, not in the Android shell")
     for name in sorted(sent - events.keys()):
         problems.append(f"event {name}: sent by the Android shell, not in docs/BRIDGE.md")
-    for name in sorted(events.keys() - sent):
+    for name in sorted(android_events - sent):
         problems.append(f"event {name}: in docs/BRIDGE.md, never sent by the Android shell")
+    for name in sorted(n for n, (k, _) in methods.items() if k == "dock"):
+        if name in have:
+            problems.append(f"method {name}: kind dock, but the Android shell has it")
+        if name not in dock_methods:
+            problems.append(f"method {name}: kind dock, not answered by dock/maos-dock.py (screen_{name})")
+    for name in sorted(n for n, (k, _) in events.items() if k == "dock"):
+        if name not in dock_events:
+            problems.append(f"event {name}: kind dock, never sent by dock/maos-dock.py")
     for name, where in sorted(ui_calls().items()):
         if name not in methods:
             problems.append(f"method {name}: called by ui/js/{where}, not in docs/BRIDGE.md")

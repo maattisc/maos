@@ -125,6 +125,22 @@
   <!-- Update notice -->
   <div id="toast" class="toast" hidden role="status"></div>
 
+  <!-- A game on the TV (the Dock only): its preparation, its pause menu (main.js) -->
+  <div id="dockgame" class="dockgame" hidden>
+    <div class="dockgame-load" id="dockgame-load">
+      <span class="dockgame-name" id="dockgame-name"></span>
+      <span class="dockgame-text" id="dockgame-text">Préparation du jeu…</span>
+    </div>
+    <div class="dockgame-menu" id="dockgame-menu" hidden>
+      <span class="dockgame-name" id="dockgame-menu-name"></span>
+      <span class="dockgame-text" id="dockgame-saved" hidden>Partie sauvegardée</span>
+      <button class="pill-btn" data-game="resume">Reprendre</button>
+      <button class="pill-btn" data-game="save">Sauvegarder la partie</button>
+      <button class="pill-btn" data-game="load" id="dockgame-reload">Reprendre la sauvegarde</button>
+      <button class="pill-btn" data-game="quit">Quitter le jeu</button>
+    </div>
+  </div>
+
   <!-- On the Dock: the TV shows maOS, the console waits (main.js) -->
   <div id="docked" class="docked" hidden>
     <span class="docked-title">Diffusion</span>

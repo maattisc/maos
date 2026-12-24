@@ -31,6 +31,7 @@ a call from the interface to a method that is not here.
 | **screen** | The device that shows the interface (the Dock's shell itself) |
 | **hand** | Only when the interface is on the console: hidden on the Dock |
 | **buttons** | Events from the controller, on the console: sent to the Dock as they are made |
+| **dock** | The Dock's shell only: the console has none of it (a game on the TV, its pause menu) |
 
 ## Methods
 
@@ -87,6 +88,7 @@ a call from the interface to a method that is not here.
 | `listGames` | → JSON | console | The games on the console |
 | `launchGame` | `key, core, rom, profile` → `ok`, `no-rom`, `denied` | screen | Starts a game with the profile's saves |
 | `playGame` | `key, core, rom, profile, name` → as above | screen | The same, with the name for the pause menu |
+| `gameMenu` | `key, action` → bool | dock | The TV's pause menu: `resume`, `save`, `load` (the pause menu's save), `quit` |
 | `listSaves` | `profile` → JSON | console | A profile's saves |
 | `deleteSave` | `key, profile, path` → bool | console | Deletes one |
 | `hasGame` | `file` → bool | console | A downloadable game's file is there |
@@ -173,3 +175,4 @@ a call from the interface to a method that is not here.
 | `maosDocked` | `on` | hand | The console went on the Dock: its page shows "Diffusion" (it leaves by reloading) |
 | `maosCastEvent` | `change` or `error` | hand | Mirroring started or stopped |
 | `maosMaintenanceEnded` | | hand | Maintenance ended |
+| `maosDockGame` | `json` | dock | A game on the TV: `{"state": "loading", "progress"}`, `playing`, `paused` (with `"name"`, `"state_saved"`), `ended` (with `"error"` when it could not start) |

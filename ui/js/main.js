@@ -144,6 +144,37 @@
     showLock(screenOff === true);
     if (screenOff !== true) idleTimer = setTimeout(sleep, 10000);
   }
+  // ------------------------------------------------------ A game on the TV ----
+  // On the Dock, a game plays in the Dock's own player over this page
+  // (docs/DOCKED.md, "Games on the Dock"); the page shows its preparation and
+  // its pause menu, the console's: Reprendre, Sauvegarder la partie,
+  // Reprendre la sauvegarde, Quitter le jeu.
+  var gameEl = $('dockgame');
+  function gameMenu(action) {
+    M.haptic(10);
+    if (bridge && bridge.gameMenu) bridge.gameMenu(window.maosKey, action);
+  }
+  gameEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-game]');
+    if (b) gameMenu(b.dataset.game);
+  });
+  window.maosDockGame = function (json) {
+    var g;
+    try { g = JSON.parse(json); } catch (e) { return; }
+    var paused = g.state === 'paused';
+    gameEl.hidden = g.state === 'ended';
+    $('dockgame-load').hidden = g.state !== 'loading';
+    $('dockgame-menu').hidden = !paused;
+    $('dockgame-name').textContent = $('dockgame-menu-name').textContent = g.name || '';
+    if (g.state === 'loading') $('dockgame-text').textContent = 'Préparation du jeu…' + (g.progress ? ' ' + g.progress + ' %' : '');
+    if (paused) {
+      $('dockgame-reload').hidden = !g.has_state;
+      $('dockgame-saved').hidden = !g.state_saved;     // over the game: no toast, a line in the menu
+      M.padSettle();
+    }
+    if (g.state === 'ended' && g.error) M.showToast('<span>' + M.esc(g.error) + '</span>');
+  };
+
   // ------------------------------------------------------- On the Dock ----
   // The console went on the Dock (shell 0.4.78+): the TV shows maOS, this
   // page waits, its screen goes off after a minute. "Reprendre"
@@ -245,6 +276,7 @@
 
   // Android back button (sent by the shell): close what's on top, never leave maOS.
   window.maosBack = function () {
+    if (!$('dockgame').hidden) { if (!$('dockgame-menu').hidden) gameMenu('resume'); return; }   // the TV's game
     if (M.isUnlockPadOpen()) { M.profilesBack(); return; }   // admin code over the lock: give up
     if (!sleepEl.hidden) { sleepTap(); return; }   // counts as a tap on the lock screen
     if (M.isAppOpen()) { M.closeApp(); return; }

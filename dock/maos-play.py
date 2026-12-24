@@ -15,6 +15,7 @@ The Dock's shell (maos-dock.py) starts it and talks to it, one line each:
         pause | resume                    the pause menu (maOS's, in the Dock's page)
         save-state | load-state           --state
         save                              the SRAM to --save now
+        hide | show                       the window (the Dock's page in front)
         quit                              the SRAM saved, then gone
   out:  ready <width>x<height> <fps>
         saved | state-saved | state-loaded | state-missing
@@ -179,6 +180,7 @@ class Player:
         self.texture_size = (0, 0, -1)
         self.device = 0                       # the sound card, once open
         self.sdl = None
+        self.window = None
         self.aspect, self.fps = 4 / 3, 60.0
         sysdir = str(pathlib.Path(a.system or pathlib.Path(a.game).parent).resolve()).encode()
         savedir = str(pathlib.Path(a.save or a.game).resolve().parent).encode()
@@ -346,6 +348,10 @@ class Player:
                 self.sdl.SDL_PauseAudioDevice(self.device, 0)
         elif w[0] == "save":
             say("saved" if self.save() else "no-save")
+        elif w[0] == "hide" and self.window:              # the Dock's page in front (its pause menu)
+            self.sdl.SDL_HideWindow(self.window)
+        elif w[0] == "show" and self.window:
+            self.sdl.SDL_ShowWindow(self.window)
         elif w[0] == "save-state" and self.a.state:
             say("state-saved" if self.save_state() else "state-failed")
         elif w[0] == "load-state" and self.a.state:
@@ -419,7 +425,8 @@ class Player:
                 now = self.sram()
                 if now is not None and now != sram:
                     sram = now
-                    self.save()
+                    if self.save():
+                        say("saved")                       # the Dock gives it back to the console
             # Paced by the clock, and the sound never far behind.
             next_at += step
             wait = next_at - time.perf_counter()
