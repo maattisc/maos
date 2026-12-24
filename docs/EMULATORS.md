@@ -33,7 +33,7 @@ its own copy and the console and the Dock run the same build
 - To pin again: Actions, "Pin the cores", Run. It runs
   `tools/cores/pin-cores.py`, which refuses a core whose three builds carry
   different versions, publishes the release and pushes the new list on the
-  branch `cores-<date>`, to merge by a pull request. The merge publishes a
+  branch `pin/cores-<date>`, to merge by a pull request. The merge publishes a
   new shell.
 - On the console (`Cores.java`, shell 0.4.75+): a missing core comes from the
   pinned release and must match its SHA-256. A core not in the list, or a

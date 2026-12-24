@@ -2,7 +2,7 @@
 # fetches each core for the console (arm64-v8a, armeabi-v7a) and the Dock
 # (x86_64-linux), checks that the three builds carry the same version,
 # publishes them as the release "cores-<date>", and pushes the new
-# tools/cores/cores.json on the branch "cores-<date>", for a pull request.
+# tools/cores/cores.json on the branch "pin/cores-<date>", for a pull request.
 # Run by hand from the Actions tab. docs/DOCKED.md, rule 3.
 name: Pin the cores
 
@@ -24,7 +24,7 @@ jobs:
         run: python3 tools/cores/pin-cores.py "$RUNNER_TEMP/cores" --publish
       - name: The new list, on its own branch
         run: |
-          branch="cores-$(date -u +%F)"
+          branch="pin/cores-$(date -u +%F)"   # not the tag's name: git would mix them up
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"

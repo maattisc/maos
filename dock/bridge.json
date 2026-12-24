@@ -1,0 +1,284 @@
+{
+ "note": "Made from docs/BRIDGE.md by tools/ci/bridge-check.py --write: never by hand.",
+ "methods": {
+  "activateCode": {
+   "kind": "console",
+   "key": true
+  },
+  "backupNow": {
+   "kind": "console",
+   "key": true
+  },
+  "castConnect": {
+   "kind": "hand",
+   "key": true
+  },
+  "castScan": {
+   "kind": "hand",
+   "key": true
+  },
+  "checkForUpdate": {
+   "kind": "console",
+   "key": false
+  },
+  "connectWifi": {
+   "kind": "console",
+   "key": true
+  },
+  "deleteApp": {
+   "kind": "console",
+   "key": true
+  },
+  "deleteGame": {
+   "kind": "console",
+   "key": true
+  },
+  "deleteSave": {
+   "kind": "console",
+   "key": true
+  },
+  "disconnectWifi": {
+   "kind": "console",
+   "key": true
+  },
+  "downloadGame": {
+   "kind": "console",
+   "key": true
+  },
+  "forgetController": {
+   "kind": "console",
+   "key": true
+  },
+  "getBattery": {
+   "kind": "console",
+   "key": false
+  },
+  "getCastDisplay": {
+   "kind": "hand",
+   "key": false
+  },
+  "getChargeLimit": {
+   "kind": "console",
+   "key": false
+  },
+  "getConfig": {
+   "kind": "console",
+   "key": false
+  },
+  "getFamily": {
+   "kind": "console",
+   "key": true
+  },
+  "getPlace": {
+   "kind": "screen",
+   "key": false
+  },
+  "getRootState": {
+   "kind": "console",
+   "key": false
+  },
+  "getServer": {
+   "kind": "console",
+   "key": false
+  },
+  "getShellVersion": {
+   "kind": "screen",
+   "key": false
+  },
+  "getStorage": {
+   "kind": "console",
+   "key": true
+  },
+  "getSystemBrightness": {
+   "kind": "hand",
+   "key": false
+  },
+  "getUpdateStatus": {
+   "kind": "console",
+   "key": false
+  },
+  "getVolume": {
+   "kind": "screen",
+   "key": false
+  },
+  "getWifiLevel": {
+   "kind": "console",
+   "key": false
+  },
+  "getWifiStatus": {
+   "kind": "console",
+   "key": false
+  },
+  "hasGame": {
+   "kind": "console",
+   "key": false
+  },
+  "installFromServer": {
+   "kind": "console",
+   "key": true
+  },
+  "isKioskAvailable": {
+   "kind": "console",
+   "key": false
+  },
+  "isKioskPaused": {
+   "kind": "console",
+   "key": false
+  },
+  "isRooted": {
+   "kind": "console",
+   "key": false
+  },
+  "isWifiAvailable": {
+   "kind": "console",
+   "key": false
+  },
+  "launchGame": {
+   "kind": "screen",
+   "key": true
+  },
+  "listApps": {
+   "kind": "console",
+   "key": false
+  },
+  "listControllers": {
+   "kind": "console",
+   "key": false
+  },
+  "listGames": {
+   "kind": "console",
+   "key": false
+  },
+  "listLockedPacks": {
+   "kind": "console",
+   "key": false
+  },
+  "listSaves": {
+   "kind": "console",
+   "key": false
+  },
+  "openCast": {
+   "kind": "hand",
+   "key": true
+  },
+  "pairController": {
+   "kind": "console",
+   "key": true
+  },
+  "pauseKiosk": {
+   "kind": "hand",
+   "key": true
+  },
+  "playGame": {
+   "kind": "screen",
+   "key": true
+  },
+  "power": {
+   "kind": "hand",
+   "key": true
+  },
+  "powerOptions": {
+   "kind": "hand",
+   "key": false
+  },
+  "ready": {
+   "kind": "screen",
+   "key": false
+  },
+  "refreshFamily": {
+   "kind": "console",
+   "key": true
+  },
+  "restartUi": {
+   "kind": "screen",
+   "key": false
+  },
+  "restoreSaves": {
+   "kind": "console",
+   "key": true
+  },
+  "resumeKiosk": {
+   "kind": "hand",
+   "key": true
+  },
+  "scanCode": {
+   "kind": "console",
+   "key": true
+  },
+  "scanServer": {
+   "kind": "console",
+   "key": true
+  },
+  "scanWifi": {
+   "kind": "console",
+   "key": false
+  },
+  "searchControllers": {
+   "kind": "console",
+   "key": true
+  },
+  "serverLibrary": {
+   "kind": "console",
+   "key": true
+  },
+  "setAppOpen": {
+   "kind": "screen",
+   "key": true
+  },
+  "setAppPad": {
+   "kind": "screen",
+   "key": true
+  },
+  "setBrightness": {
+   "kind": "hand",
+   "key": true
+  },
+  "setChargeLimit": {
+   "kind": "console",
+   "key": true
+  },
+  "setMemberAvatar": {
+   "kind": "console",
+   "key": true
+  },
+  "setServerProfiles": {
+   "kind": "console",
+   "key": true
+  },
+  "setStorage": {
+   "kind": "console",
+   "key": true
+  },
+  "setVolume": {
+   "kind": "screen",
+   "key": true
+  },
+  "stopCast": {
+   "kind": "hand",
+   "key": true
+  },
+  "vibrate": {
+   "kind": "console",
+   "key": false
+  }
+ },
+ "events": {
+  "maosAppPad": "buttons",
+  "maosBack": "buttons",
+  "maosCastEvent": "hand",
+  "maosCodeEvent": "console",
+  "maosControllerEvent": "console",
+  "maosDownloadEvent": "console",
+  "maosLibraryEvent": "console",
+  "maosMaintenanceEnded": "hand",
+  "maosPad": "buttons",
+  "maosRootEvent": "hand",
+  "maosRootState": "console",
+  "maosScreenOff": "screen",
+  "maosScreenOn": "screen",
+  "maosServerEvent": "console",
+  "maosUpdateEvent": "console",
+  "maosVolumeEvent": "screen",
+  "maosWifiEvent": "console"
+ }
+}

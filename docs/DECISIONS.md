@@ -4,6 +4,21 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-24 — The Dock's shell, and the console's storage (step 3, the Dock's half)
+
+**Built** (`docs/DOCKED.md`, "The Dock's shell"; UI 0.9.93, shell 0.4.76):
+`dock/maos-dock.py` meets the console on the direct link (a key shared at
+pairing, proved both ways), shows the interface the console gives it, and
+offers it the bridge of `docs/BRIDGE.md`; tested in CI with a made-up
+console.
+**Found:** the interface keeps the profiles and settings in its page's
+storage, not in the shell. On the Dock that storage would be the Dock's,
+against rule 2. **Decided:** two bridge methods of the console's,
+`getStorage` and `setStorage`; on the Dock the interface reads the
+console's storage once and writes each change back, and never uses its own.
+`getPlace` (`hand` or `dock`) also tells the interface where the console's
+files are.
+
 ## 2026-12-24 — The emulators are pinned (built; the first pin still to run)
 
 **Decided** (`docs/EMULATORS.md`, "Pinned cores"; shell 0.4.75): maOS keeps
