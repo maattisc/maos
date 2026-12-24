@@ -141,7 +141,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
         return d;
     }
 
-    /** A libretro core in private storage (loaded from there), downloaded once. */
+    /** A libretro core in private storage (loaded from there), downloaded once:
+     *  the build maOS pinned (Cores), checked; one already there is kept. */
     private File core(String name) throws IOException {
         File dir = new File(getFilesDir(), "cores");
         dir.mkdirs();
@@ -150,7 +151,23 @@ public class GameActivity extends Activity implements LifecycleOwner {
         runOnUiThread(() -> message.setText("Première fois : préparation de la console de jeu…"));
         String abi = android.os.Build.SUPPORTED_ABIS[0].startsWith("arm64") ? "arm64-v8a" : "armeabi-v7a";
         File zip = new File(getCacheDir(), name + ".zip");
-        download(CORES_URL + abi + "/" + name + "_libretro_android.so.zip", zip);
+        // The build maOS pinned (Cores), else libretro's nightly one: also
+        // when the pinned copy cannot be fetched, so the game still starts.
+        Cores.Pin pin = Cores.pinned(this, name, abi);
+        String nightly = CORES_URL + abi + "/" + name + "_libretro_android.so.zip";
+        if (pin != null) {
+            try {
+                download(pin.url, zip);
+            } catch (IOException e) {
+                Log.w("maOS", "cores: pinned " + name + " unavailable (" + e.getMessage() + "), nightly instead");
+                pin = null;
+            }
+        }
+        if (pin == null) download(nightly, zip);
+        if (pin != null && !Cores.matches(zip, pin.sha256)) {
+            zip.delete();
+            throw new IOException("cœur " + name + " différent de celui attendu");
+        }
         try (ZipInputStream in = new ZipInputStream(new FileInputStream(zip))) {
             for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
                 if (!e.getName().endsWith(".so")) continue;

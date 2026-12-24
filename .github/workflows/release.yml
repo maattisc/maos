@@ -18,7 +18,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ['ui/**', 'android/**', 'tools/libs.sha256', 'tools/fetch-libs.ps1', 'tools/magisk-grant/**', 'tools/ci-android.sh']
+    paths: ['ui/**', 'android/**', 'tools/libs.sha256', 'tools/fetch-libs.ps1', 'tools/magisk-grant/**', 'tools/ci-android.sh', 'tools/cores/cores.json']
   workflow_dispatch:
 
 permissions:

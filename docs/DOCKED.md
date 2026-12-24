@@ -73,9 +73,9 @@ Every bridge method is of one kind:
 - If the link breaks during a game, the Dock keeps the save until it can
   give it back, then deletes it.
 - **One list of cores and their versions**, in the repository, followed by
-  both shells: in-game saves (SRAM) then stay readable on both. Today the
-  console takes libretro's nightly cores (`GameActivity.CORES_URL`), with no
-  version: they get pinned first. Save states may not cross from one core
+  both shells: in-game saves (SRAM) then stay readable on both:
+  `tools/cores/cores.json` (see `docs/EMULATORS.md`, "Pinned cores"). Save
+  states may not cross from one core
   build to another; they stay on the device that made them until tested.
 
 ### 4. What exists is used again
@@ -121,7 +121,9 @@ console" and falls back to the picture (scrcpy).
 ## Steps
 
 1. `docs/BRIDGE.md`: every method and event, its kind; the CI check (done).
-2. Pin the cores (both shells).
+2. Pin the cores (both shells): the list and the console's side done
+   (`tools/cores/`, shell 0.4.75); the first release comes from the "Pin the
+   cores" workflow.
 3. The link and the Dock's shell: the console's interface on the TV, its
    real profiles, navigated with the controller. Measure a call's time.
 4. The Dock updated by the console (interface, shell, cores).

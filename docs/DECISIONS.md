@@ -4,6 +4,23 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-24 — The emulators are pinned (built; the first pin still to run)
+
+**Decided** (`docs/EMULATORS.md`, "Pinned cores"; shell 0.4.75): maOS keeps
+its own copy of each libretro core it uses, in a GitHub release of this
+repository (`cores-<date>`), listed with its version and SHA-256 in
+`tools/cores/cores.json`. The console downloads a missing core from there
+and checks it; the Dock will take the same list.
+**Why:** libretro's nightly builds change every night at the same address,
+so two devices could run two builds; in-game saves must stay readable on
+the console and the Dock (`docs/DOCKED.md`, rule 3). The builds of one night
+carry the same commit on every ABI: `pin-cores.py` checks it.
+**Kept:** a core already on a console is not replaced (its save states keep
+working); a core not pinned, or a pinned copy out of reach, comes from the
+nightly builds as before.
+**Hosting:** a public release, as the owner chose; each core's licence and
+source are in its notes.
+
 ## 2026-12-24 — maOS on the Dock (design, not built)
 
 **Decided** (`docs/DOCKED.md`): on the Dock, the console no longer sends its
