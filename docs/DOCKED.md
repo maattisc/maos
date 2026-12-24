@@ -120,7 +120,7 @@ console" and falls back to the picture (scrcpy).
 
 ## Steps
 
-1. `docs/BRIDGE.md`: every method and event, its kind; the CI check.
+1. `docs/BRIDGE.md`: every method and event, its kind; the CI check (done).
 2. Pin the cores (both shells).
 3. The link and the Dock's shell: the console's interface on the TV, its
    real profiles, navigated with the controller. Measure a call's time.

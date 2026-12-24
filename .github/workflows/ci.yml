@@ -46,6 +46,8 @@ jobs:
         run: |
           v=$(python3 -c "import json; print(json.load(open('ui/version.json'))['version'])")
           grep -q "MAOS_VERSION = '$v'" ui/version.js
+      - name: The bridge, said the same in docs/BRIDGE.md, the Android shell and the interface
+        run: python3 tools/ci/bridge-check.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
