@@ -16,6 +16,7 @@ The Dock's shell (maos-dock.py) starts it and talks to it, one line each:
         save-state | load-state           --state
         save                              the SRAM to --save now
         hide | show                       the window (the Dock's page in front)
+        frame <path>                      the picture now, as BMP (behind the pause menu)
         quit                              the SRAM saved, then gone
   out:  ready <width>x<height> <fps>
         saved | state-saved | state-loaded | state-missing
@@ -348,6 +349,8 @@ class Player:
                 self.sdl.SDL_PauseAudioDevice(self.device, 0)
         elif w[0] == "save":
             say("saved" if self.save() else "no-save")
+        elif w[0] == "frame" and len(w) == 2:
+            say("frame" if self.frame and self.bmp(w[1]) else "no-frame")
         elif w[0] == "hide" and self.window:              # the Dock's page in front (its pause menu)
             self.sdl.SDL_HideWindow(self.window)
         elif w[0] == "show" and self.window:
@@ -474,13 +477,14 @@ class Player:
         sdl.SDL_RenderCopy(self.renderer, self.texture, byref(src), byref(dst))
         sdl.SDL_RenderPresent(self.renderer)
 
-    def shot(self, path):
-        """The last frame as a PPM picture (tests)."""
+    def rgb_rows(self):
+        """The last frame, row by row, as bytes of R, G, B."""
         data, w, h, pitch = self.frame
         raw = ctypes.string_at(data, pitch * h)
-        out = bytearray()
+        size = PIXELS[self.pixel][1]
         for y in range(h):
-            row = raw[y * pitch:y * pitch + w * PIXELS[self.pixel][1]]
+            row = raw[y * pitch:y * pitch + w * size]
+            out = bytearray(3 * w)
             for x in range(w):
                 if self.pixel == 1:
                     b, gr, r = row[4 * x], row[4 * x + 1], row[4 * x + 2]
@@ -490,8 +494,30 @@ class Player:
                         r, gr, b = (v >> 11) << 3, ((v >> 5) & 63) << 2, (v & 31) << 3
                     else:
                         r, gr, b = ((v >> 10) & 31) << 3, ((v >> 5) & 31) << 3, (v & 31) << 3
-                out += bytes((r, gr, b))
-        write(path, b"P6 %d %d 255\n" % (w, h) + bytes(out))
+                out[3 * x:3 * x + 3] = bytes((r, gr, b))
+            yield bytes(out)
+
+    def bmp(self, path):
+        """The last frame as a BMP picture (24 bits, rows from the bottom), its shape kept."""
+        _, w, h, _ = self.frame
+        rows = list(self.rgb_rows())
+        pad = (4 - (3 * w) % 4) % 4
+        body = bytearray()
+        for row in reversed(rows):
+            for x in range(w):
+                body += bytes((row[3 * x + 2], row[3 * x + 1], row[3 * x]))
+            body += bytes(pad)
+        header = b"BM" + (54 + len(body)).to_bytes(4, "little") + bytes(4) + (54).to_bytes(4, "little")
+        info = ((40).to_bytes(4, "little") + w.to_bytes(4, "little") + h.to_bytes(4, "little", signed=True)
+                + (1).to_bytes(2, "little") + (24).to_bytes(2, "little") + bytes(4) + len(body).to_bytes(4, "little")
+                + (2835).to_bytes(4, "little") * 2 + bytes(8))
+        write(path, header + info + bytes(body))
+        return True
+
+    def shot(self, path):
+        """The last frame as a PPM picture (tests)."""
+        _, w, h, _ = self.frame
+        write(path, b"P6 %d %d 255\n" % (w, h) + b"".join(self.rgb_rows()))
 
     def sdl_event(self, e):
         kind = int.from_bytes(bytes(e[0:4]), "little")

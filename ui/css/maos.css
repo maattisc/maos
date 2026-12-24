@@ -499,10 +499,63 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   color: #fff;
 }
 .dockgame[hidden], .dockgame-load[hidden], .dockgame-menu[hidden], .dockgame [hidden] { display: none; }
-.dockgame-load, .dockgame-menu { display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
-.dockgame-menu .pill-btn { width: 68vh; margin-top: 0; white-space: nowrap; }
+.dockgame-load { display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
 .dockgame-name { font-size: 4.5vh; font-weight: 600; margin-bottom: var(--s2); }
 .dockgame-text { font-size: 2.6vh; opacity: 0.7; }
+/* The pause menu: the console's (GameActivity.openPause, menuButton,
+   selectMenu), its dp as the same share of the screen's height (a landscape
+   phone is about 393 dp high), its colours and font as Android draws them. */
+.dockgame-menu {
+  --dp: calc(100vh / 393);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Roboto, 'Noto Sans', sans-serif;
+}
+.dockgame-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.dockgame-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); }        /* 0x99000000 */
+.dockgame-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: calc(360 * var(--dp));
+  box-sizing: border-box;
+  padding: calc(24 * var(--dp)) calc(28 * var(--dp));
+  border-radius: calc(28 * var(--dp));
+  background: #f4f5f8;
+}
+.dockgame-title {
+  padding-bottom: calc(16 * var(--dp));
+  color: #1d2028;
+  font-size: calc(22 * var(--dp));
+  text-align: center;
+}
+.dockgame-btn {
+  height: calc(52 * var(--dp));
+  margin-top: calc(8 * var(--dp));
+  border: none;
+  border-radius: calc(26 * var(--dp));
+  background: #fff;
+  color: #1d2028;
+  font: inherit;
+  font-size: calc(17 * var(--dp));
+}
+.dockgame-btn.main { background: #36b9e8; color: #fff; }
+/* Where the controller is: the console's 3 dp line, not maOS's ring. */
+.pad-mode .dockgame-btn.pad-focus { outline: none; box-shadow: inset 0 0 0 calc(3 * var(--dp)) #36b9e8; }
+.pad-mode .dockgame-btn.main.pad-focus { box-shadow: inset 0 0 0 calc(3 * var(--dp)) #1d7fa6; }
+/* "Partie sauvegardée": Android's own short notice, low in the middle. */
+.dockgame-toast {
+  position: absolute;
+  bottom: calc(8 * var(--dp));
+  padding: calc(8 * var(--dp)) calc(14 * var(--dp));
+  border-radius: calc(20 * var(--dp));
+  background: rgba(30, 30, 30, 0.92);
+  color: #fff;
+  font-size: calc(14 * var(--dp));
+}
 
 /* On the Dock: above everything, the lock screen included. */
 .docked {

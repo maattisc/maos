@@ -230,7 +230,11 @@
     }, 40);
   }
 
-  M.padSettle = function () { settleSoon(); };   // something opened outside pad.js
+  // Something opened outside pad.js; `at`: the ring there.
+  M.padSettle = function (at) {
+    if (at && document.body.classList.contains('pad-mode')) { ring(at); return; }
+    settleSoon();
+  };
 
   function goHome() {
     for (var i = 0; i < 6 && layer() !== $('home') && !(layer() === $('sleep')); i++) window.maosBack();
