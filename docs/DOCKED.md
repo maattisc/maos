@@ -340,7 +340,8 @@ console" and falls back to the picture (scrcpy).
    real profiles, navigated with the controller. Measure a call's time.
    **Built, both halves** ("The Dock's shell" and "The console's half"
    below), tested in CI on a PC; still to try with the real console and the
-   Kubb, and to measure a call's time there.
+   Kubb, and to measure a call's time there (`/state`, "calls"). Setting
+   the Kubb up and trying it: `docs/KUBB.md`.
 4. The Dock updated by the console (interface, shell, cores).
    **Built** for the interface and the shell ("The Dock updated by the
    console" below); the cores come with games (step 5).
@@ -352,7 +353,8 @@ console" and falls back to the picture (scrcpy).
 7. The console's side: "Diffusion", the controller kept on, leaving.
    **Built** ("The two screens" below); still to try on the console.
 8. CI: the Dock's shell and the interface tested together in Chromium, with
-   real cores (it all runs on Linux).
+   real cores (it all runs on Linux). **Done** (`dock-test.mjs`,
+   `play-test.py`).
 9. Then decide whether scrcpy stays as the fallback.
 
 ## What it avoids

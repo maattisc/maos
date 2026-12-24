@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-24 — The Kubb set up by one script, its Wi-Fi card the console's
+
+**Built** (`docs/KUBB.md`, `tools/dock/install-dock.sh`,
+`pair-console.ps1`; shell 0.4.84, Dock 0.5.1): Debian 13 without a desktop,
+cage and Chromium on maOS's page, maOS's shell and the starter as user
+services; the key and the network's password drawn on the Kubb, given to the
+console over USB, never through the repository. The console now fetches the
+Dock's cores as soon as a Dock is set up, not only once on it (it may have
+no Internet then).
+**Why this way:** the Kubb needs no home network after its installation, so
+its one Wi-Fi card is the console's (the Pi needed a second interface beside
+its home Wi-Fi). The starter of the Pi is kept, the same file: it hands the
+TV to maOS when the console links, scrcpy only standing in.
+
 ## 2026-12-24 — Apps on the TV: their own origin on the Dock too
 
 **Built** (`docs/DOCKED.md`, "Apps on the Dock"; UI 0.9.97, shell 0.4.83,

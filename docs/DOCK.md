@@ -198,7 +198,12 @@ enough to be sure of.
 
 ## The device
 
-**The Raspberry Pi 3B** already at home (1 GB of memory), tested on
+**The Kubb** (x86-64) for maOS on the Dock: set up by `docs/KUBB.md`
+(`tools/dock/install-dock.sh`); `console-on-tv.py` runs there too, and hands
+the TV to maOS when the console links to it, scrcpy standing in only for a
+console without the key.
+
+Before it, **the Raspberry Pi 3B** already at home (1 GB of memory), tested on
 2026-12-21 on a test TV.
 
 **Set aside: the Fire TV Stick** (a Lite, 2020). Its remote is dead, and

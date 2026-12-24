@@ -265,6 +265,9 @@ try {
   check(other === 403, 'the bridge answers the kiosk only (its name)');
   const noKey = await fetch(`${URL}bridge`, { method: 'POST', body: JSON.stringify({ key: 'x', method: 'listGames', args: [] }) }).then((r) => r.status);
   check(noKey === 403, 'the bridge needs the page key');
+  const state = await fetch(URL + 'state').then((r) => r.json());
+  check(state.calls && state.calls.calls > 0 && typeof state.calls.median_ms === 'number',
+    "the Dock tells a call's time (" + JSON.stringify(state.calls) + ')');
 
   check(errors.length === 0, 'no error in the page' + (errors.length ? ': ' + errors.join(' | ') : ''));
 
