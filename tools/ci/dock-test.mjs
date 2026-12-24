@@ -125,7 +125,7 @@ try {
   });
   check(!hidden.diffusion && !hidden.sleep, 'the TV has no Diffusion and no sleep button');
   check(!hidden.brightness && !hidden.autoSleep && !hidden.power, "the TV's settings have no brightness, sleep or power");
-  check(!hidden.docked, 'the TV never shows "Sur la télé"');
+  check(!hidden.docked, 'the TV never shows "Diffusion"');
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.maosBack && window.maosBack());
 
@@ -186,7 +186,7 @@ try {
   await until(async () => { try { return (await page.textContent('body')).includes('Allumez la console'); } catch { return false; } }, 10000, 'the waiting page');
   check((await page.textContent('body')).includes('Allumez la console'), 'the console left: the waiting page again');
 
-  // In hand: the console's own page while it is on the Dock ("Sur la télé").
+  // In hand: the console's own page while it is on the Dock ("Diffusion").
   const hand = await browser.newPage({ viewport: { width: 900, height: 420 } });
   const handErrors = [];
   hand.on('pageerror', (e) => handErrors.push(String(e)));
@@ -203,7 +203,7 @@ try {
   });
   await hand.goto('file://' + join(root, 'ui/index.html'));
   await sleep(800);
-  check(await hand.evaluate(() => document.getElementById('docked').hidden), 'in hand, not docked: no "Sur la télé"');
+  check(await hand.evaluate(() => document.getElementById('docked').hidden), 'in hand, not docked: no "Diffusion"');
 
   // A notification's button, with the controller: the ring goes to it, OK presses it.
   await sleep(1800);   // the start screen goes first
@@ -226,7 +226,7 @@ try {
   check(toast.closed && toast.back, 'back closes the notification, the ring goes back to the page');
   await hand.evaluate(() => window.maosDocked(true));
   await sleep(700);
-  check(await hand.isVisible('#docked'), 'docked: the console shows "Sur la télé"');
+  check(await hand.isVisible('#docked'), 'docked: the console shows "Diffusion"');
   await hand.screenshot({ path: join(work, 'hand-docked.png') });
   check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'setBrightness' && c[2] === 0.02)), 'docked: the console dims its screen');
   await hand.click('#docked-leave');

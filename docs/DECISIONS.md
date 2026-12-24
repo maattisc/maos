@@ -4,11 +4,11 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
-## 2026-12-24 — On the Dock, two screens: the TV's and "Sur la télé"
+## 2026-12-24 — On the Dock, two screens: the TV's and "Diffusion"
 
 **Built** (`docs/DOCKED.md`, "The two screens"; UI 0.9.94, shell 0.4.78):
 the TV hides what only concerns the console in hand (Diffusion, sleep,
-brightness, power, Maintenance); the console shows "Sur la télé" and may
+brightness, power, Maintenance); the console shows "Diffusion" and may
 sleep without dropping the link or the controller's power.
 **Leaving** is "Reprendre", or simply taking the console away; the
 console does not go back to the Dock until its screen goes off and on, so a

@@ -196,7 +196,7 @@ public class MainActivity extends Activity {
         @Override public void linked(boolean on) {
             dockPad = "";
             if (on) {
-                emit("maosDocked", true);         // the console's page: "Sur la télé"
+                emit("maosDocked", true);         // the console's page: "Diffusion"
                 PadPower.screenOn();              // the controller plays on the TV
             } else {
                 // Back in hand: the page reads its storage again (the Dock may have changed it).
