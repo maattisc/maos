@@ -277,7 +277,11 @@ libretro frontend in Python 3 (standard library) with the system's SDL2
   dimmed, the screen off after a minute. Its screen may sleep: the network,
   the link and the controller's power stay (`Dock.screenOff`,
   `PadPower.screenOff` skipped while docked). The direct network keeps the
-  CPU awake as before (its wake lock).
+  CPU awake as before (its wake lock). Android closes the connections of an
+  app off the screen for 5 s, unless it is exempt from battery saving: maOS
+  is (`SystemSetup`, shell 0.4.85). A screen that goes off while the Dock is
+  being joined (the lock screen left alone, 10 s) does not stop it
+  (`Dock.joining`).
 - **Leaving**: "Reprendre" (`leaveDock`) takes the network down; the
   console does not go back to the Dock until its screen goes off and on
   again. Taking the console away does the same by itself (the Dock leaves its

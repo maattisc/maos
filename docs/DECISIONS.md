@@ -13,7 +13,11 @@ Kubb that had forgotten the date refused Debian's packages;
 `pair-console.ps1` takes down the console's network and kills maOS as root:
 Android refuses `am force-stop` for it, and the network made with the old
 password stayed up, so the Dock could never join it. Chromium no longer
-offers to translate maOS.
+offers to translate maOS. maOS is exempt from Android's battery saving, which
+cut the link 5 s after the console's screen went off, and a screen going off
+while the Dock is being joined no longer stops it. The controller's buttons are sent to
+the Dock from a thread of their own: Android refuses the network on its main
+thread, so none ever arrived (CI, on a PC, could not see it).
 **Decided:** the TV's waiting page says "En attente de la console", no
 longer "Allumez la console près du Dock". **Why:** the owner's choice: the
 interface does not give orders.

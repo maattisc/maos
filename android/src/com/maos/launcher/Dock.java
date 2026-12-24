@@ -88,7 +88,7 @@ final class Dock {
     void screenOff() {
         handler.post(() -> {
             screen = false;
-            if (docked()) return;
+            if (docked() || joining()) return;
             handler.removeCallbacks(tick);
             stopScan();
             if (ap) one.execute(this::stopAp);
@@ -99,6 +99,13 @@ final class Dock {
     boolean docked() {
         DockLink l = link;
         return l != null && l.linked();
+    }
+
+    /** On its way to maOS on the Dock: the lock screen, left alone, turns the
+     *  screen off after 10 s, before the link is there. It then goes on, for
+     *  JOIN_MS at most. */
+    private boolean joining() {
+        return link != null && ap && !held && SystemClock.elapsedRealtime() - apSince < JOIN_MS;
     }
 
     /** "Reprendre" (Bridge.leaveDock): the console leaves the Dock,
@@ -156,7 +163,7 @@ final class Dock {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (ssid == null) return;
-            if (!screen && !docked()) {          // the console left the Dock, screen off
+            if (!screen && !docked() && !joining()) {          // the console left the Dock, screen off
                 if (ap) one.execute(Dock.this::stopAp);
                 return;
             }
@@ -270,7 +277,7 @@ final class Dock {
             retryAfter = SystemClock.elapsedRealtime() + 4 * RETRY_MS;
             return;
         }
-        if (!screen) stopAp();       // the screen went off meanwhile
+        if (!screen && !joining()) stopAp();       // the screen went off meanwhile
     }
 
     /** While the network is up: is the Dock on it? */
