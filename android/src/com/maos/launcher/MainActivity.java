@@ -645,6 +645,13 @@ public class MainActivity extends Activity {
             updater.checkAsync();
         }
 
+        /** Where the interface runs: always "hand" here; the Dock's shell says
+         *  "dock" (docs/BRIDGE.md, docs/DOCKED.md). Shell 0.4.76+. */
+        @JavascriptInterface
+        public String getPlace() {
+            return "hand";
+        }
+
         /** Version of this Android shell (versionName), shown next to the UI version. */
         @JavascriptInterface
         public String getShellVersion() {
@@ -830,6 +837,48 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setServerProfiles(String key, String json) {
             if (allowed(key) && json != null) backup.setProfiles(json);
+        }
+
+        /** The interface's own storage (its localStorage: profiles, settings),
+         *  as JSON {name: value as stored}: the Dock runs this console's
+         *  interface and keeps nothing (docs/DOCKED.md, rule 2). Shell 0.4.76+. */
+        @JavascriptInterface
+        public String getStorage(String key) {
+            if (!allowed(key)) return "{}";
+            String got = page("(function(){var o={};for(var i=0;i<localStorage.length;i++){"
+                    + "var k=localStorage.key(i);if(k.indexOf('maos')===0)o[k]=localStorage.getItem(k);}"
+                    + "return JSON.stringify(o);})()");
+            return got == null ? "{}" : got;
+        }
+
+        /** One entry of that storage written by the Dock; null removes it. */
+        @JavascriptInterface
+        public boolean setStorage(String key, String name, String value) {
+            if (!allowed(key) || name == null || !name.startsWith("maos")) return false;
+            String js = value == null
+                    ? "localStorage.removeItem(" + JSONObject.quote(name) + ")"
+                    : "localStorage.setItem(" + JSONObject.quote(name) + "," + JSONObject.quote(value) + ")";
+            return page(js + ";'ok'") != null;
+        }
+
+        /** Runs a script in maOS's page and waits for its answer (text), at most
+         *  3 s; null without one. Never from the page's own thread. */
+        private String page(final String js) {
+            if (Looper.myLooper() == Looper.getMainLooper()) return null;
+            final String[] out = { null };
+            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(() -> {
+                if (web == null) { done.countDown(); return; }
+                web.evaluateJavascript(js, v -> {
+                    try {
+                        Object o = new org.json.JSONTokener(v).nextValue();
+                        out[0] = o instanceof String ? (String) o : null;
+                    } catch (Exception e) { /* no answer */ }
+                    done.countDown();
+                });
+            });
+            try { done.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { /* none */ }
+            return out[0];
         }
 
         /** The games on the console (the home's automatic library), as JSON. */

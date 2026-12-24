@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """bridge-check.py: docs/BRIDGE.md against the code.
 
-  python3 tools/ci/bridge-check.py
+  python3 tools/ci/bridge-check.py           # check
+  python3 tools/ci/bridge-check.py --write   # and write dock/bridge.json
 
 Fails when the Android shell has a bridge method or sends an event that
 docs/BRIDGE.md does not list (or the other way round), when a row has no
-known kind, or when the interface calls a method that is not listed.
+known kind, when the interface calls a method that is not listed, or when
+dock/bridge.json (the same list, read by the Dock's shell) is not what
+docs/BRIDGE.md says.
 """
+import json
 import pathlib
 import re
 import sys
@@ -14,6 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHELL = ROOT / "android/src/com/maos/launcher"
 KINDS = {"console", "screen", "hand", "buttons"}
+DOCK = ROOT / "dock/bridge.json"
 
 
 def listed():
@@ -31,7 +36,7 @@ def listed():
         kind = cells[1] if len(cells) > 1 else ""
         if kind not in KINDS:
             bad.append(f"{m.group(1)}: kind {kind!r}, not one of {sorted(KINDS)}")
-        part[m.group(1)] = kind
+        part[m.group(1)] = (kind, cells[0].startswith("`key"))
     return methods, events, bad
 
 
@@ -62,8 +67,21 @@ def ui_calls():
     return found
 
 
+def dock_list(methods, events):
+    """What the Dock's shell reads: each method's kind and whether it takes the key."""
+    return json.dumps({
+        "note": "Made from docs/BRIDGE.md by tools/ci/bridge-check.py --write: never by hand.",
+        "methods": {n: {"kind": k, "key": key} for n, (k, key) in sorted(methods.items())},
+        "events": {n: k for n, (k, _) in sorted(events.items())},
+    }, indent=1) + "\n"
+
+
 def main():
     methods, events, bad = listed()
+    want = dock_list(methods, events)
+    if "--write" in sys.argv:
+        DOCK.parent.mkdir(exist_ok=True)
+        DOCK.write_text(want, encoding="utf-8")
     problems = list(bad)
     have, sent = shell_methods(), shell_events()
     for name in sorted(have - methods.keys()):
@@ -77,6 +95,8 @@ def main():
     for name, where in sorted(ui_calls().items()):
         if name not in methods:
             problems.append(f"method {name}: called by ui/js/{where}, not in docs/BRIDGE.md")
+    if not DOCK.is_file() or DOCK.read_text(encoding="utf-8") != want:
+        problems.append("dock/bridge.json: not what docs/BRIDGE.md says (python3 tools/ci/bridge-check.py --write)")
     for p in problems:
         print("FAIL " + p)
     print(f"bridge: {len(methods)} methods, {len(events)} events, {len(problems)} problems")

@@ -71,6 +71,23 @@ jobs:
       - name: Every screen, by server and by cable, phone and computer, slow answers
         run: node tools/ci/admin-steady.mjs
 
+  dock:
+    name: maOS on the Dock, with a made-up console
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Playwright and its Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Lint the Dock's shell (pyflakes errors, bugbear)
+        run: pipx run ruff check --select F,E9,B dock/ tools/ci/dock-fake-console.py tools/cores/
+      - name: The Dock's page, the link, the bridge, the console's storage and controller
+        run: node tools/ci/dock-test.mjs
+
   android:
     name: Android shell (compile, package)
     runs-on: ubuntu-latest

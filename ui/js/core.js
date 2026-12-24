@@ -15,6 +15,13 @@
 
   M.VERSION = window.MAOS_VERSION || '0.0.0';
   M.bridge = window.MaOS || null;
+  // Where the interface runs: "hand" (the console) or "dock" (the Dock runs
+  // it, docs/DOCKED.md). Shells before 0.4.76 have no getPlace: in hand.
+  M.place = M.bridge && M.bridge.getPlace ? String(M.bridge.getPlace()) : 'hand';
+  // The console's own files (covers, app icons, the family's pictures): its
+  // folder in hand; on the Dock, asked of the console by the Dock's shell.
+  M.FILES = M.place === 'dock' ? location.origin + '/files/'
+    : 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/';
   M.$ = function (id) { return document.getElementById(id); };
 
   // Text placed in HTML built from strings.
@@ -29,7 +36,19 @@
   // (sounds, auto sleep), and only maOS writes them.
 
   var cache = {};
+  // On the Dock, the storage is the console's: read once from it, and every
+  // change written back to it (docs/DOCKED.md, rule 2). The Dock keeps none.
+  var onDock = M.place === 'dock';
+  if (onDock) {
+    try {
+      var all = JSON.parse(M.bridge.getStorage(window.maosKey) || '{}');
+      Object.keys(all).forEach(function (k) {
+        try { cache[k] = JSON.parse(all[k]); } catch (e) { cache[k] = undefined; }
+      });
+    } catch (e) { /* nothing from the console */ }
+  }
   function load(key, fallback) {
+    if (onDock) return cache[key] === undefined ? fallback : cache[key];
     if (!(key in cache)) {
       try {
         var v = localStorage.getItem(key);
@@ -40,10 +59,12 @@
   }
   function store(key, value) {
     cache[key] = value;
+    if (onDock) { M.bridge.setStorage(window.maosKey, key, JSON.stringify(value)); return; }
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ }
   }
   function forget(key) {
     cache[key] = undefined;
+    if (onDock) { M.bridge.setStorage(window.maosKey, key, null); return; }
     try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
   }
 
@@ -139,7 +160,7 @@
   // (profile.member): it shows their picture. The shell keeps a copy of the
   // family and its pictures on the console (android Backup, shell 0.4.69+).
 
-  M.FAMILY_DIR = 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/members/avatars/';
+  M.FAMILY_DIR = M.FILES + 'members/avatars/';
   var family = { members: [], unlocks: [], avatars: [] };
   function loadFamily() {
     if (!M.bridge || !M.bridge.getFamily) return;
@@ -524,7 +545,7 @@
   // way, listed in the console's config ("apps"). A package may carry the
   // app itself ("start"): the shell serves it at https://<id>.apps.maos.invalid/
   // (android AppPackages), without Wi-Fi.
-  M.APPS_DIR = 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/apps/';
+  M.APPS_DIR = M.FILES + 'apps/';
   M.APPS_HOST = '.apps.maos.invalid';
   function startUrl(id, start) {
     return 'https://' + id + M.APPS_HOST + '/' + String(start).split('/').map(encodeURIComponent).join('/');
@@ -634,7 +655,7 @@
   // A game or app of the family's server (Bibliothèque, "Sur le serveur"),
   // drawn like the console's own: its platform's colours and cartridge, or
   // the app's colours and drawing; its cover once the shell has fetched it.
-  M.SERVER_ART_DIR = 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/server-art/';
+  M.SERVER_ART_DIR = M.FILES + 'server-art/';
   M.serverApp = function (it) {
     var app = { id: slug(it.id), name: String(it.name), server: { file: it.file }, year: it.year, players: it.players };
     if (it.kind === 'game') {
@@ -699,8 +720,8 @@
   //     own folder (art/, written by a game package), or the old shared
   //     /sdcard/maOS/art (consoles set up by cable before).
   // If it is missing (or in a desktop browser for `art`) the drawn icon shows.
-  M.ART_DIR = 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/art/';
-  M.OLD_ART_DIR = 'file:///storage/emulated/0/maOS/art/';
+  M.ART_DIR = M.FILES + 'art/';
+  M.OLD_ART_DIR = M.place === 'dock' ? M.FILES + 'old-art/' : 'file:///storage/emulated/0/maOS/art/';
   M.artUrl = function (app) {
     if (app.cover) return app.cover;
     if (!app.art || !M.bridge) return '';

@@ -102,6 +102,45 @@ Every bridge method is of one kind:
   around them (RetroArch run without its menu, or a small frontend of
   maOS's) is chosen at step 5. The pause menu keeps maOS's look.
 
+## The Dock's shell (built: step 3, the Dock's half)
+
+`dock/maos-dock.py`, with `dock/bridge.js` and `dock/bridge.json`:
+
+- **The link** (port 8472, on the direct network): the console connects; both
+  prove they hold the key shared at pairing (HMAC over two random numbers),
+  and the link's version must match. Then one JSON object per line: the
+  console's interface (a zip), the Dock's calls and their answers, the
+  console's files asked by the page, the console's events, the pad mode.
+  The messages are listed at the top of `maos-dock.py`.
+- **The page** (`http://127.0.0.1:8480/`, the kiosk's only): the console's
+  interface, with `dock/bridge.js` loaded first. It makes `window.MaOS` from
+  `dock/bridge.json` (made from `docs/BRIDGE.md` by `bridge-check.py
+  --write`, checked in CI): each method is a synchronous request to the
+  shell. The events come by one stream (`/events`).
+- **The answers**: the console's methods go to the console with an empty
+  key, which the console fills with its own; the screen's are the shell's
+  (`getPlace` is `dock`); the hand's get a still answer. Only the console's
+  and the controller's events reach the page, never the console's screen's.
+- **The console's storage**: the interface keeps its profiles and settings
+  in its page's storage (`localStorage`). That is the console's data too: on
+  the Dock, the interface reads it from the console once (`getStorage`) and
+  writes each change back (`setStorage`); the Dock's own storage is never
+  used.
+- **The console's files** (covers, app icons, the family's pictures):
+  `/files/...`, asked of the console and kept in memory only.
+- **Guarded**: the bridge answers only requests to the kiosk's own name
+  (`127.0.0.1:8480`, so another name pointed at the machine cannot use it)
+  that carry the page's key, which apps never get.
+- **Before the console, and after it leaves**: "Allumez la console près du
+  Dock". The interface comes as soon as the console gives it, and goes with
+  it.
+- **Tested** by `tools/ci/dock-test.mjs` (CI job "maOS on the Dock"): the
+  shell, a made-up console (`tools/ci/dock-fake-console.py`) and the
+  interface in Chromium; 19 checks.
+- **Not yet**: the console's half; games (`launchGame` answers `no-rom`);
+  apps; the interface hiding the hand's rows (Diffusion, power) on the Dock;
+  the Dock updated by the console.
+
 ## On the console while it is on the Dock
 
 - Its screen says "Sur la télé", dimmed; a button "Reprendre en main".
@@ -121,11 +160,12 @@ console" and falls back to the picture (scrcpy).
 ## Steps
 
 1. `docs/BRIDGE.md`: every method and event, its kind; the CI check (done).
-2. Pin the cores (both shells): the list and the console's side done
-   (`tools/cores/`, shell 0.4.75); the first release comes from the "Pin the
-   cores" workflow.
+2. Pin the cores (both shells) (done: `tools/cores/`, release
+   `cores-2026-12-24`, shell 0.4.75).
 3. The link and the Dock's shell: the console's interface on the TV, its
    real profiles, navigated with the controller. Measure a call's time.
+   **The Dock's half is built** ("The Dock's shell" below), tested in CI with
+   a made-up console; the console's half (`DockLink.java`) comes next.
 4. The Dock updated by the console (interface, shell, cores).
 5. Games on the Dock: start, saves back, leaving mid-game; the pause menu.
 6. Apps carried in their package.

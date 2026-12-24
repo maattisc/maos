@@ -53,6 +53,7 @@ a call from the interface to a method that is not here.
 |---|---|---|---|
 | `ready` | | screen | The page started: a new interface on trial is kept |
 | `restartUi` | | screen | Reloads the interface (a new version) |
+| `getPlace` | → `hand` or `dock` | screen | Where the interface runs: on the Dock it hides the **hand** rows and asks the console for its files (shell 0.4.76+) |
 | `getShellVersion` | → text | screen | This shell's version, shown next to the interface's |
 | `checkForUpdate` | | console | Looks for a new release; progress as `maosUpdateEvent` |
 | `getUpdateStatus` | → JSON `{"state", "version", "message"}` | console | The last update's state |
@@ -69,6 +70,13 @@ a call from the interface to a method that is not here.
 | `scanWifi` | → JSON list | console | Last results; fresh ones as `maosWifiEvent` |
 | `connectWifi` | `key, ssid, password` → bool | console | Joins a network (empty password: open) |
 | `disconnectWifi` | `key` → bool | console | Leaves it |
+
+### The interface's storage
+
+| Method | Arguments → answer | Kind | What |
+|---|---|---|---|
+| `getStorage` | `key` → JSON `{name: value}` | console | The interface's own storage (`localStorage`: profiles, settings), for the Dock (shell 0.4.76+) |
+| `setStorage` | `key, name, value` (`null`: removes it) → bool | console | Writes one entry of it, from the Dock |
 
 ### Games and saves
 
@@ -162,8 +170,3 @@ a call from the interface to a method that is not here.
 | `maosRootEvent` | `type, text` | hand | Answers of slow root actions: Diffusion's list and connection |
 | `maosCastEvent` | `change` or `error` | hand | Mirroring started or stopped |
 | `maosMaintenanceEnded` | | hand | Maintenance ended |
-
-## Planned
-
-- `getPlace()` → `hand` or `dock`: the interface hides the **hand**
-  methods' rows on the Dock (`docs/DOCKED.md`). Not in a shell yet.
