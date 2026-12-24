@@ -137,8 +137,30 @@ Every bridge method is of one kind:
 - **Tested** by `tools/ci/dock-test.mjs` (CI job "maOS on the Dock"): the
   shell, a made-up console (`tools/ci/dock-fake-console.py`) and the
   interface in Chromium; 19 checks.
-- **Not yet**: games (`launchGame` answers `no-rom`); apps; the Dock
-  updated by the console.
+- **Not yet**: games (`launchGame` answers `no-rom`); apps.
+
+## The Dock updated by the console (built: step 4, shell 0.4.79, Dock 0.2.0)
+
+- **The interface** comes at every arrival already (step 3): the Dock never
+  keeps one.
+- **The Dock's shell**: the APK carries `dock/` (`assets/dock/`). The Dock's
+  hello says its version; when the console's copy is newer, the console says
+  so in its own hello and, once both have proved the key, gives the shell
+  (a zip and its SHA-256) instead of the interface. The Dock checks it (only
+  its own kind of files, flat; `maos-dock.py` must read as Python), replaces
+  its files one by one, and stops with code 3; its service starts it again,
+  and the console links to it a few seconds later. A Dock that refuses is not
+  asked twice by the same console run. This exchange never changes, whatever
+  the link's version, so any Dock can be brought up to date.
+- **Trust**: only a console that holds the key can update the Dock, and the
+  Dock runs what it gives: the key is the whole boundary, which is why it
+  stays root-only on the console (`dock.cfg`) and `chmod 600` on the Dock.
+- **First install**: by hand once (`dock/` copied, `maos-dock.service`);
+  after that, the console keeps it up to date. Nothing on the Dock reaches
+  the Internet.
+- Tested in CI: an older Dock taken to the console's shell, started again
+  and linked, not updated twice; a shell with a file outside the folder, or
+  one that does not read, refused while the Dock goes on.
 
 ## The two screens (built: step 7, UI 0.9.94, shell 0.4.78)
 
@@ -215,6 +237,8 @@ console" and falls back to the picture (scrcpy).
    below), tested in CI on a PC; still to try with the real console and the
    Kubb, and to measure a call's time there.
 4. The Dock updated by the console (interface, shell, cores).
+   **Built** for the interface and the shell ("The Dock updated by the
+   console" below); the cores come with games (step 5).
 5. Games on the Dock: start, saves back, leaving mid-game; the pause menu.
 6. Apps carried in their package.
 7. The console's side: "Diffusion", the controller kept on, leaving.

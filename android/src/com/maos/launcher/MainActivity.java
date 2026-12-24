@@ -177,6 +177,26 @@ public class MainActivity extends Activity {
         @Override public String key() { return bridgeKey; }
         @Override public String bridgeList() throws java.io.IOException { return new String(asset("bridge.json"), "UTF-8"); }
         @Override public byte[] uiZip() throws java.io.IOException { return zipUi(); }
+        // The Dock's shell of this release (dock/ in the APK): the console brings it.
+        @Override public byte[] dockShellZip() throws java.io.IOException {
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bytes)) {
+                String[] names = getAssets().list("dock");
+                if (names != null) for (String n : names) {
+                    z.putNextEntry(new java.util.zip.ZipEntry(n));
+                    z.write(asset("dock/" + n));
+                    z.closeEntry();
+                }
+            }
+            return bytes.toByteArray();
+        }
+        @Override public String dockShellVersion() {
+            try {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^VERSION = \"([0-9.]+)\"")
+                        .matcher(new String(asset("dock/maos-dock.py"), "UTF-8"));
+                return m.find() ? m.group(1) : null;
+            } catch (java.io.IOException e) { return null; }
+        }
         @Override public String uiVersion() {
             try {
                 File f = new File(getFilesDir(), "ui/version.json");
