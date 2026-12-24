@@ -101,19 +101,46 @@ public final class DockLinkProbe {
                 return out.toByteArray();
             }
             public String uiVersion() { return "probe"; }
+            // The Dock's shell of this repository, as the APK carries it (assets/dock).
+            public byte[] dockShellZip() throws IOException {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                try (ZipOutputStream z = new ZipOutputStream(out)) {
+                    for (String n : new String[] { "maos-dock.py", "bridge.js", "bridge.json", "maos-dock.service" }) {
+                        z.putNextEntry(new ZipEntry(n));
+                        z.write(Files.readAllBytes(root.resolve("dock").resolve(n)));
+                        z.closeEntry();
+                    }
+                }
+                return out.toByteArray();
+            }
+            public String dockShellVersion() {
+                try {
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^VERSION = \"([0-9.]+)\"")
+                            .matcher(new String(Files.readAllBytes(root.resolve("dock/maos-dock.py")), StandardCharsets.UTF_8));
+                    return m.find() ? m.group(1) : null;
+                } catch (IOException e) { return null; }
+            }
             public byte[] file(String path) { return null; }
             public void pad(String mode) { FakeBridge.got("pad", mode); }
             public void linked(boolean on) {
                 System.out.println(on ? "linked" : "unlinked");
+                System.out.flush();
                 // The Dock may only ever reach the console's own methods: never power (kind "hand").
                 if (on) System.out.println("power from the link: " + selfLink[0].call("power", new JSONArray().put("").put("off")));
-                if (!on) synchronized (done) { done.notifyAll(); }
             }
             public void log(String what) { System.out.println(what); }
         }, key);
         selfLink[0] = link;
         link.port = Integer.parseInt(a[2]);
-        link.dockAt(a[1]);
+        // As Dock.check does: the Dock seen again every few seconds, linked when it is not.
+        Thread seen = new Thread(() -> {
+            while (true) {
+                link.dockAt(a[1]);
+                try { Thread.sleep(1500); } catch (InterruptedException e) { return; }
+            }
+        });
+        seen.setDaemon(true);
+        seen.start();
         Thread events = new Thread(() -> {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
                 for (String l; (l = in.readLine()) != null; ) {

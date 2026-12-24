@@ -4,6 +4,16 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-24 — The console updates the Dock's shell
+
+**Built** (`docs/DOCKED.md`, "The Dock updated by the console"; shell
+0.4.79, Dock 0.2.0): the APK carries `dock/`; a Dock older than it takes the
+console's shell at its arrival, checks it, and starts again.
+**Why:** rule 4, the Dock never needs the Internet; and one release holds
+both shells, so they cannot drift apart.
+**The key is the boundary:** whoever holds it can run code on the Dock;
+it stays root-only on the console and private on the Dock.
+
 ## 2026-12-24 — On the Dock, two screens: the TV's and "Diffusion"
 
 **Built** (`docs/DOCKED.md`, "The two screens"; UI 0.9.94, shell 0.4.78):

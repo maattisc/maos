@@ -49,6 +49,10 @@ final class DockLink {
         /** The interface the console runs, as a zip, and its version. */
         byte[] uiZip() throws IOException;
         String uiVersion();
+        /** The Dock's shell this console carries (dock/ in its APK), as a flat
+         *  zip, and its version (maos-dock.py's VERSION); null: none. */
+        byte[] dockShellZip() throws IOException;
+        String dockShellVersion();
         /** A file of the console's under one of FILES, or null. */
         byte[] file(String path) throws IOException;
         /** Which buttons the Dock wants: "", "menu" or "game" (Bridge.setAppPad). */
@@ -74,6 +78,7 @@ final class DockLink {
     private volatile OutputStream out;
     private volatile boolean linked;
     private volatile String dockAt;              // the address being tried, or linked
+    private volatile String shellSent;           // the Dock's shell given once already: never twice
     private Set<String> console, events;         // the console's methods; events worth sending
 
     DockLink(Host host, byte[] key) {
@@ -121,14 +126,31 @@ final class DockLink {
             BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
             JSONObject hello = new JSONObject(in.readLine());
             String n1 = hello.getString("nonce");
-            if (hello.optInt("v") != VERSION) throw new IOException("the Dock speaks link " + hello.optInt("v"));
+            // The Dock's shell older than the one this console carries: the console updates it first.
+            String ours = host.dockShellVersion();
+            boolean update = ours != null && newer(ours, hello.optString("shell", "0")) && !ours.equals(shellSent);
+            if (!update && hello.optInt("v") != VERSION) throw new IOException("the Dock speaks link " + hello.optInt("v"));
             String n2 = nonce();
-            send(new JSONObject().put("t", "hello").put("v", VERSION).put("nonce", n2)
-                    .put("proof", proof("console", n1, n2)));
+            JSONObject mine = new JSONObject().put("t", "hello").put("v", VERSION).put("nonce", n2)
+                    .put("proof", proof("console", n1, n2));
+            if (update) mine.put("update", true);
+            send(mine);
             String line = in.readLine();
             JSONObject ok = new JSONObject(line == null ? "{}" : line);
             if (!"ok".equals(ok.optString("t"))) throw new IOException("refused: " + ok.optString("why", "the key"));
             if (!same(ok.optString("proof"), proof("dock", n1, n2))) throw new IOException("the Dock did not prove the key");
+            if (update) {
+                byte[] zip = host.dockShellZip();
+                s.setSoTimeout(30000);
+                send(new JSONObject().put("t", "shell").put("version", ours)
+                        .put("zip", Base64.getEncoder().encodeToString(zip)).put("sha256", sha256(zip)));
+                shellSent = ours;
+                String done = in.readLine();
+                JSONObject a = new JSONObject(done == null ? "{}" : done);
+                if (!"updated".equals(a.optString("t"))) throw new IOException("the Dock kept its shell: " + a.optString("why", "no answer"));
+                host.log("dock link: the Dock's shell " + hello.optString("shell", "?") + " -> " + ours + ", it starts again");
+                return;                        // the next sight of the Dock links to the new one
+            }
             s.setSoTimeout(0);
             s.setKeepAlive(true);
             send(new JSONObject().put("t", "ui").put("version", host.uiVersion())
@@ -288,6 +310,26 @@ final class DockLink {
         byte[] h = mac.doFinal((who + " " + n1 + " " + n2).getBytes(StandardCharsets.UTF_8));
         StringBuilder hex = new StringBuilder();
         for (byte b : h) hex.append(String.format("%02x", b));
+        return hex.toString();
+    }
+
+    /** "0.2.0" newer than "0.1.9"; anything unreadable counts as 0. */
+    static boolean newer(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length ? num(x[i]) : 0, q = i < y.length ? num(y[i]) : 0;
+            if (p != q) return p > q;
+        }
+        return false;
+    }
+
+    private static int num(String s) {
+        try { return Integer.parseInt(s.replaceAll("[^0-9].*$", "")); } catch (NumberFormatException e) { return 0; }
+    }
+
+    private static String sha256(byte[] b) throws Exception {
+        StringBuilder hex = new StringBuilder();
+        for (byte x : java.security.MessageDigest.getInstance("SHA-256").digest(b)) hex.append(String.format("%02x", x));
         return hex.toString();
     }
 

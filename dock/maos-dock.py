@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.2.0"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -29,6 +29,15 @@ The link: one JSON object per line, both ways.
   Dock:    {"t": "file", "id": i, "path": "art/x.png"}       -> {"t": "answer", "id": i, "data": base64 or null, "type": mime}
   Dock:    {"t": "pad", "mode": "" | "menu" | "game"}        which buttons the console sends
   console: {"t": "event", "name": "maosPad", "args": ["up"]}
+
+The console updates the Dock (docs/DOCKED.md, "The Dock updated by the
+console"): when its own copy of this shell is newer, its hello says
+"update": true and, once both have proved the key (whatever the link's
+version), instead of the interface:
+  console: {"t": "shell", "version": "...", "zip": base64, "sha256": hex}
+  Dock:    {"t": "updated"} (or "refused"); this shell then starts again,
+           new (its service: Restart=always), and the console comes back.
+This part never changes, so that any Dock can be brought up to date.
 """
 import argparse
 import base64
@@ -40,6 +49,7 @@ import mimetypes
 import os
 import pathlib
 import queue
+import re
 import secrets
 import shutil
 import socket
@@ -50,7 +60,10 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.1.0"          # this shell, shown next to the interface's version
+VERSION = "0.2.0"          # this shell, shown next to the interface's version
+RESTART = 3                # the exit code after an update: the service starts it again
+# What an update may hold: this folder's own files, nothing else.
+SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
 LINK_VERSION = 1           # the link's messages; the console says the same or is refused
 CALL_S = 3                 # a call the console does not answer in time gets null
 MAX_LINE = 64 << 20        # the interface comes in one line
@@ -174,13 +187,15 @@ class Dock:
             sock.settimeout(5)
             reader = sock.makefile("rb")
             n1 = secrets.token_hex(16)
-            sock.sendall((json.dumps({"t": "hello", "v": LINK_VERSION, "nonce": n1}) + "\n").encode())
+            sock.sendall((json.dumps({"t": "hello", "v": LINK_VERSION, "nonce": n1, "shell": VERSION}) + "\n").encode())
             hello = json.loads(reader.readline(MAX_LINE))
             n2 = str(hello.get("nonce", ""))
             if hello.get("t") != "hello" or not n2:
                 raise ValueError("no hello")
             if not hmac.compare_digest(str(hello.get("proof", "")), proof(self.key, "console", n1, n2)):
                 raise ValueError("wrong key")
+            if hello.get("update") is True:
+                return self.update(sock, reader, proof(self.key, "dock", n1, n2), peer)
             if hello.get("v") != LINK_VERSION:
                 sock.sendall((json.dumps({"t": "refused", "why": "version", "dock": LINK_VERSION}) + "\n").encode())
                 raise ValueError(f"link version {hello.get('v')}, this Dock speaks {LINK_VERSION}")
@@ -198,6 +213,37 @@ class Dock:
             old.sock.close()
         print(f"link: the console is here ({peer[0]})", flush=True)
         console.run()
+
+    def update(self, sock, reader, mine, peer):
+        """The console brings a newer shell: its files replace these, then a new start."""
+        sock.settimeout(30)
+        sock.sendall((json.dumps({"t": "ok", "proof": mine}) + "\n").encode())
+        msg = json.loads(reader.readline(MAX_LINE))
+        try:
+            if msg.get("t") != "shell":
+                raise ValueError("no shell")
+            data = base64.b64decode(msg.get("zip", ""))
+            if hashlib.sha256(data).hexdigest() != msg.get("sha256"):
+                raise ValueError("damaged on the way")
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                names = z.namelist()
+                if "maos-dock.py" not in names or not all(SHELL_FILE.match(n) for n in names):
+                    raise ValueError("not a Dock's shell")
+                files = {n: z.read(n) for n in names}
+            compile(files["maos-dock.py"], "maos-dock.py", "exec")   # never a broken one
+            for name, body in files.items():               # one file at a time, each whole
+                tmp = HERE / (name + ".new")
+                tmp.write_bytes(body)
+                os.replace(tmp, HERE / name)
+        except (OSError, ValueError, SyntaxError, zipfile.BadZipFile) as e:
+            sock.sendall((json.dumps({"t": "refused", "why": str(e)}) + "\n").encode())
+            sock.close()
+            print(f"update: refused ({e})", flush=True)
+            return
+        sock.sendall((json.dumps({"t": "updated"}) + "\n").encode())
+        sock.close()
+        print(f"update: shell {msg.get('version')} from the console ({peer[0]}), starting again", flush=True)
+        os._exit(RESTART)
 
     def take_ui(self, version, data):
         """The console's interface: unpacked in memory's place (a temporary folder)."""

@@ -14,8 +14,10 @@
 // - a console with the wrong key is refused;
 // - when the console leaves, the waiting page comes back.
 import { spawn, execFileSync } from 'node:child_process';
+import { createHmac, createHash } from 'node:crypto';
+import net from 'node:net';
 import http from 'node:http';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,8 +34,11 @@ const JAVA = process.argv.includes('java');
 // The console's real link, built with org.json (the Android one has the same API).
 let javaCp = '';
 if (JAVA) {
-  const jar = join(work, 'json.jar');
-  execFileSync('curl', ['-sSfL', '-o', jar, 'https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar']);
+  // JSON_JAR: one already there (no network); else from Maven Central.
+  const jar = process.env.JSON_JAR || join(work, 'json.jar');
+  if (!process.env.JSON_JAR) {
+    execFileSync('curl', ['-sSfL', '--retry', '4', '--retry-all-errors', '-o', jar, 'https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar']);
+  }
   const out = join(work, 'classes');
   execFileSync('javac', ['-cp', jar, '-d', out, 'android/src/com/maos/launcher/DockLink.java',
     'tools/ci/java/com/maos/launcher/DockLinkProbe.java'], { cwd: root, stdio: 'inherit' });
@@ -75,6 +80,31 @@ function logged(file) {
   return readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }
 
+// The console updates an older Dock (its shell), which starts again and links.
+if (JAVA) {
+  const old = join(work, 'old-dock');
+  mkdirSync(old);
+  const SHELL = ['maos-dock.py', 'bridge.js', 'bridge.json', 'maos-dock.service'];
+  for (const f of SHELL) copyFileSync(join(root, 'dock', f), join(old, f));
+  writeFileSync(join(old, 'maos-dock.py'), readFileSync(join(old, 'maos-dock.py'), 'utf8').replace(/^VERSION = "[0-9.]+"/m, 'VERSION = "0.0.1"'));
+  const args = [join(old, 'maos-dock.py'), '--key-file', keyFile, '--link', `127.0.0.1:${LINK + 10}`, '--page', String(PAGE + 10)];
+  let oldDock = start(args, 'old dock');
+  const exited = new Promise((r) => oldDock.on('exit', (code) => r(code)));
+  await sleep(500);
+  const upd = spawn('java', ['-cp', javaCp, 'com.maos.launcher.DockLinkProbe', keyFile, '127.0.0.1', String(LINK + 10), join(work, 'update.jsonl')], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
+  upd.out = '';
+  upd.stdout.on('data', (d) => { upd.out += d; process.stdout.write(`[updating] ${d}`); });
+  procs.push(upd);
+  const code = await Promise.race([exited, sleep(20000).then(() => 'timeout')]);
+  check(code === 3, 'an older Dock takes the console\'s shell and starts again (exit ' + code + ')');
+  check(SHELL.every((f) => readFileSync(join(old, f), 'utf8') === readFileSync(join(root, 'dock', f), 'utf8')), "the Dock's files are the console's now");
+  oldDock = start(args, 'old dock');                // its service starts it again
+  await until(async () => /^linked/m.test(upd.out), 20000, 'the link after the update');
+  check(/^linked/m.test(upd.out) && (upd.out.match(/starts again/g) || []).length === 1, 'then the console links to it, without updating it twice');
+  upd.kill();
+  oldDock.kill();
+}
+
 const dock = start(['dock/maos-dock.py', '--key-file', keyFile, '--link', `127.0.0.1:${LINK}`, '--page', String(PAGE)], 'dock');
 const browser = await chromium.launch();
 try {
@@ -96,6 +126,35 @@ try {
     await new Promise((r) => wrong.on('exit', r));
     check(logged(wrongLog).some((m) => m.refused), 'a console with the wrong key is refused');
   }
+
+  // A shell the Dock must refuse, even from a console with the key: a file
+  // outside its folder, or a program that does not even read.
+  const key = Buffer.from(readFileSync(keyFile, 'utf8').trim(), 'hex');
+  const mac = (text) => createHmac('sha256', key).update(text).digest('hex');
+  const zipOf = (files) => execFileSync('python3', ['-c',
+    'import io,json,sys,zipfile,base64\nb=io.BytesIO()\nz=zipfile.ZipFile(b,"w")\n' +
+    'for n,t in json.loads(sys.argv[1]).items(): z.writestr(n,t)\nz.close()\nprint(base64.b64encode(b.getvalue()).decode())',
+    JSON.stringify(files)]).toString().trim();
+  async function offer(zip) {
+    const sock = net.connect(LINK, '127.0.0.1');
+    const lines = [];
+    let buf = '';
+    sock.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { lines.push(JSON.parse(buf.slice(0, i))); buf = buf.slice(i + 1); } });
+    await until(async () => lines.length >= 1, 5000, 'the hello');
+    const n1 = lines[0].nonce, n2 = 'f00d'.repeat(8);
+    sock.write(JSON.stringify({ t: 'hello', v: 1, nonce: n2, proof: mac(`console ${n1} ${n2}`), update: true }) + '\n');
+    await until(async () => lines.length >= 2, 5000, 'the ok');
+    const data = Buffer.from(zip, 'base64');
+    sock.write(JSON.stringify({ t: 'shell', version: '9.9.9', zip, sha256: createHash('sha256').update(data).digest('hex') }) + '\n');
+    await until(async () => lines.length >= 3, 5000, 'the answer');
+    sock.destroy();
+    return lines[2] || {};
+  }
+  const outside = await offer(zipOf({ 'maos-dock.py': 'print(1)\n', '../evil.py': 'x' }));
+  const broken = await offer(zipOf({ 'maos-dock.py': 'def (:\n' }));
+  check(outside.t === 'refused' && broken.t === 'refused' && dock.exitCode === null && !existsSync(join(root, 'evil.py')),
+    'the Dock refuses a shell with a file outside its folder, or one that does not read, and goes on');
+  check(readFileSync(join(root, 'dock/maos-dock.py'), 'utf8').includes('def update('), "the Dock's own files are untouched");
 
   const callsLog = join(work, 'calls.jsonl');
   const consoleP = console_(callsLog, false, 'console');
