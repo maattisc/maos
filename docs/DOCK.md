@@ -54,6 +54,9 @@ It needs the family's server (`docs/MEMBERS.md`).
 
 ## The whole console on the TV (scrcpy, on trial since 2026-12-22)
 
+Coming after it: **maOS on the Dock** (`docs/DOCKED.md`): the Dock runs
+maOS itself and no video is sent; this section stays as the fallback.
+
 The Dock can show the console itself, games included, with its sound:
 `scrcpy` on the Pi receives the console's screen over ADB. **Nothing to
 start**: when the console's screen is on and a TV is plugged into the Dock, it
