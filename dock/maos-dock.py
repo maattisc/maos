@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.0"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.1"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -65,12 +65,13 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.0"          # this shell, shown next to the interface's version
+VERSION = "0.5.1"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -121,6 +122,7 @@ class Console:
         self.dock, self.sock, self.reader = dock, sock, reader
         self.lock = threading.Lock()
         self.waiting = {}            # id -> [threading.Event, answer]
+        self.times = []              # the last calls' times (ms)
         self.next = 0
         self.open = True
 
@@ -146,8 +148,18 @@ class Console:
         return slot[1]
 
     def call(self, method, args):
+        t = time.monotonic()
         answer = self.ask({"t": "call", "method": method, "args": args})
+        if answer is not None:                   # a call's time, for /state (docs/KUBB.md)
+            ms = (time.monotonic() - t) * 1000
+            self.times = (self.times + [ms])[-200:]
         return None if answer is None else answer.get("value")
+
+    def timing(self):
+        t = sorted(self.times)
+        if not t:
+            return None
+        return {"calls": len(t), "median_ms": round(t[len(t) // 2], 1), "slowest_ms": round(t[-1], 1)}
 
     def file(self, path):
         answer = self.ask({"t": "file", "path": path}, timeout=10)
@@ -697,7 +709,10 @@ def handler(dock, port):
                 return
             path = self.path.split("?", 1)[0]
             if path == "/state":
-                return self.reply(200, json.dumps({"console": dock.ui_dir is not None}).encode(), "application/json")
+                console = dock.console
+                state = {"console": dock.ui_dir is not None, "version": VERSION,
+                         "calls": console.timing() if console else None}
+                return self.reply(200, json.dumps(state).encode(), "application/json")
             if path == "/dock/bridge.js":
                 return self.reply(200, (HERE / "bridge.js").read_bytes(), "text/javascript; charset=utf-8")
             if path == "/dock/bridge.json":

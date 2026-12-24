@@ -262,22 +262,33 @@ public class MainActivity extends Activity {
             if (on) {
                 emit("maosDocked", true);         // the console's page: "Diffusion"
                 PadPower.screenOn();              // the controller plays on the TV
-                // The Dock's cores, fetched while the console may still have the Internet.
-                new Thread(() -> {
-                    try {
-                        JSONObject cores = new JSONObject(new String(asset("cores.json"), "UTF-8")).getJSONObject("cores");
-                        for (java.util.Iterator<String> it = cores.keys(); it.hasNext(); ) {
-                            String c = it.next();
-                            try { dockCore(c); } catch (java.io.IOException e) { android.util.Log.i("maOS", "dock core " + c + ": " + e.getMessage()); }
-                        }
-                    } catch (Exception e) { android.util.Log.w("maOS", "dock cores: " + e); }
-                }, "maos-dock-cores").start();
+                fetchDockCores();                 // while the console may still have the Internet
             } else {
                 // Back in hand: the page reads its storage again (the Dock may have changed it).
                 runOnUiThread(MainActivity.this::loadUi);
             }
         }
         @Override public void log(String what) { android.util.Log.i("maOS", what); }
+    }
+
+    /** The Dock's cores (x86-64), all of them, kept here: the Dock has no
+     *  Internet. At start when a Dock is set up (dock.cfg's KEY=), retried
+     *  every 10 minutes until they are all here; and again once linked. */
+    private void fetchDockCores() {
+        new Thread(() -> {
+            for (int round = 0; round < 36; round++) {
+                boolean all = true;
+                try {
+                    JSONObject cores = new JSONObject(new String(asset("cores.json"), "UTF-8")).getJSONObject("cores");
+                    for (java.util.Iterator<String> it = cores.keys(); it.hasNext(); ) {
+                        String c = it.next();
+                        try { dockCore(c); } catch (java.io.IOException e) { all = false; android.util.Log.i("maOS", "dock core " + c + ": " + e.getMessage()); }
+                    }
+                } catch (Exception e) { android.util.Log.w("maOS", "dock cores: " + e); return; }
+                if (all) return;
+                try { Thread.sleep(10 * 60 * 1000L); } catch (InterruptedException e) { return; }
+            }
+        }, "maos-dock-cores").start();
     }
 
     private final Runnable backupSoon = () -> { if (backup != null) backup.backupAsync(); };
@@ -468,7 +479,10 @@ public class MainActivity extends Activity {
         controllers = new Controllers(this, on -> runOnUiThread(() -> kiosk.allowPairingDialog(on)), this::controllerEvent);
         ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(padListener, handler);
         PadPower.restore();   // a USB controller's power, cut by an earlier run (PadPower)
-        dock = new Dock(key -> dockLink = new DockLink(new LinkHost(), key));
+        dock = new Dock(key -> {
+            fetchDockCores();                     // a Dock is set up: its cores before it is needed
+            return dockLink = new DockLink(new LinkHost(), key);
+        });
         if (((android.os.PowerManager) getSystemService(Context.POWER_SERVICE)).isInteractive()) dock.screenOn();
 
         loadUi();

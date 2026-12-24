@@ -10,30 +10,63 @@ announcement and makes the network (Dock.java in maOS). The Dock joins it
 console's screen on the TV with its sound, over the web kiosk. When the
 network goes, the kiosk comes back. Runs as the kiosk's user:
 console-on-tv.service.
+
+maOS on the Dock (docs/DOCKED.md): when the Dock has maOS's shell too
+(~/dock/link.key, dock/maos-dock.py), the console links to it over the same
+network and the TV shows maOS itself: no picture is sent. scrcpy then only
+stands in for a console that does not link within LINK_WAIT_S (one without
+the key), and only if it is installed. The same file runs on the Raspberry Pi
+(direct0, beside its home Wi-Fi) and on the Kubb (its Wi-Fi card itself,
+IFACE= in direct.cfg).
 """
 import glob
+import json
 import os
 import re
+import shutil
 import subprocess
 import threading
 import time
+import urllib.request
 
 import dbus
 import dbus.mainloop.glib
 import dbus.service
 from gi.repository import GLib
 
-LINK = "direct0"
+HOME = os.path.expanduser("~")
+
+
+def cfg(name, default):
+    """A line of direct.cfg (made by the Dock's install): ~/dock/, else the Pi's ~/scrcpy/."""
+    for path in (f"{HOME}/dock/direct.cfg", f"{HOME}/scrcpy/direct.cfg"):
+        try:
+            for line in open(path):
+                if line.startswith(name + "="):
+                    return line.strip()[len(name) + 1:]
+        except OSError:
+            pass
+    return default
+
+
+LINK = cfg("IFACE", "direct0")
+SSID = cfg("SSID", "maos-direct")
+# maOS on the Dock: its shell's page tells whether the console is linked.
+MAOS = os.path.exists(f"{HOME}/dock/link.key")
+MAOS_STATE = "http://127.0.0.1:8480/state"
+LINK_WAIT_S = 15
 # maOS's own id, the same in Dock.java. Says "a maOS Dock is here", nothing
 # about whose.
 SERVICE = "2b73e495-503d-4e01-8e69-47f8b3e326a2"
 LOOK_S = 4          # how often to look for the console's network meanwhile
-HOME = os.path.expanduser("~")
 ENV = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}", WAYLAND_DISPLAY="wayland-0",
-           SDL_VIDEO_DRIVER="wayland", SDL_AUDIO_DRIVER="alsa", ALSA_CARD="vc4hdmi")
+           SDL_VIDEO_DRIVER="wayland")
+if os.path.exists("/proc/device-tree/model") and "Raspberry" in open("/proc/device-tree/model").read():
+    ENV.update(SDL_AUDIO_DRIVER="alsa", ALSA_CARD="vc4hdmi")   # the Pi's HDMI sound, no sound server
 # Constant bit rate and no regular key frame: bursts of 15 Mbit/s choked the
 # Wi-Fi at each change of scene. The buffers hide what is left.
-SCRCPY = [f"{HOME}/.local/bin/scrcpy", "--max-size", "1024", "--max-fps", "60",
+SCRCPY_BIN = f"{HOME}/.local/bin/scrcpy" if os.path.exists(f"{HOME}/.local/bin/scrcpy") else shutil.which("scrcpy")
+SCRCPY = [SCRCPY_BIN, "--max-size", "1024", "--max-fps", "60",
           "--video-bit-rate", "4M", "--video-codec-options=bitrate-mode=2,i-frame-interval=600",
           "--video-buffer=50", "--audio-buffer=80", "--audio-output-buffer=20",
           "--fullscreen", "--mouse=disabled"]
@@ -46,23 +79,10 @@ def run(*cmd, timeout=8):
         return ""
 
 
-def ssid():
-    """The console's network name, from direct-on.sh's direct.cfg."""
-    try:
-        for line in open(f"{HOME}/scrcpy/direct.cfg"):
-            if line.startswith("SSID="):
-                return line.strip()[5:]
-    except OSError:
-        pass
-    return "maos-direct"
-
-
-SSID = ssid()
-
-
 def tv():
     """A TV on HDMI, and the kiosk there to draw on it."""
-    plugged = any(open(f).read().strip() == "connected" for f in glob.glob("/sys/class/drm/card*-HDMI-*/status"))
+    plugged = any(open(f).read().strip() == "connected"
+                  for f in glob.glob("/sys/class/drm/card*-HDMI-*/status") + glob.glob("/sys/class/drm/card*-DP-*/status"))
     return plugged and os.path.exists(f"{ENV['XDG_RUNTIME_DIR']}/{ENV['WAYLAND_DISPLAY']}")
 
 
@@ -179,7 +199,39 @@ class Beacon(dbus.service.Object):
         self.on = False
 
 
+def maos_linked():
+    """maOS's shell on this Dock has the console (dock/maos-dock.py)."""
+    try:
+        with urllib.request.urlopen(MAOS_STATE, timeout=2) as r:
+            return bool(json.load(r).get("console"))
+    except (OSError, ValueError):
+        return False
+
+
+def maos(host):
+    """maOS on the Dock: the console links to the Dock's shell by itself; the
+    TV shows maOS, nothing to start. True: it did (or did, then left)."""
+    start = time.monotonic()
+    while time.monotonic() - start < LINK_WAIT_S and tv() and console() == host:
+        if maos_linked():
+            print("maOS on the TV", flush=True)
+            while tv() and console() == host:
+                time.sleep(1)
+            print("the console left", flush=True)
+            return True
+        time.sleep(1)
+    return False
+
+
 def show(host):
+    if MAOS and maos(host):
+        return
+    if not SCRCPY_BIN:
+        # No picture to stand in: wait for the network to go.
+        print("the console does not link to maOS here, and scrcpy is not installed", flush=True)
+        while tv() and console() == host:
+            time.sleep(1)
+        return
     # ADB from new: it would hang on last time's link.
     run("adb", "kill-server")
     subprocess.run(["adb", "start-server"], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
