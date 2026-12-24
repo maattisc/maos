@@ -131,13 +131,18 @@
       <span class="dockgame-name" id="dockgame-name"></span>
       <span class="dockgame-text" id="dockgame-text">Préparation du jeu…</span>
     </div>
+    <!-- The console's own pause menu (GameActivity.openPause), drawn the same -->
     <div class="dockgame-menu" id="dockgame-menu" hidden>
-      <span class="dockgame-name" id="dockgame-menu-name"></span>
-      <span class="dockgame-text" id="dockgame-saved" hidden>Partie sauvegardée</span>
-      <button class="pill-btn" data-game="resume">Reprendre</button>
-      <button class="pill-btn" data-game="save">Sauvegarder la partie</button>
-      <button class="pill-btn" data-game="load" id="dockgame-reload">Reprendre la sauvegarde</button>
-      <button class="pill-btn" data-game="quit">Quitter le jeu</button>
+      <img class="dockgame-frame" id="dockgame-frame" alt="">
+      <div class="dockgame-dim"></div>
+      <div class="dockgame-card">
+        <span class="dockgame-title" id="dockgame-menu-name"></span>
+        <button class="dockgame-btn main" data-game="resume">Reprendre</button>
+        <button class="dockgame-btn" data-game="save">Sauvegarder la partie</button>
+        <button class="dockgame-btn" data-game="load" id="dockgame-reload">Reprendre la sauvegarde</button>
+        <button class="dockgame-btn" data-game="quit">Quitter le jeu</button>
+      </div>
+      <span class="dockgame-toast" id="dockgame-saved" hidden>Partie sauvegardée</span>
     </div>
   </div>
 

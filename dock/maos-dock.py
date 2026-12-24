@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.4.0"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.4.1"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -67,7 +67,7 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.4.0"          # this shell, shown next to the interface's version
+VERSION = "0.4.1"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -433,6 +433,9 @@ class Game:
         self.done = False
         self.has_state = False
         self.stopping = False
+        self.tmp = None
+        self.frame = None                 # the picture behind the pause menu (BMP)
+        self.frames = 0
 
     def tell(self, state, **more):
         self.state = state
@@ -477,7 +480,7 @@ class Game:
         return target
 
     def run(self):
-        tmp = pathlib.Path(tempfile.mkdtemp(prefix="maos-game-", dir=runtime()))
+        tmp = self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="maos-game-", dir=runtime()))
         try:
             self.tell("loading", progress=0)
             core = self.core_file()
@@ -521,7 +524,13 @@ class Game:
             self.give_back("srm", tmp)
         elif w[0] == "state-saved":
             self.has_state = self.give_back("state", tmp) or self.has_state
-            self.tell("paused", state_saved=True, has_state=self.has_state)
+            self.tell("paused", state_saved=True, has_state=self.has_state, frame=self.frame_url())
+        elif w[0] in ("frame", "no-frame") and self.state == "pausing":
+            f = tmp / "frame.bmp"
+            self.frame = f.read_bytes() if w[0] == "frame" and f.is_file() else None
+            self.frames += 1
+            self.send("hide")
+            self.tell("paused", has_state=self.has_state, frame=self.frame_url())
         elif w[0] == "state-loaded":
             self.resume()
         elif w[0] == "pause":                             # a controller of the Dock's own
@@ -540,15 +549,20 @@ class Game:
         if isinstance(player, int) and isinstance(button, str) and BUTTON.match(button):
             self.send(f"pad {player} {button} {1 if pressed else 0}")
 
+    def frame_url(self):
+        return f"/dock/game-frame?{self.frames}" if self.frame else ""
+
     def pause(self):
+        """As on the console: the game frozen behind the menu (its picture, now)."""
         if self.state != "playing":
             return
+        self.state = "pausing"
         self.send("pause")
-        self.send("hide")
         self.pad_mode("")                                 # the menu's words, to the page
-        self.tell("paused", has_state=self.has_state)
+        self.send(f"frame {self.tmp / 'frame.bmp'}")      # then hidden, the page in front
 
     def resume(self):
+        self.frame = None
         self.pad_mode("game")
         self.send("show")
         self.send("resume")
@@ -637,6 +651,11 @@ def handler(dock, port):
                 return self.reply(200, (HERE / "bridge.js").read_bytes(), "text/javascript; charset=utf-8")
             if path == "/dock/bridge.json":
                 return self.reply(200, (HERE / "bridge.json").read_bytes(), "application/json")
+            if path == "/dock/game-frame":                # the game behind its pause menu
+                game = dock.game
+                if not game or not game.frame:
+                    return self.reply(404, b"", "text/plain")
+                return self.reply(200, game.frame, "image/bmp")
             if path == "/events":
                 return self.events()
             if path.startswith("/files/"):

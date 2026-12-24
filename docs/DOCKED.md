@@ -152,9 +152,17 @@ A game started on the TV (`playGame`, answered by the Dock):
 2. **The player starts** (`maos-play.py`) over the page, the game and its
    saves in a temporary folder in memory; the console sends every button
    (pad mode `game`), and the Dock gives them to the player only.
-3. **Home pauses** (as on the console): the player hides, the page shows the
-   console's own pause menu (Reprendre, Sauvegarder la partie, Reprendre la
-   sauvegarde, Quitter le jeu), navigated with the controller; back resumes.
+3. **Home pauses** (as on the console): the player keeps its picture
+   (`frame`, a BMP) and hides; the page shows the console's own pause menu
+   (Reprendre, Sauvegarder la partie, Reprendre la sauvegarde, Quitter le
+   jeu), **drawn as the console draws it** (`GameActivity.openPause`): the
+   game frozen behind, dimmed the same; the same light card, colours, sizes
+   (the console's dp as the same share of the screen's height) and font; the
+   console's 3 dp line on the chosen choice; "Partie sauvegardée" as
+   Android's short notice, then the menu again from its first choice.
+   Navigated with the controller; back resumes. Two drawings of one menu: a
+   change to the console's goes to the TV's too (`ui/css/maos.css`,
+   "dockgame").
 4. **Every save goes back at once** (`put`): the game's own save each time
    the player writes it (every 30 s while it changes, and at the end), the
    pause menu's when it is made. The console writes it into the profile's

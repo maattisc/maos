@@ -280,6 +280,11 @@ try {
     await until(async () => page.isVisible('#dockgame-menu'), 10000, 'the pause menu');
     check(await page.isVisible('#dockgame-menu') && (await page.textContent('#dockgame-menu')).includes('Quitter le jeu'), "Home: the TV's pause menu, the console's choices");
     check(logged(callsLog).some((m) => m.method === 'pad' && m.args[0] === ''), 'paused: the menu has the controller');
+    await until(async () => page.evaluate(() => document.getElementById('dockgame-frame').naturalWidth > 0), 5000, 'the frozen game');
+    check(await page.evaluate(() => document.getElementById('dockgame-frame').naturalWidth === 256), 'the game stays behind the menu, frozen (its picture)');
+    check(await page.evaluate(() => getComputedStyle(document.querySelector('.dockgame-card')).backgroundColor === 'rgb(244, 245, 248)'
+      && getComputedStyle(document.querySelector('.dockgame-btn.main')).backgroundColor === 'rgb(54, 185, 232)'), "the menu is drawn as the console's (its card, its colours)");
+    await page.screenshot({ path: join(work, 'dock-pause-menu.png') });
     await page.click('[data-game="save"]');
     await until(async () => page.isVisible('#dockgame-saved'), 10000, 'the save');
     await page.screenshot({ path: join(work, 'dock-pause.png') });

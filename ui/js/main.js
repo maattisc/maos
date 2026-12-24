@@ -150,6 +150,7 @@
   // its pause menu, the console's: Reprendre, Sauvegarder la partie,
   // Reprendre la sauvegarde, Quitter le jeu.
   var gameEl = $('dockgame');
+  var savedTimer = null;
   function gameMenu(action) {
     M.haptic(10);
     if (bridge && bridge.gameMenu) bridge.gameMenu(window.maosKey, action);
@@ -166,11 +167,18 @@
     $('dockgame-load').hidden = g.state !== 'loading';
     $('dockgame-menu').hidden = !paused;
     $('dockgame-name').textContent = $('dockgame-menu-name').textContent = g.name || '';
+    var frame = $('dockgame-frame');
+    if (paused && g.frame) frame.src = g.frame; else if (!paused) frame.removeAttribute('src');
+    frame.hidden = !(paused && g.frame);
     if (g.state === 'loading') $('dockgame-text').textContent = 'Préparation du jeu…' + (g.progress ? ' ' + g.progress + ' %' : '');
     if (paused) {
       $('dockgame-reload').hidden = !g.has_state;
-      $('dockgame-saved').hidden = !g.state_saved;     // over the game: no toast, a line in the menu
-      M.padSettle();
+      // As on the console: a short notice, and the menu again from its first choice.
+      clearTimeout(savedTimer);
+      $('dockgame-saved').hidden = !g.state_saved;
+      if (g.state_saved) savedTimer = setTimeout(function () { $('dockgame-saved').hidden = true; }, 2000);
+      document.body.classList.add('pad-mode');         // the TV is played with the controller
+      M.padSettle(g.state_saved ? $('dockgame-menu').querySelector('.dockgame-btn') : null);
     }
     if (g.state === 'ended' && g.error) M.showToast('<span>' + M.esc(g.error) + '</span>');
   };
