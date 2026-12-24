@@ -63,6 +63,7 @@ final class Dock {
     private volatile boolean ap;            // the network is up, or on its way
     private volatile long apSince, dockSeen, retryAfter;
     private volatile boolean checking;
+    private volatile boolean held;          // "Reprendre": no Dock until the next screen on
     private boolean scanning, askedBluetooth;   // main thread
 
     /** makeLink: the link to the Dock's shell, for the key of dock.cfg (KEY=). */
@@ -76,23 +77,45 @@ final class Dock {
         handler.post(() -> {
             if (screen) return;
             screen = true;
+            held = false;
             handler.removeCallbacks(tick);
             handler.post(tick);
         });
     }
 
-    /** Screen off: no scan, no network. */
+    /** Screen off: no scan, no network; but maOS on the Dock goes on (the
+     *  console's screen may sleep while the TV shows maOS). */
     void screenOff() {
         handler.post(() -> {
             screen = false;
+            if (docked()) return;
             handler.removeCallbacks(tick);
             stopScan();
             if (ap) one.execute(this::stopAp);
         });
     }
 
+    /** maOS on the Dock is in use (DockLink). */
+    boolean docked() {
+        DockLink l = link;
+        return l != null && l.linked();
+    }
+
+    /** "Reprendre" (Bridge.leaveDock): the console leaves the Dock,
+     *  and does not go back to it until its screen goes off and on again. */
+    void leave() {
+        held = true;
+        handler.post(() -> {
+            stopScan();
+            if (ap) one.execute(this::stopAp);
+        });
+    }
+
     void close() {
-        screenOff();
+        screen = false;
+        handler.removeCallbacks(tick);
+        stopScan();
+        if (ap) one.execute(this::stopAp);
         one.shutdown();
     }
 
@@ -132,10 +155,16 @@ final class Dock {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (!screen || ssid == null) return;
-            if (ap) {
+            if (ssid == null) return;
+            if (!screen && !docked()) {          // the console left the Dock, screen off
+                if (ap) one.execute(Dock.this::stopAp);
+                return;
+            }
+            if (held) {
+                if (ap) one.execute(Dock.this::stopAp);
+            } else if (ap) {
                 if (!checking) { checking = true; one.execute(Dock.this::check); }
-            } else {
+            } else if (screen) {
                 scan();
             }
             handler.postDelayed(this, TICK_MS);
@@ -190,7 +219,7 @@ final class Dock {
     };
 
     private void dockThere() {
-        if (!screen || ap || ssid == null || SystemClock.elapsedRealtime() < retryAfter) return;
+        if (!screen || held || ap || ssid == null || SystemClock.elapsedRealtime() < retryAfter) return;
         Log.i("maOS", "dock: the Dock is there");
         ap = true;
         stopScan();

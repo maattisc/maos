@@ -117,6 +117,10 @@
    "kind": "console",
    "key": true
   },
+  "isDocked": {
+   "kind": "hand",
+   "key": false
+  },
   "isKioskAvailable": {
    "kind": "console",
    "key": false
@@ -135,6 +139,10 @@
   },
   "launchGame": {
    "kind": "screen",
+   "key": true
+  },
+  "leaveDock": {
+   "kind": "hand",
    "key": true
   },
   "listApps": {
@@ -268,6 +276,7 @@
   "maosCastEvent": "hand",
   "maosCodeEvent": "console",
   "maosControllerEvent": "console",
+  "maosDocked": "hand",
   "maosDownloadEvent": "console",
   "maosLibraryEvent": "console",
   "maosMaintenanceEnded": "hand",

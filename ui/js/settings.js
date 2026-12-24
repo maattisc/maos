@@ -123,22 +123,24 @@
           '</span></div>';
       // Brightness, then volume (the phone's: always; the interface sounds'
       // own: while they are on), sleep last.
-      return '<div class="row slider-row"><span>Luminosité</span>' +
+      // On the Dock: the TV's own brightness and sleep, not the console's.
+      var onDock = M.place === 'dock';
+      return (onDock ? '' : '<div class="row slider-row"><span>Luminosité</span>' +
         '<span class="slider-wrap">' + SUN.small +
           '<input class="slider" type="range" data-input="brightness" min="' + Math.round(M.BRIGHTNESS_MIN * 100) + '" max="100" step="1" ' +
             'value="' + pct + '" style="--fill:' + fillOf(pct) + '%" aria-label="Luminosité">' +
           SUN.big + '<span class="slider-value" id="brightness-value">' + pct + ' %</span>' +
-        '</span></div>' +
+        '</span></div>') +
         (on || M.systemVolume() ? volume : '') +
         '<div class="row"><span>Sons de l\'interface</span>' +
         '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>' +
         // Sleep: the screen goes off after this long without a touch.
-        '<div class="row"><span>Veille</span><span class="segmented">' +
+        (onDock ? '' : '<div class="row"><span>Veille</span><span class="segmented">' +
           M.AUTO_SLEEP_CHOICES.map(function (min) {
             return '<button class="seg' + (min === M.getAutoSleep() ? ' on' : '') + '" data-action="auto-sleep" data-min="' + min + '">' +
               (min ? min + ' min' : 'Jamais') + '</button>';
           }).join('') +
-        '</span></div>';
+        '</span></div>');
     } },
     // Controllers (docs/CONTROLLERS.md): those connected now, the Bluetooth
     // ones paired with the console, and pairing a new one (shell 0.4.43+).
@@ -193,7 +195,7 @@
               '<button class="switch' + (limit > 0 ? ' on' : '') + '" data-action="toggle-charge" role="switch" aria-checked="' + (limit > 0) + '"><span></span></button></div>'
           : '') +
         // One "Console" row, its two actions as buttons.
-        (bridge && bridge.power && (M.powerOptions().reboot || M.powerOptions().off)
+        (M.place !== 'dock' && bridge && bridge.power && (M.powerOptions().reboot || M.powerOptions().off)
           ? '<div class="row"><span>Console</span><span class="row-actions">' +
               (M.powerOptions().reboot ? '<button class="pill-btn row-btn" data-action="power" data-what="reboot">Redémarrer</button>' : '') +
               (M.powerOptions().off ? '<button class="pill-btn row-btn" data-action="power" data-what="off">Éteindre</button>' : '') +
@@ -219,7 +221,10 @@
   function visibleSections() {
     var admin = M.currentProfile().admin;
     // `shell`: a section that needs a bridge method (a newer shell).
-    return SECTIONS.filter(function (s) { return (!s.admin || admin) && (!s.shell || (bridge && bridge[s.shell])); });
+    return SECTIONS.filter(function (s) {
+      if (M.place === 'dock' && s.id === 'maintenance') return false;   // the console's kiosk: in hand only
+      return (!s.admin || admin) && (!s.shell || (bridge && bridge[s.shell]));
+    });
   }
 
   // ---------------------------------------------------------- Controllers ----

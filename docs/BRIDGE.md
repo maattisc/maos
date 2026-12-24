@@ -54,6 +54,8 @@ a call from the interface to a method that is not here.
 | `ready` | | screen | The page started: a new interface on trial is kept |
 | `restartUi` | | screen | Reloads the interface (a new version) |
 | `getPlace` | → `hand` or `dock` | screen | Where the interface runs: on the Dock it hides the **hand** rows and asks the console for its files (shell 0.4.76+) |
+| `isDocked` | → bool | hand | The console is on the Dock: its page shows "Diffusion" (shell 0.4.78+) |
+| `leaveDock` | `key` | hand | "Reprendre": leaves the Dock until the screen goes off and on (shell 0.4.78+) |
 | `getShellVersion` | → text | screen | This shell's version, shown next to the interface's |
 | `checkForUpdate` | | console | Looks for a new release; progress as `maosUpdateEvent` |
 | `getUpdateStatus` | → JSON `{"state", "version", "message"}` | console | The last update's state |
@@ -168,5 +170,6 @@ a call from the interface to a method that is not here.
 | `maosCodeEvent` | JSON | console | A pack code's answer |
 | `maosRootState` | `state` | console | Root's state, checked at start |
 | `maosRootEvent` | `type, text` | hand | Answers of slow root actions: Diffusion's list and connection |
+| `maosDocked` | `on` | hand | The console went on the Dock: its page shows "Diffusion" (it leaves by reloading) |
 | `maosCastEvent` | `change` or `error` | hand | Mirroring started or stopped |
 | `maosMaintenanceEnded` | | hand | Maintenance ended |

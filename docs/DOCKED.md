@@ -137,9 +137,24 @@ Every bridge method is of one kind:
 - **Tested** by `tools/ci/dock-test.mjs` (CI job "maOS on the Dock"): the
   shell, a made-up console (`tools/ci/dock-fake-console.py`) and the
   interface in Chromium; 19 checks.
-- **Not yet**: games (`launchGame` answers `no-rom`); apps; the interface
-  hiding the hand's rows (Diffusion, power) on the Dock; the Dock updated by
-  the console.
+- **Not yet**: games (`launchGame` answers `no-rom`); apps; the Dock
+  updated by the console.
+
+## The two screens (built: step 7, UI 0.9.94, shell 0.4.78)
+
+- **On the TV** (`M.place` is `dock`): no Diffusion, no sleep button, no
+  brightness or sleep in Écran et son, no Redémarrer/Éteindre, no
+  Maintenance. The TV keeps its own screen; the console keeps its own kiosk.
+- **On the console**, once linked (`maosDocked(true)`, or `isDocked()` when
+  the page loads again): a black "Diffusion" screen above everything,
+  dimmed, the screen off after a minute. Its screen may sleep: the network,
+  the link and the controller's power stay (`Dock.screenOff`,
+  `PadPower.screenOff` skipped while docked). The direct network keeps the
+  CPU awake as before (its wake lock).
+- **Leaving**: "Reprendre" (`leaveDock`) takes the network down; the
+  console does not go back to the Dock until its screen goes off and on
+  again. Taking the console away does the same by itself (the Dock leaves its
+  network after a few seconds). Either way, maOS's page loads again in hand.
 
 ## The console's half (built: step 3, shell 0.4.77)
 
@@ -175,7 +190,7 @@ same code runs on a PC in CI against the Dock's shell
 
 ## On the console while it is on the Dock
 
-- Its screen says "Sur la télé", dimmed; a button "Reprendre en main".
+- Its screen says "Diffusion", dimmed; a button "Reprendre".
 - The controller stays powered: being on the Dock counts as awake for
   `PadPower` (USB controllers sleep with the screen today).
 - **Leaving the Dock** (the button, the link lost, or the TV unplugged): a
@@ -202,7 +217,8 @@ console" and falls back to the picture (scrcpy).
 4. The Dock updated by the console (interface, shell, cores).
 5. Games on the Dock: start, saves back, leaving mid-game; the pause menu.
 6. Apps carried in their package.
-7. The console's side: "Sur la télé", the controller kept on, leaving.
+7. The console's side: "Diffusion", the controller kept on, leaving.
+   **Built** ("The two screens" below); still to try on the console.
 8. CI: the Dock's shell and the interface tested together in Chromium, with
    real cores (it all runs on Linux).
 9. Then decide whether scrcpy stays as the fallback.
