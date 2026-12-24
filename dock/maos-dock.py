@@ -619,18 +619,19 @@ class Game:
         self.send("quit")
 
 
-# The look of tools/dock/waiting.html (the Pi's): the logo, its blue dot slowly
-# pulsing, the name, one line that gives no order.
+# The console's own start screen (ui/css/maos.css, .boot-logo): the logo beside
+# the name, the same sizes; its blue dot slowly pulses. One line, no order.
 WAITING = """<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>maOS</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;cursor:none}
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f4f5f8;
 color:#6b7080;font:500 4.1vh Inter,Roboto,system-ui,sans-serif}
-svg{width:18vh;height:18vh}h1{margin:3vh 0 6vh;color:#1d2028;font-size:7.4vh;font-weight:500;line-height:1}p{margin:0}
+.logo{display:flex;align-items:center;gap:.3em;font-size:9vh;letter-spacing:-.03em;line-height:1;color:#1d2028}
+.logo svg{width:.92em;height:.92em;overflow:visible}b{font-weight:500;color:#36b9e8}p{margin:6vh 0 0}
 .top{animation:pulse 2.4s cubic-bezier(.22,1,.36,1) infinite alternate}@keyframes pulse{to{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.top{animation:none}}</style>
-<body><svg viewBox="0 0 40 40" fill="#1d2028" aria-hidden="true"><circle class="top" cx="20" cy="8" r="6" fill="#36b9e8"/>
+<body><div class="logo"><svg viewBox="0 0 40 40" fill="#1d2028" aria-hidden="true"><circle class="top" cx="20" cy="8" r="6" fill="#36b9e8"/>
 <circle cx="8" cy="20" r="6"/><circle cx="32" cy="20" r="6"/><circle cx="20" cy="32" r="6"/></svg>
-<h1>maOS</h1><p>En attente de la console</p>
+<span>ma<b>OS</b></span></div><p>En attente de la console</p>
 <script>setInterval(function(){fetch('/state').then(function(r){return r.json()})
 .then(function(s){if(s.console)location.reload()}).catch(function(){})},2000)</script>"""
 

@@ -76,6 +76,9 @@ echo "== the files"
 as_user mkdir -p "$H/maos/dock" "$H/dock" "$H/.config/systemd/user/default.target.wants"
 for f in "$REPO"/dock/*; do as_user cp "$f" "$H/maos/dock/"; done
 for f in session.sh kiosk.sh console-on-tv.py; do as_user cp "$REPO/tools/dock/$f" "$H/dock/"; done
+# maOS's font, for the waiting page (the console brings its own with the interface).
+as_user mkdir -p "$H/.local/share/fonts"
+for f in "$REPO"/ui/fonts/*.woff2; do as_user cp "$f" "$H/.local/share/fonts/"; done
 as_user cp "$REPO/dock/maos-dock.service" "$H/.config/systemd/user/maos-dock.service"
 as_user sh -c "cat > '$H/.config/systemd/user/console-on-tv.service'" <<'S'
 # maOS Dock (docs/KUBB.md): the Bluetooth announcement and the console's network.
