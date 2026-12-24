@@ -4,6 +4,19 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-24 — The console's half of the Dock's link (built, not tried on the console)
+
+**Built** (`docs/DOCKED.md`, "The console's half"; shell 0.4.77):
+`DockLink.java` links to the Dock once it is on the direct network, proves
+the key of `dock.cfg` (`KEY=`), gives the interface and answers only the
+console's methods of the bridge, its own key in the key's place.
+**Also:** every event of maOS goes through `MainActivity.emit`; while
+linked, the controller's go to the Dock only, so maOS's own page never
+moves (or starts a game) behind it.
+**Why plain Java:** the same file runs on a PC against the Dock's shell in
+CI (22 checks), since neither the console nor the Kubb is reachable from
+there.
+
 ## 2026-12-24 — The Dock's shell, and the console's storage (step 3, the Dock's half)
 
 **Built** (`docs/DOCKED.md`, "The Dock's shell"; UI 0.9.93, shell 0.4.76):

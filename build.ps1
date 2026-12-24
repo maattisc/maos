@@ -49,6 +49,7 @@ Copy-Item -Recurse "$root\ui" "$out\assets\ui"
 # The root keeper: a maOS that has root puts it in place itself (SystemSetup.java).
 Copy-Item "$root\tools\magisk-grant\maos-root.sh" "$out\assets\maos-root.sh"
 Copy-Item "$root\tools\cores\cores.json" "$out\assets\cores.json"   # the pinned emulators (Cores.java)
+Copy-Item "$root\dock\bridge.json" "$out\assets\bridge.json"   # the bridge's kinds (DockLink.java)
 
 Step 'Unpacking the libraries (android\libs: LibretroDroid and what it needs)'
 # Fetched by tools/fetch-libs.ps1 (checked against tools/libs.sha256). A JAR is

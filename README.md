@@ -36,7 +36,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `tools/kernel/`   | The family console's kernel: crDroid's, plus a switch for the USB port's power (docs/CRDROID.md) |
-| `dock/`           | maOS on the Dock: the Dock's shell, its page's bridge (docs/DOCKED.md) |
+| `dock/`           | maOS on the Dock: the Dock's shell, its page's bridge, its service (docs/DOCKED.md) |
 | `tools/cores/`    | The emulators maOS pins: their list (`cores.json`) and `pin-cores.py`, run by the "Pin the cores" workflow |
 | `tools/wifi/`     | The Magisk module that stops crDroid's constant Wi-Fi scans (docs/CRDROID.md) |
 | `server/admin.html`, `server/admin/js/` | maOS Admin: the server's page, and by cable (WebUSB) at https://maattisc.github.io/maos/admin/: install maOS, games, packs |

@@ -1,0 +1,134 @@
+package com.maos.launcher;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * DockLinkProbe: the console's half of the link (android DockLink.java), run
+ * on a PC against the Dock's shell (dock/maos-dock.py), with the same
+ * made-up console as tools/ci/dock-fake-console.py: two profiles in its
+ * storage, no game, no server. Test data only. Built and run by
+ * tools/ci/dock-test.mjs --console java:
+ *
+ *   javac -cp json.jar -d out android/src/com/maos/launcher/DockLink.java tools/ci/java/com/maos/launcher/DockLinkProbe.java
+ *   java -cp out:json.jar com.maos.launcher.DockLinkProbe <key file> <host> <port> <log file>
+ *
+ * Each bridge call the console gets is written to the log, one JSON object
+ * per line ({"t": "call", "method", "args"}, the key as the console sees it);
+ * a line on standard input, "<event name> <JSON list>", is sent as maOS's
+ * event (MainActivity.emit).
+ */
+public final class DockLinkProbe {
+    static final String KEY = "console-own-key";
+    static FileWriter log;
+
+    /** A made-up console's bridge: the methods the interface asks at start. */
+    public static final class FakeBridge {
+        final Map<String, String> storage = new HashMap<>();
+        FakeBridge() {
+            storage.put("maos.profiles", "[{\"id\":\"p-lola\",\"name\":\"Lola\",\"color\":\"pink\"},"
+                    + "{\"id\":\"p-tom\",\"name\":\"Tom\",\"color\":\"green\"},"
+                    + "{\"id\":\"admin\",\"name\":\"Admin\",\"color\":\"purple\",\"admin\":true}]");
+            storage.put("maos.profile", "\"p-lola\"");
+        }
+        static void got(String method, Object... args) {
+            try {
+                JSONArray a = new JSONArray();
+                for (Object o : args) a.put(o == null ? JSONObject.NULL : o);
+                synchronized (DockLinkProbe.class) {
+                    log.write(new JSONObject().put("t", "call").put("method", method).put("args", a) + "\n");
+                    log.flush();
+                }
+            } catch (IOException e) { throw new RuntimeException(e); }
+        }
+        public String getStorage(String key) {
+            got("getStorage", key);
+            return KEY.equals(key) ? new JSONObject(storage).toString() : "{}";
+        }
+        public boolean setStorage(String key, String name, String value) {
+            got("setStorage", key, name, value);
+            if (!KEY.equals(key)) return false;
+            if (value == null) storage.remove(name); else storage.put(name, value);
+            return true;
+        }
+        public String getBattery() { got("getBattery"); return "{\"level\": 64, \"charging\": false}"; }
+        public int getWifiLevel() { got("getWifiLevel"); return 0; }
+        public String getConfig() { got("getConfig"); return ""; }
+        public String getUpdateStatus() { got("getUpdateStatus"); return "{}"; }
+        public String getFamily(String key) { got("getFamily", key); return "{}"; }
+        public String getRootState() { got("getRootState"); return "ok"; }
+        public boolean isRooted() { got("isRooted"); return true; }
+        public String listGames() { got("listGames"); return "[]"; }
+        public String listApps() { got("listApps"); return "[]"; }
+        public void setServerProfiles(String key, String json) { got("setServerProfiles", key, json); }
+        // Not the console's (kind "hand"): the Dock must never get it called.
+        public boolean power(String key, String what) { got("power", key, what); return true; }
+    }
+
+    public static void main(String[] a) throws Exception {
+        byte[] key = DockLink.parseKey(new String(Files.readAllBytes(Paths.get(a[0])), StandardCharsets.UTF_8).trim());
+        log = new FileWriter(a[3], true);
+        final FakeBridge bridge = new FakeBridge();
+        final Path root = Paths.get("").toAbsolutePath();
+        final Object done = new Object();
+        final DockLink[] selfLink = new DockLink[1];
+        DockLink link = new DockLink(new DockLink.Host() {
+            public Object bridge() { return bridge; }
+            public String key() { return KEY; }
+            public String bridgeList() throws IOException { return new String(Files.readAllBytes(root.resolve("dock/bridge.json")), StandardCharsets.UTF_8); }
+            public byte[] uiZip() throws IOException {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                try (ZipOutputStream z = new ZipOutputStream(out); java.util.stream.Stream<Path> files = Files.walk(root.resolve("ui"))) {
+                    for (Path f : (Iterable<Path>) files.filter(Files::isRegularFile).sorted()::iterator) {
+                        z.putNextEntry(new ZipEntry("ui/" + root.resolve("ui").relativize(f).toString().replace('\\', '/')));
+                        z.write(Files.readAllBytes(f));
+                        z.closeEntry();
+                    }
+                }
+                return out.toByteArray();
+            }
+            public String uiVersion() { return "probe"; }
+            public byte[] file(String path) { return null; }
+            public void pad(String mode) { FakeBridge.got("pad", mode); }
+            public void linked(boolean on) {
+                System.out.println(on ? "linked" : "unlinked");
+                // The Dock may only ever reach the console's own methods: never power (kind "hand").
+                if (on) System.out.println("power from the link: " + selfLink[0].call("power", new JSONArray().put("").put("off")));
+                if (!on) synchronized (done) { done.notifyAll(); }
+            }
+            public void log(String what) { System.out.println(what); }
+        }, key);
+        selfLink[0] = link;
+        link.port = Integer.parseInt(a[2]);
+        link.dockAt(a[1]);
+        Thread events = new Thread(() -> {
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
+                for (String l; (l = in.readLine()) != null; ) {
+                    l = l.trim();
+                    int sp = l.indexOf(' ');
+                    String name = sp < 0 ? l : l.substring(0, sp);
+                    JSONArray args = new JSONArray(sp < 0 ? "[]" : l.substring(sp + 1));
+                    Object[] o = new Object[args.length()];
+                    for (int i = 0; i < o.length; i++) o[i] = args.get(i);
+                    if (!name.isEmpty()) link.event(name, o);
+                }
+            } catch (IOException ignored) { /* stdin closed */ }
+        });
+        events.setDaemon(true);
+        events.start();
+        synchronized (done) { done.wait(); }
+    }
+}

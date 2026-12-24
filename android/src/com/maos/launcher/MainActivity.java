@@ -65,10 +65,32 @@ public class MainActivity extends Activity {
     private GameDownloads downloads;
     private Controllers controllers;
     private Dock dock;                     // the whole console on the TV, no network needed
+    private volatile DockLink dockLink;    // maOS on the Dock: the link to its shell, once set up
+    private volatile String dockPad = "";  // the buttons the Dock wants ("game": every button)
+    private Bridge bridge;
 
     private void controllerEvent(String json) {
-        runOnUiThread(() -> web.evaluateJavascript(
-                "window.maosControllerEvent && window.maosControllerEvent(" + JSONObject.quote(json) + ")", null));
+        emit("maosControllerEvent", json);
+    }
+
+    /** An event for the interface (docs/BRIDGE.md, "Events"): window.<name>(args)
+     *  in maOS's page, from any thread. While the console is on the Dock
+     *  (DockLink), the console's events go to the Dock too, and the
+     *  controller's go to the Dock only: maOS's own page waits meanwhile. */
+    void emit(String name, Object... args) {
+        DockLink link = dockLink;
+        boolean toDock = link != null && link.linked();
+        if (toDock) link.event(name, args);
+        if (toDock && DockLink.BUTTONS.contains(name)) return;
+        StringBuilder js = new StringBuilder("window.").append(name).append(" && window.").append(name).append("(");
+        for (int i = 0; i < args.length; i++) {
+            if (i > 0) js.append(',');
+            Object a = args[i];
+            js.append(a instanceof Number || a instanceof Boolean ? String.valueOf(a)
+                    : JSONObject.quote(a == null ? "" : String.valueOf(a)));
+        }
+        final String script = js.append(")").toString();
+        runOnUiThread(() -> { if (web != null) web.evaluateJavascript(script, null); });
     }
     // A controller connected or gone (switched on, plugged in, asleep).
     private final android.hardware.input.InputManager.InputDeviceListener padListener =
@@ -97,8 +119,7 @@ public class MainActivity extends Activity {
             boolean off = Intent.ACTION_SCREEN_OFF.equals(intent.getAction());
             if (off) PadPower.screenOff(context); else PadPower.screenOn();
             if (off) dock.screenOff(); else dock.screenOn();
-            String fn = off ? "maosScreenOff" : "maosScreenOn";
-            web.evaluateJavascript("window." + fn + " && window." + fn + "()", null);
+            emit(off ? "maosScreenOff" : "maosScreenOn");
         }
     };
 
@@ -123,14 +144,14 @@ public class MainActivity extends Activity {
     }
 
     private void sendVolume() {
-        if (web != null) web.evaluateJavascript("window.maosVolumeEvent && window.maosVolumeEvent(" + mediaVolume() + ")", null);
+        emit("maosVolumeEvent", mediaVolume());
     }
 
     // A controller (DualShock, GameSir...) in maOS's menus: its buttons become
     // words for the page, window.maosPad(word) (ui/js/pad.js); the page never
     // sees them as keys, so nothing scrolls or types by itself.
     private void padWord(String word) {
-        if (web != null) web.evaluateJavascript("window.maosPad && window.maosPad('" + word + "')", null);
+        emit("maosPad", word);
     }
     private final Pads.Repeater padRepeater = new Pads.Repeater(this::padWord);
 
@@ -140,10 +161,83 @@ public class MainActivity extends Activity {
     // goes home, the Android back still leaves.
     private volatile String appPad = "";   // the open app's controller: "game", or "" for maOS's words
     private final AppPad gamePad = new AppPad((player, button, pressed) -> {
-        if (web != null) web.evaluateJavascript("window.maosAppPad && window.maosAppPad(" + player + ",'" + button + "'," + pressed + ")", null);
+        emit("maosAppPad", player, button, pressed);
     });
     private boolean inGameApp() {
+        DockLink l = dockLink;
+        if (l != null && l.linked()) return "game".equals(dockPad);   // the Dock's page has the controller
         return appOpen && "game".equals(appPad);
+    }
+
+    /** maOS on the Dock (DockLink): what its link needs from maOS. */
+    private final class LinkHost implements DockLink.Host {
+        @Override public Object bridge() { return bridge; }
+        @Override public String key() { return bridgeKey; }
+        @Override public String bridgeList() throws java.io.IOException { return new String(asset("bridge.json"), "UTF-8"); }
+        @Override public byte[] uiZip() throws java.io.IOException { return zipUi(); }
+        @Override public String uiVersion() {
+            try {
+                File f = new File(getFilesDir(), "ui/version.json");
+                byte[] b = f.isFile() ? java.nio.file.Files.readAllBytes(f.toPath()) : asset("ui/version.json");
+                return new JSONObject(new String(b, "UTF-8")).optString("version");
+            } catch (Exception e) { return ""; }
+        }
+        @Override public byte[] file(String path) throws java.io.IOException {
+            File base = path.startsWith("old-art/") ? new File(Games.maosDir(), "art") : getExternalFilesDir(null);
+            if (base == null) return null;
+            File f = new File(base, path.startsWith("old-art/") ? path.substring(8) : path).getCanonicalFile();
+            if (!f.getPath().startsWith(base.getCanonicalPath() + File.separator)) return null;
+            if (!f.isFile() || f.length() > (8 << 20)) return null;
+            return java.nio.file.Files.readAllBytes(f.toPath());
+        }
+        @Override public void pad(String mode) { dockPad = mode == null ? "" : mode; }
+        @Override public void linked(boolean on) {
+            dockPad = "";
+            // Back in hand: the page reads its storage again (the Dock may have changed it).
+            if (!on) runOnUiThread(MainActivity.this::loadUi);
+        }
+        @Override public void log(String what) { android.util.Log.i("maOS", what); }
+    }
+
+    private byte[] asset(String name) throws java.io.IOException {
+        try (java.io.InputStream in = getAssets().open(name)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    /** The interface this console runs (its update, or the APK's), as a zip for the Dock. */
+    private byte[] zipUi() throws java.io.IOException {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bytes)) {
+            File updated = new File(getFilesDir(), "ui");
+            if (new File(updated, "index.html").isFile()) zipDir(z, updated, "ui/");
+            else zipAssets(z, "ui");
+        }
+        return bytes.toByteArray();
+    }
+    private void zipDir(java.util.zip.ZipOutputStream z, File dir, String prefix) throws java.io.IOException {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            if (f.getName().startsWith(".")) continue;            // the trial mark (Updater)
+            if (f.isDirectory()) { zipDir(z, f, prefix + f.getName() + "/"); continue; }
+            z.putNextEntry(new java.util.zip.ZipEntry(prefix + f.getName()));
+            z.write(java.nio.file.Files.readAllBytes(f.toPath()));
+            z.closeEntry();
+        }
+    }
+    private void zipAssets(java.util.zip.ZipOutputStream z, String path) throws java.io.IOException {
+        String[] names = getAssets().list(path);
+        if (names == null || names.length == 0) {                 // a file
+            z.putNextEntry(new java.util.zip.ZipEntry(path));
+            z.write(asset(path));
+            z.closeEntry();
+            return;
+        }
+        for (String n : names) zipAssets(z, path + "/" + n);
     }
 
     @Override
@@ -196,8 +290,7 @@ public class MainActivity extends Activity {
         CrashLog.install(this, "maOS");        // its Java crashes, in maOS's folder (logs/maos.log)
         CrashLog.collectNative(this);          // a game's native crash since the last start
         // Root still there? (lost after a crDroid update): told to the page as maosRootState(state).
-        RootCheck.run(this, () -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript(
-                "window.maosRootState && window.maosRootState(" + JSONObject.quote(RootCheck.state()) + ")", null); }));
+        RootCheck.run(this, () -> emit("maosRootState", RootCheck.state()));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         web = new WebView(this);
@@ -236,39 +329,36 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient());
-        web.addJavascriptInterface(new Bridge(), "MaOS");
+        bridge = new Bridge();
+        web.addJavascriptInterface(bridge, "MaOS");
         setContentView(web);
 
         // Update events are forwarded to the UI as window.maosUpdateEvent(json).
-        updater = new Updater(this, json -> runOnUiThread(() -> web.evaluateJavascript(
-                "window.maosUpdateEvent && window.maosUpdateEvent(" + JSONObject.quote(json) + ")", null)),
+        updater = new Updater(this, json -> emit("maosUpdateEvent", json),
                 () -> fromGame || appOpen);   // a game or an app in use: no restart
         // Saves on the household's server: its events go to the UI as window.maosServerEvent(json).
-        backup = new Backup(this, json -> runOnUiThread(() -> web.evaluateJavascript(
-                "window.maosServerEvent && window.maosServerEvent(" + JSONObject.quote(json) + ")", null)));
+        backup = new Backup(this, json -> emit("maosServerEvent", json));
         handler.postDelayed(() -> backup.backupAsync(), 30000);   // at start, once Wi-Fi is up
         if (!fromGame) SystemSetup.gameProfile(false);   // a game profile left on (maOS restarted meanwhile)
         readToken(getIntent());
         kiosk = new Kiosk(this);
         // Wi-Fi events are forwarded to the UI as window.maosWifiEvent(json).
-        wifi = new Wifi(this, json -> runOnUiThread(() -> web.evaluateJavascript(
-                "window.maosWifiEvent && window.maosWifiEvent(" + JSONObject.quote(json) + ")", null)));
+        wifi = new Wifi(this, json -> emit("maosWifiEvent", json));
         wifi.prepare();
         games = new Games(this);
         // Bibliothèque downloads: progress goes to the UI as window.maosDownloadEvent(json).
-        downloads = new GameDownloads(json -> runOnUiThread(() -> web.evaluateJavascript(
-                "window.maosDownloadEvent && window.maosDownloadEvent(" + JSONObject.quote(json) + ")", null)));
+        downloads = new GameDownloads(json -> emit("maosDownloadEvent", json));
         // The server's games and apps: the list as window.maosLibraryEvent(json),
         // installs as the Bibliothèque's downloads.
         serverLibrary = new ServerLibrary(backup,
-                json -> runOnUiThread(() -> web.evaluateJavascript("window.maosLibraryEvent && window.maosLibraryEvent(" + JSONObject.quote(json) + ")", null)),
-                json -> runOnUiThread(() -> web.evaluateJavascript("window.maosDownloadEvent && window.maosDownloadEvent(" + JSONObject.quote(json) + ")", null)));
+                json -> emit("maosLibraryEvent", json),
+                json -> emit("maosDownloadEvent", json));
         // Controllers: pairing events and controllers coming and going go to
         // the UI as window.maosControllerEvent(json).
         controllers = new Controllers(this, on -> runOnUiThread(() -> kiosk.allowPairingDialog(on)), this::controllerEvent);
         ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(padListener, handler);
         PadPower.restore();   // a USB controller's power, cut by an earlier run (PadPower)
-        dock = new Dock();
+        dock = new Dock(key -> dockLink = new DockLink(new LinkHost(), key));
         if (((android.os.PowerManager) getSystemService(Context.POWER_SERVICE)).isInteractive()) dock.screenOn();
 
         loadUi();
@@ -313,7 +403,7 @@ public class MainActivity extends Activity {
     private boolean castPicking = false;
 
     private void castChanged() {
-        if (web != null) web.evaluateJavascript("window.maosCastEvent && window.maosCastEvent('change')", null);
+        emit("maosCastEvent", "change");
         // The TV is connected: come straight back to maOS (landscape on the TV
         // too), closing the list above it in the maOS task.
         DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
@@ -340,8 +430,7 @@ public class MainActivity extends Activity {
                 if (server != null) json = server;
             }
             final String answer = json;
-            runOnUiThread(() -> web.evaluateJavascript(
-                    "window.maosCodeEvent && window.maosCodeEvent(" + JSONObject.quote(answer) + ")", null));
+            emit("maosCodeEvent", answer);
         }, "maos-code").start();
     }
 
@@ -418,7 +507,7 @@ public class MainActivity extends Activity {
             // Once maOS is in front again (the lock needs it there).
             if (kiosk.isPaused()) handler.postDelayed(() -> {
                 kiosk.resume();
-                web.evaluateJavascript("window.maosMaintenanceEnded && window.maosMaintenanceEnded()", null);
+                emit("maosMaintenanceEnded");
             }, 400);
         }
     }
@@ -514,7 +603,7 @@ public class MainActivity extends Activity {
     /** Back closes what is open inside maOS; it never leaves the home screen. */
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript("window.maosBack && window.maosBack()", null);
+        emit("maosBack");
     }
 
     @Override
@@ -990,7 +1079,7 @@ public class MainActivity extends Activity {
                     castPicking = true;
                     startActivity(new Intent(Settings.ACTION_CAST_SETTINGS));
                 } catch (RuntimeException e) {
-                    web.evaluateJavascript("window.maosCastEvent && window.maosCastEvent('error')", null);
+                    emit("maosCastEvent", "error");
                 }
             });
             return true;
@@ -1018,8 +1107,7 @@ public class MainActivity extends Activity {
         }
 
         private void rootEvent(String type, String text) {
-            runOnUiThread(() -> web.evaluateJavascript("window.maosRootEvent && window.maosRootEvent("
-                    + JSONObject.quote(type) + "," + JSONObject.quote(text == null ? "" : text) + ")", null));
+            emit("maosRootEvent", type, text == null ? "" : text);
         }
 
         /** CastHelper (see there) as root, its one-line answer as event `type`. */
