@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — The Kubb's first real installation: what it changed
+
+**Built** (shell 0.4.85, Dock 0.5.2): the repository is cloned in
+`~/maos-repo` (`~/maos` is the Dock's shell's own place, and the script now
+refuses it); the installer keeps the clock right (systemd-timesyncd), as a
+Kubb that had forgotten the date refused Debian's packages;
+`pair-console.ps1` takes down the console's network and kills maOS as root:
+Android refuses `am force-stop` for it, and the network made with the old
+password stayed up, so the Dock could never join it. Chromium no longer
+offers to translate maOS.
+**Decided:** the TV's waiting page says "En attente de la console", no
+longer "Allumez la console près du Dock". **Why:** the owner's choice: the
+interface does not give orders.
+
 ## 2026-12-24 — The Kubb set up by one script, its Wi-Fi card the console's
 
 **Built** (`docs/KUBB.md`, `tools/dock/install-dock.sh`,

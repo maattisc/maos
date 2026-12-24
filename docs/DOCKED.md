@@ -131,9 +131,9 @@ Every bridge method is of one kind:
 - **Guarded**: the bridge answers only requests to the kiosk's own name
   (`127.0.0.1:8480`, so another name pointed at the machine cannot use it)
   that carry the page's key, which apps never get.
-- **Before the console, and after it leaves**: "Allumez la console près du
-  Dock". The interface comes as soon as the console gives it, and goes with
-  it.
+- **Before the console, and after it leaves**: "En attente de la
+  console", under the logo and the name. The interface comes as soon as the
+  console gives it, and goes with it.
 - **Tested** by `tools/ci/dock-test.mjs` (CI job "maOS on the Dock"): the
   shell, a made-up console (`tools/ci/dock-fake-console.py`) and the
   interface in Chromium; 19 checks.

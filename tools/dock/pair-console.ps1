@@ -48,7 +48,14 @@ try {
 $check = (& adb shell "su -c 'stat -c %a:%u /data/adb/maos/dock.cfg; grep -c ^KEY= /data/adb/maos/dock.cfg'") -join ' '
 if ($check -notmatch '^600:0 1') { throw "dock.cfg is not as it should be on the console ($check)" }
 
-# maOS reads dock.cfg at start.
-& adb shell "am force-stop com.maos.launcher" | Out-Null
+# maOS reads dock.cfg at start. Killed as root: Android refuses "am force-stop"
+# for it (a protected package). The console's network first: made with the old
+# password, it would outlive maOS and the Dock could never join it.
+$before = (& adb shell "su -c 'pidof com.maos.launcher'") -join ''
+& adb shell "su -c 'cmd wifi stop-softap >/dev/null 2>&1; kill `$(pidof com.maos.launcher) 2>/dev/null; true'" | Out-Null
+Start-Sleep -Seconds 2
 & cmd /c "adb shell am start -n com.maos.launcher/.MainActivity >nul 2>nul"
+Start-Sleep -Seconds 2
+$after = (& adb shell "su -c 'pidof com.maos.launcher'") -join ''
+if (-not $after -or $after -eq $before) { throw 'maOS did not restart on the console: restart the console, it then reads its Dock' }
 Write-Host "Paired: the console knows its Dock ($Dock). Turn the console's screen on near the Dock, a TV plugged in."

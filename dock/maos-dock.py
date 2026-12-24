@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.1"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.2"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -71,7 +71,7 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.1"          # this shell, shown next to the interface's version
+VERSION = "0.5.2"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -619,10 +619,18 @@ class Game:
         self.send("quit")
 
 
+# The look of tools/dock/waiting.html (the Pi's): the logo, its blue dot slowly
+# pulsing, the name, one line that gives no order.
 WAITING = """<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>maOS</title>
-<style>html{height:100%;background:#F4F5F8;color:#1c2030;font:500 40px system-ui,sans-serif}
-body{height:100%;margin:0;display:flex;align-items:center;justify-content:center}</style>
-<body><p>Allumez la console près du Dock</p>
+<style>html,body{margin:0;height:100%;overflow:hidden;cursor:none}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f4f5f8;
+color:#6b7080;font:500 4.1vh Inter,Roboto,system-ui,sans-serif}
+svg{width:18vh;height:18vh}h1{margin:3vh 0 6vh;color:#1d2028;font-size:7.4vh;font-weight:500;line-height:1}p{margin:0}
+.top{animation:pulse 2.4s cubic-bezier(.22,1,.36,1) infinite alternate}@keyframes pulse{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.top{animation:none}}</style>
+<body><svg viewBox="0 0 40 40" fill="#1d2028" aria-hidden="true"><circle class="top" cx="20" cy="8" r="6" fill="#36b9e8"/>
+<circle cx="8" cy="20" r="6"/><circle cx="32" cy="20" r="6"/><circle cx="20" cy="32" r="6"/></svg>
+<h1>maOS</h1><p>En attente de la console</p>
 <script>setInterval(function(){fetch('/state').then(function(r){return r.json()})
 .then(function(s){if(s.console)location.reload()}).catch(function(){})},2000)</script>"""
 

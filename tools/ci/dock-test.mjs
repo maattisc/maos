@@ -141,7 +141,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   await until(async () => { try { return (await fetch(URL + 'state')).ok; } catch { return false; } }, 10000, 'the Dock starts');
   await page.goto(URL);
-  check((await page.textContent('body')).includes('Allumez la console'), 'before the console: the waiting page');
+  check((await page.textContent('body')).includes('En attente de la console'), 'before the console: the waiting page');
 
   // The wrong key first: refused, and the page still waits.
   const wrongLog = join(work, 'wrong.jsonl');
@@ -348,8 +348,8 @@ try {
 
   // The console leaves: the waiting page comes back.
   consoleP.kill();
-  await until(async () => { try { return (await page.textContent('body')).includes('Allumez la console'); } catch { return false; } }, 10000, 'the waiting page');
-  check((await page.textContent('body')).includes('Allumez la console'), 'the console left: the waiting page again');
+  await until(async () => { try { return (await page.textContent('body')).includes('En attente de la console'); } catch { return false; } }, 10000, 'the waiting page');
+  check((await page.textContent('body')).includes('En attente de la console'), 'the console left: the waiting page again');
 
   // In hand: the console's own page while it is on the Dock ("Diffusion").
   const hand = await browser.newPage({ viewport: { width: 900, height: 420 } });
