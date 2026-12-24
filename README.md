@@ -44,6 +44,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `docs/MPACK.md`   | Packs and codes, and maOS Admin (design, not built yet)      |
 | `docs/MEMBERS.md` | Family members, unlocks, protected apps (design, not built yet) |
 | `docs/DOCK.md`    | The Dock: the TV without lag for web apps (design, not built yet) |
+| `docs/DOCKED.md`  | maOS on the Dock: the same maOS run by the Dock, no video (design, not built yet) |
 | `docs/DECISIONS.md` | Why maOS is the way it is: every decision, newest first     |
 | `docs/CRDROID.md` | The family console on crDroid: files, steps, result          |
 

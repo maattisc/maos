@@ -4,6 +4,26 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-24 — maOS on the Dock (design, not built)
+
+**Decided** (`docs/DOCKED.md`): on the Dock, the console no longer sends its
+screen as video. The Dock runs the same maOS (its interface and its games)
+at the TV's size; only the controller's buttons and the bridge's calls cross
+the direct link. Device: the Kubb mini PC (model to note).
+**How, cleanly:** one interface and two shells that keep the same written
+bridge (`docs/BRIDGE.md`, to write); the console owns all the data and
+answers the Dock's calls, forwarded the same way for every method; the Dock
+keeps nothing of the family; a save is never in two places; the console
+brings the Dock its interface, shell and pinned cores, so the Dock never
+needs the Internet.
+**Why:** video costs picture (1024×472 at most), delay and battery. The
+interface is a web page and the games are libretro cores: a PC runs both.
+**Rejected:** the Kubb as a second console (its own games and saves: no
+longer "the console on the TV"); the Kubb as the family's server (the
+server runs all the time, the Dock does not, and travels).
+**Revisits** "The Dock shows the whole console, by itself" (2026-12-22):
+scrcpy stays as the fallback until this is built.
+
 ## 2026-12-24 — The Dock needs no network (built; console side not tested yet)
 
 **Decided** (`docs/DOCK.md`, "The whole console on the TV"; shell 0.4.74,
