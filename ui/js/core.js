@@ -615,7 +615,7 @@
   }
 
   var builtIn = (window.MAOS_APPS || []).filter(function (a) {
-    if (a.open === 'cast') return M.hasModule('cast');
+    if (a.open === 'cast') return M.place !== 'dock' && M.hasModule('cast');   // the console's own screen
     if (a.download) return M.hasModule('freeGames') && M.hasModule('retro');
     if (a.open === 'game') return M.hasModule('retro');
     return true;

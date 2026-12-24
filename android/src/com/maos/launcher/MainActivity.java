@@ -117,7 +117,9 @@ public class MainActivity extends Activity {
         @Override
         public void onReceive(Context context, Intent intent) {
             boolean off = Intent.ACTION_SCREEN_OFF.equals(intent.getAction());
-            if (off) PadPower.screenOff(context); else PadPower.screenOn();
+            // On the Dock, the controller stays powered: it plays on the TV.
+            if (off && !(dock != null && dock.docked())) PadPower.screenOff(context);
+            else if (!off) PadPower.screenOn();
             if (off) dock.screenOff(); else dock.screenOn();
             emit(off ? "maosScreenOff" : "maosScreenOn");
         }
@@ -193,8 +195,13 @@ public class MainActivity extends Activity {
         @Override public void pad(String mode) { dockPad = mode == null ? "" : mode; }
         @Override public void linked(boolean on) {
             dockPad = "";
-            // Back in hand: the page reads its storage again (the Dock may have changed it).
-            if (!on) runOnUiThread(MainActivity.this::loadUi);
+            if (on) {
+                emit("maosDocked", true);         // the console's page: "Sur la télé"
+                PadPower.screenOn();              // the controller plays on the TV
+            } else {
+                // Back in hand: the page reads its storage again (the Dock may have changed it).
+                runOnUiThread(MainActivity.this::loadUi);
+            }
         }
         @Override public void log(String what) { android.util.Log.i("maOS", what); }
     }
@@ -739,6 +746,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getPlace() {
             return "hand";
+        }
+
+        /** maOS is on the Dock now: the TV shows it, this page waits ("Sur la
+         *  télé"). Also told as window.maosDocked(true). Shell 0.4.78+. */
+        @JavascriptInterface
+        public boolean isDocked() {
+            return dock != null && dock.docked();
+        }
+
+        /** "Reprendre en main": the console leaves the Dock, until its screen
+         *  goes off and on again (Dock.leave). Shell 0.4.78+. */
+        @JavascriptInterface
+        public void leaveDock(String key) {
+            if (!allowed(key) || dock == null) return;
+            dock.leave();
         }
 
         /** Version of this Android shell (versionName), shown next to the UI version. */

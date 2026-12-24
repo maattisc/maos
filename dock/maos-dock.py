@@ -69,6 +69,8 @@ HAND = {
     "powerOptions": json.dumps({"screen": False, "reboot": False, "off": False}),
     "pauseKiosk": None,
     "resumeKiosk": None,
+    "isDocked": False,
+    "leaveDock": None,
 }
 
 

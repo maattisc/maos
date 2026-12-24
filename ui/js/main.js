@@ -13,7 +13,7 @@
   var DOCK = [
     { id: 'settings', label: 'Paramètres', icon: M.ICONS.settings, action: M.openSettings },
     { id: 'sleep', label: 'Veille', icon: M.ICONS.sleep, action: sleep },
-  ];
+  ].filter(function (item) { return !(M.place === 'dock' && item.id === 'sleep'); });   // the TV sleeps by itself
 
   function renderDock() {
     var dock = $('dock');
@@ -144,6 +144,34 @@
     showLock(screenOff === true);
     if (screenOff !== true) idleTimer = setTimeout(sleep, 10000);
   }
+  // ------------------------------------------------------- On the Dock ----
+  // The console went on the Dock (shell 0.4.78+): the TV shows maOS, this
+  // page waits, its screen goes off after a minute. "Reprendre en main"
+  // leaves the Dock; the shell then loads this page again.
+  var dockedEl = $('docked');
+  var dockedTimer = null;
+  function docked() {
+    if (M.place === 'dock' || !dockedEl.hidden) return;
+    dockedEl.hidden = false;
+    M.shellBrightness(0.02);
+    dockedDim();
+  }
+  function dockedDim() {
+    clearTimeout(dockedTimer);
+    dockedTimer = setTimeout(function () {
+      if (bridge && bridge.power && M.powerOptions().screen) bridge.power(window.maosKey, 'screen');
+    }, 60000);
+  }
+  dockedEl.addEventListener('pointerdown', dockedDim, true);
+  $('docked-leave').addEventListener('click', function () {
+    M.haptic(18);
+    $('docked-leave').disabled = true;
+    $('docked-text').textContent = 'Retour en main…';
+    if (bridge && bridge.leaveDock) bridge.leaveDock(window.maosKey);
+  });
+  window.maosDocked = function (on) { if (on) docked(); };
+  if (bridge && bridge.isDocked && bridge.isDocked()) docked();
+
   window.maosScreenOff = function () { lockNow(true); };
   window.maosScreenOn = function () { lockNow(false); };
 
@@ -153,7 +181,7 @@
   function resetAutoSleep() {
     clearTimeout(autoSleepTimer);
     var min = M.getAutoSleep();
-    if (!min) return;
+    if (!min || M.place === 'dock') return;   // the console's screen only
     autoSleepTimer = setTimeout(function () {
       if (!sleepEl.hidden || M.isAppOpen()) { resetAutoSleep(); return; }
       sleep();

@@ -111,6 +111,24 @@ try {
   check(info.text.includes('Lola'), "the console's profile is shown (its storage)");
   await page.screenshot({ path: join(work, 'dock-home.png') });
 
+  // The hand's rows are not on the TV: Diffusion, sleep, brightness, power, maintenance.
+  const hidden = await page.evaluate(() => {
+    const M = window.maos;
+    const home = document.body.innerText;
+    M.openSettings('screen');
+    const screen = document.getElementById('settings').innerText;
+    M.openSettings('system');
+    const system = document.getElementById('settings').innerText;
+    return { diffusion: home.includes('Diffusion'), sleep: !!document.getElementById('dock-sleep'),
+      brightness: screen.includes('Luminosité'), autoSleep: /Veille/.test(screen),
+      power: system.includes('Éteindre'), docked: !document.getElementById('docked').hidden };
+  });
+  check(!hidden.diffusion && !hidden.sleep, 'the TV has no Diffusion and no sleep button');
+  check(!hidden.brightness && !hidden.autoSleep && !hidden.power, "the TV's settings have no brightness, sleep or power");
+  check(!hidden.docked, 'the TV never shows "Sur la télé"');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.maosBack && window.maosBack());
+
   const calls = logged(callsLog).filter((m) => m.t === 'call');
   const methods = new Set(calls.map((m) => m.method));
   for (const m of ['getStorage', 'listGames', 'getBattery']) check(methods.has(m), `the console is asked ${m}`);
@@ -167,6 +185,33 @@ try {
   consoleP.kill();
   await until(async () => { try { return (await page.textContent('body')).includes('Allumez la console'); } catch { return false; } }, 10000, 'the waiting page');
   check((await page.textContent('body')).includes('Allumez la console'), 'the console left: the waiting page again');
+
+  // In hand: the console's own page while it is on the Dock ("Sur la télé").
+  const hand = await browser.newPage({ viewport: { width: 900, height: 420 } });
+  const handErrors = [];
+  hand.on('pageerror', (e) => handErrors.push(String(e)));
+  await hand.addInitScript(() => {
+    window.calls = [];
+    const answers = { getPlace: 'hand', isDocked: false, getBattery: '{"level":80,"charging":true}',
+      getStorage: '{}', listGames: '[]', listApps: '[]', getConfig: '', getUpdateStatus: '{}',
+      powerOptions: '{"screen":true,"reboot":true,"off":true}' };
+    window.MaOS = new Proxy({}, { get: (t, name) => (...args) => {
+      window.calls.push([name].concat(args));
+      return name in answers ? answers[name] : (name.startsWith('is') ? false : '');
+    } });
+    window.maosKey = 'hand-key';
+  });
+  await hand.goto('file://' + join(root, 'ui/index.html'));
+  await sleep(800);
+  check(await hand.evaluate(() => document.getElementById('docked').hidden), 'in hand, not docked: no "Sur la télé"');
+  await hand.evaluate(() => window.maosDocked(true));
+  await sleep(2500);   // the start screen goes first
+  check(await hand.isVisible('#docked'), 'docked: the console shows "Sur la télé"');
+  await hand.screenshot({ path: join(work, 'hand-docked.png') });
+  check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'setBrightness' && c[2] === 0.02)), 'docked: the console dims its screen');
+  await hand.click('#docked-leave');
+  check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'leaveDock' && c[1] === 'hand-key')), '"Reprendre en main" leaves the Dock');
+  check(handErrors.length === 0, 'no error in the console\'s page' + (handErrors.length ? ': ' + handErrors.join(' | ') : ''));
 } finally {
   await browser.close();
   for (const p of procs) p.kill();
