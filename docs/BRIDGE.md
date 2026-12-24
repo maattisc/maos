@@ -55,7 +55,7 @@ a call from the interface to a method that is not here.
 | `restartUi` | | screen | Reloads the interface (a new version) |
 | `getPlace` | → `hand` or `dock` | screen | Where the interface runs: on the Dock it hides the **hand** rows and asks the console for its files (shell 0.4.76+) |
 | `isDocked` | → bool | hand | The console is on the Dock: its page shows "Sur la télé" (shell 0.4.78+) |
-| `leaveDock` | `key` | hand | "Reprendre en main": leaves the Dock until the screen goes off and on (shell 0.4.78+) |
+| `leaveDock` | `key` | hand | "Reprendre": leaves the Dock until the screen goes off and on (shell 0.4.78+) |
 | `getShellVersion` | → text | screen | This shell's version, shown next to the interface's |
 | `checkForUpdate` | | console | Looks for a new release; progress as `maosUpdateEvent` |
 | `getUpdateStatus` | → JSON `{"state", "version", "message"}` | console | The last update's state |

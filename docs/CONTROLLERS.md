@@ -92,6 +92,9 @@ How the ring moves (`nearest` in pad.js):
   opened it, and a redrawn page (a game installed) to the same button.
 - **Room around.** The page scrolls so that a bit of the next row shows, and
   the first row brings its title (`reveal`).
+- **A notification's button.** A notification with a button ("Redémarrer",
+  "Wi-Fi") takes the ring to it: OK presses it, back closes the notification,
+  and the ring goes back to where it was. It stays 8 s instead of 4.
 - **The shape of what it is on** (`maos.css`, "A controller's ring"): a
   game's cover, a profile's avatar, a slider's knob, the inside of a row.
   While the ring is elsewhere, the selection stays in grey: one blue ring.

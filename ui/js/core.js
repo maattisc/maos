@@ -409,7 +409,10 @@
     void t.offsetWidth;                // restart the entrance animation
     t.hidden = false;
     clearTimeout(toastTimer);
-    if (!sticky) toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
+    // With a button: longer, the time to reach it with the controller.
+    var action = html.indexOf('toast-btn') !== -1;
+    if (!sticky) toastTimer = setTimeout(function () { t.hidden = true; }, action ? 8000 : 4000);
+    if (M.onToast) M.onToast(t);         // the controller's ring (pad.js)
   };
   M.hideToast = function () { clearTimeout(toastTimer); M.$('toast').hidden = true; };
 

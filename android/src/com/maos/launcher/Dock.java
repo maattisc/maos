@@ -63,7 +63,7 @@ final class Dock {
     private volatile boolean ap;            // the network is up, or on its way
     private volatile long apSince, dockSeen, retryAfter;
     private volatile boolean checking;
-    private volatile boolean held;          // "Reprendre en main": no Dock until the next screen on
+    private volatile boolean held;          // "Reprendre": no Dock until the next screen on
     private boolean scanning, askedBluetooth;   // main thread
 
     /** makeLink: the link to the Dock's shell, for the key of dock.cfg (KEY=). */
@@ -101,7 +101,7 @@ final class Dock {
         return l != null && l.linked();
     }
 
-    /** "Reprendre en main" (Bridge.leaveDock): the console leaves the Dock,
+    /** "Reprendre" (Bridge.leaveDock): the console leaves the Dock,
      *  and does not go back to it until its screen goes off and on again. */
     void leave() {
         held = true;

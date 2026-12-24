@@ -204,13 +204,33 @@ try {
   await hand.goto('file://' + join(root, 'ui/index.html'));
   await sleep(800);
   check(await hand.evaluate(() => document.getElementById('docked').hidden), 'in hand, not docked: no "Sur la télé"');
+
+  // A notification's button, with the controller: the ring goes to it, OK presses it.
+  await sleep(1800);   // the start screen goes first
+  const toast = await hand.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.maosPad('right');                       // the controller in use
+    window.maos.showToast('<span>Test</span><button class="toast-btn" id="toast-test" onclick="window.pressed = (window.pressed || 0) + 1">Oui</button>');
+    await wait(100);
+    const ringed = document.getElementById('toast-test').classList.contains('pad-focus');
+    window.maosPad('ok');
+    await wait(100);
+    window.maos.showToast('<span>Test</span><button class="toast-btn" id="toast-test">Oui</button>');
+    await wait(100);
+    window.maosPad('back');
+    await wait(100);
+    return { ringed, pressed: window.pressed === 1, closed: document.getElementById('toast').hidden,
+      back: !!document.querySelector('#home .pad-focus') };
+  });
+  check(toast.ringed && toast.pressed, "the controller reaches a notification's button and presses it");
+  check(toast.closed && toast.back, 'back closes the notification, the ring goes back to the page');
   await hand.evaluate(() => window.maosDocked(true));
-  await sleep(2500);   // the start screen goes first
+  await sleep(700);
   check(await hand.isVisible('#docked'), 'docked: the console shows "Sur la télé"');
   await hand.screenshot({ path: join(work, 'hand-docked.png') });
   check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'setBrightness' && c[2] === 0.02)), 'docked: the console dims its screen');
   await hand.click('#docked-leave');
-  check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'leaveDock' && c[1] === 'hand-key')), '"Reprendre en main" leaves the Dock');
+  check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'leaveDock' && c[1] === 'hand-key')), '"Reprendre" leaves the Dock');
   check(handErrors.length === 0, 'no error in the console\'s page' + (handErrors.length ? ': ' + handErrors.join(' | ') : ''));
 } finally {
   await browser.close();

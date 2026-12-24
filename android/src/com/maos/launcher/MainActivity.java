@@ -755,7 +755,7 @@ public class MainActivity extends Activity {
             return dock != null && dock.docked();
         }
 
-        /** "Reprendre en main": the console leaves the Dock, until its screen
+        /** "Reprendre": the console leaves the Dock, until its screen
          *  goes off and on again (Dock.leave). Shell 0.4.78+. */
         @JavascriptInterface
         public void leaveDock(String key) {

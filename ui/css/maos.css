@@ -504,7 +504,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .docked[hidden] { display: none; }
 .docked-title { font-size: 30px; font-weight: 700; }
-.docked-text { font-size: 16px; opacity: 0.7; }
 .docked .pill-btn { margin-top: 18px; }
 @keyframes fade-out { to { opacity: 0; } }
 

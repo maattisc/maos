@@ -146,7 +146,7 @@
   }
   // ------------------------------------------------------- On the Dock ----
   // The console went on the Dock (shell 0.4.78+): the TV shows maOS, this
-  // page waits, its screen goes off after a minute. "Reprendre en main"
+  // page waits, its screen goes off after a minute. "Reprendre"
   // leaves the Dock; the shell then loads this page again.
   var dockedEl = $('docked');
   var dockedTimer = null;
@@ -166,7 +166,6 @@
   $('docked-leave').addEventListener('click', function () {
     M.haptic(18);
     $('docked-leave').disabled = true;
-    $('docked-text').textContent = 'Retour en main…';
     if (bridge && bridge.leaveDock) bridge.leaveDock(window.maosKey);
   });
   window.maosDocked = function (on) { if (on) docked(); };

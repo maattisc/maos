@@ -30,6 +30,11 @@
     return $('home');
   }
 
+  // The notification's button counts as part of what is on top.
+  function inLayer(el, root) {
+    return root.contains(el) || (!$('toast').hidden && $('toast').contains(el));
+  }
+
   function visible(el) {
     if (el.disabled || el.closest('[hidden]')) return false;
     var r = el.getBoundingClientRect();
@@ -181,7 +186,7 @@
   function move(dx, dy) {
     var root = layer();
     if (!root) return;
-    if (!current || !root.contains(current) || !visible(current)) { ring(start(root)); return; }
+    if (!current || !inLayer(current, root) || !visible(current)) { ring(start(root)); return; }
     // A slider: left and right change its value.
     if (dx && current.matches('input[type="range"]')) {
       var step = Number(current.step) || 1;
@@ -216,7 +221,7 @@
   function settleSoon(tries) {
     setTimeout(function () {
       var root = layer();
-      if (!document.body.classList.contains('pad-mode') || !root || (current && root.contains(current) && visible(current))) return;
+      if (!document.body.classList.contains('pad-mode') || !root || (current && inLayer(current, root) && visible(current))) return;
       var was = root.padAt;
       ring(was && root.contains(was) && visible(was) ? was : start(root));
       if (!current && tries !== 0) settleSoon((tries || 30) - 1);
@@ -240,12 +245,13 @@
       case 'ok':
         if (root === $('sleep')) { $('sleep').click(); break; }   // a tap on the lock screen
         if (!root) break;
-        if (!current || !root.contains(current) || !visible(current)) { ring(start(root)); break; }
+        if (!current || !inLayer(current, root) || !visible(current)) { ring(start(root)); break; }
         if (current.matches('.lib-card') && !M.isInstalled(current.dataset.select)) { toPanel(); break; }   // to its Installer
         current.click();
         settleSoon();
         break;
       case 'back':
+        if (current && $('toast').contains(current)) { M.hideToast(); break; }   // the notification, not the page
         if (inPanel(root)) { toGame(); break; }
         window.maosBack(); settleSoon(); break;
       case 'home': goHome(); settleSoon(); break;
@@ -265,6 +271,25 @@
     if (layer()) { if (pressed && APP_WORDS[button]) window.maosPad(APP_WORDS[button]); return; }
     M.toApp({ maos: 'pad', player: player, button: button, pressed: !!pressed });
   };
+
+  // A notification with a button ("Redémarrer", "Wi-Fi"...): the ring goes
+  // to its button, and back to where it was when the notification goes.
+  var beforeToast = null;
+  M.onToast = function (toast) {
+    var b = toast.querySelector('.toast-btn');
+    if (!b || !document.body.classList.contains('pad-mode') || !layer()) return;
+    if (!current || !toast.contains(current)) beforeToast = current;
+    ring(b);
+    M.sfx.select();
+  };
+  new MutationObserver(function () {
+    if (!$('toast').hidden || !current || current.isConnected && !$('toast').contains(current)) return;
+    var root = layer();
+    if (!root) return;
+    var was = beforeToast;
+    beforeToast = null;
+    ring(was && was.isConnected && root.contains(was) && visible(was) ? was : start(root));
+  }).observe($('toast'), { attributes: true, attributeFilter: ['hidden'] });
 
   // A finger on the screen: the ring goes away until the controller is used again.
   document.addEventListener('pointerdown', function () {

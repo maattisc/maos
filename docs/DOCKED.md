@@ -151,7 +151,7 @@ Every bridge method is of one kind:
   the link and the controller's power stay (`Dock.screenOff`,
   `PadPower.screenOff` skipped while docked). The direct network keeps the
   CPU awake as before (its wake lock).
-- **Leaving**: "Reprendre en main" (`leaveDock`) takes the network down; the
+- **Leaving**: "Reprendre" (`leaveDock`) takes the network down; the
   console does not go back to the Dock until its screen goes off and on
   again. Taking the console away does the same by itself (the Dock leaves its
   network after a few seconds). Either way, maOS's page loads again in hand.
@@ -190,7 +190,7 @@ same code runs on a PC in CI against the Dock's shell
 
 ## On the console while it is on the Dock
 
-- Its screen says "Sur la télé", dimmed; a button "Reprendre en main".
+- Its screen says "Sur la télé", dimmed; a button "Reprendre".
 - The controller stays powered: being on the Dock counts as awake for
   `PadPower` (USB controllers sleep with the screen today).
 - **Leaving the Dock** (the button, the link lost, or the TV unplugged): a

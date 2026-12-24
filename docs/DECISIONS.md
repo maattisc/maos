@@ -10,7 +10,7 @@ direction; never rewrite an old one (mark it superseded instead).
 the TV hides what only concerns the console in hand (Diffusion, sleep,
 brightness, power, Maintenance); the console shows "Sur la télé" and may
 sleep without dropping the link or the controller's power.
-**Leaving** is "Reprendre en main", or simply taking the console away; the
+**Leaving** is "Reprendre", or simply taking the console away; the
 console does not go back to the Dock until its screen goes off and on, so a
 choice to leave holds.
 
