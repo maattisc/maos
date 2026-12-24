@@ -18,6 +18,7 @@
   // Where the interface runs: "hand" (the console) or "dock" (the Dock runs
   // it, docs/DOCKED.md). Shells before 0.4.76 have no getPlace: in hand.
   M.place = M.bridge && M.bridge.getPlace ? String(M.bridge.getPlace()) : 'hand';
+  document.documentElement.dataset.place = M.place;   // the rings' width (maos.css, --px)
   // The console's own files (covers, app icons, the family's pictures): its
   // folder in hand; on the Dock, asked of the console by the Dock's shell.
   M.FILES = M.place === 'dock' ? location.origin + '/files/'

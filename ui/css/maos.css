@@ -9,6 +9,7 @@
 :root {
   --tile-shadow: 0 14px 28px -14px rgba(29, 32, 40, 0.30), 0 2px 5px rgba(29, 32, 40, 0.05);
 
+  --px: 1px;                          /* the rings' pixel */
   --m: 6.4vh;                         /* one margin for the four edges of the screen (same on both axes) */
   --gap: 4.4vh;                       /* between tiles (across and down), cards and dock buttons; clears the selection ring */
   --tile: min(44vh, 26vw);            /* a big tile (lock screen) */
@@ -35,14 +36,17 @@
   --h-btn-s: 8.4vh;                   /* a button inside a row or a card */
 }
 
+/* On the TV, 1080 px high and more: the same share of the screen as on the console. */
+:root[data-place="dock"] { --px: calc(100vh / 393); }
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 /* No outline after a tap; a clear one when moving with a keyboard or a pad. */
 :focus:not(:focus-visible) { outline: none; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+:focus-visible { outline: calc(3 * var(--px)) solid var(--accent); outline-offset: calc(4 * var(--px)); }
 /* A controller's ring (pad.js): the selection's ring (4 px of air, 3 px of
    blue), in the shape of what it is on. At once: a fade would come after the button. */
-.pad-mode .pad-focus { outline: 3px solid var(--accent); outline-offset: 4px; }
+.pad-mode .pad-focus { outline: calc(3 * var(--px)) solid var(--accent); outline-offset: calc(4 * var(--px)); }
 /* One ring only: Android gives the first button the web view's own focus when
    the controller takes over from the touch screen, or when a page closes. */
 .pad-mode :focus-visible:not(.pad-focus) { outline: none; }
@@ -51,10 +55,10 @@
 .pad-mode .tile.pad-focus, .pad-mode .lib-card.pad-focus { outline: none; }
 .pad-mode .tile.selected:not(.pad-focus),
 .pad-mode .lib-card.selected:not(.pad-focus) .lib-cover,
-.pad-mode .profile-item.current:not(.pad-focus) .avatar { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--line-strong), var(--tile-shadow); }
+.pad-mode .profile-item.current:not(.pad-focus) .avatar { box-shadow: 0 0 0 calc(4 * var(--px)) var(--bg), 0 0 0 calc(7 * var(--px)) var(--line-strong), var(--tile-shadow); }
 /* A profile: round its avatar, not its name too. */
 .pad-mode .profile-item.pad-focus { outline: none; }
-.pad-mode .profile-item.pad-focus .avatar { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow) !important; }
+.pad-mode .profile-item.pad-focus .avatar { box-shadow: 0 0 0 calc(4 * var(--px)) var(--bg), 0 0 0 calc(7 * var(--px)) var(--accent), var(--tile-shadow) !important; }
 /* A row of a card: inside it, its corners following the card's. */
 .pad-mode .row-button.pad-focus { position: relative; outline: none; }
 .pad-mode .row-button.pad-focus::after {
@@ -62,14 +66,14 @@
   position: absolute;
   inset: 0.8vh;
   border-radius: calc(var(--r-m) - 0.8vh);
-  box-shadow: inset 0 0 0 3px var(--accent);
+  box-shadow: inset 0 0 0 calc(3 * var(--px)) var(--accent);
   pointer-events: none;
 }
 /* A slider: round its knob. */
 .pad-mode .slider.pad-focus { outline: none; }
-.pad-mode .slider.pad-focus::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--surface), 0 0 0 7px var(--accent); }
+.pad-mode .slider.pad-focus::-webkit-slider-thumb { box-shadow: 0 0 0 calc(4 * var(--px)) var(--surface), 0 0 0 calc(7 * var(--px)) var(--accent); }
 /* A colour or picture already chosen wears its own dark ring: outside it. */
-.pad-mode .swatch.selected.pad-focus, .pad-mode .member-choice.selected.pad-focus { outline-offset: 9px; }
+.pad-mode .swatch.selected.pad-focus, .pad-mode .member-choice.selected.pad-focus { outline-offset: calc(9 * var(--px)); }
 
 /* Elements with a display rule must still disappear when [hidden]. */
 [hidden] { display: none !important; }
@@ -351,7 +355,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tile.selected {
   z-index: 1;                          /* its ring above the neighbours */
   transform: scale(1.03);
-  box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow);
+  box-shadow: 0 0 0 calc(4 * var(--px)) var(--bg), 0 0 0 calc(7 * var(--px)) var(--accent), var(--tile-shadow);
 }
 /* Room for more apps: a very light fill, no outline, so the real tiles lead. */
 .tile.empty {
@@ -996,7 +1000,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .lib-list::-webkit-scrollbar, .lib-panel::-webkit-scrollbar { display: none; }
 /* The game in focus: its cover ringed like a selected home tile. */
-.lib-card.selected .lib-cover { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow); }
+.lib-card.selected .lib-cover { box-shadow: 0 0 0 calc(4 * var(--px)) var(--bg), 0 0 0 calc(7 * var(--px)) var(--accent), var(--tile-shadow); }
 /* The game in focus, whole on the screen: it never scrolls. Cover, console,
    name, year and players at the top, its buttons at the bottom. */
 .lib-panel {
@@ -1100,7 +1104,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .profile-item .avatar { transition: transform 0.15s var(--ease); box-shadow: var(--tile-shadow); }
 .profile-item:active .avatar { transform: scale(0.95); }
-.profile-item.current .avatar { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow); }
+.profile-item.current .avatar { box-shadow: 0 0 0 calc(4 * var(--px)) var(--bg), 0 0 0 calc(7 * var(--px)) var(--accent), var(--tile-shadow); }
 .profile-item-name { margin-top: var(--s2); }
 /* The admin profile: a small lock before its name, off the avatar. */
 .avatar-wrap { position: relative; display: block; }
@@ -1210,7 +1214,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .swatches { gap: var(--s3); }
 .swatch:active { transform: scale(0.9); }
-.swatch.selected { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
+.swatch.selected { box-shadow: 0 0 0 calc(3 * var(--px)) var(--bg), 0 0 0 calc(6 * var(--px)) var(--text); }
 
 /* The profile editor's family rows: its member, the picture it wears. */
 .member-choices { display: flex; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s5); padding: var(--s2) 0 0 6px; }
@@ -1228,7 +1232,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .member-choice .avatar { width: 100%; height: 100%; min-width: 0; min-height: 0; font-size: 3.6vh; }
 .member-choice.none { border: 2px dashed var(--text-3); }
 .member-choice:active { transform: scale(0.9); }
-.member-choice.selected { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
+.member-choice.selected { box-shadow: 0 0 0 calc(3 * var(--px)) var(--bg), 0 0 0 calc(6 * var(--px)) var(--text); }
 
 /* Settings rows that open something (profiles). */
 .row-button { cursor: pointer; }

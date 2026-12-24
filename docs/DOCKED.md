@@ -274,7 +274,8 @@ libretro frontend in Python 3 (standard library) with the system's SDL2
   Maintenance. The TV keeps its own screen; the console keeps its own kiosk.
 - **On the console**, once linked (`maosDocked(true)`, or `isDocked()` when
   the page loads again): a black "Diffusion" screen above everything,
-  dimmed, the screen off after a minute. Its screen may sleep: the network,
+  dimmed. Its screen stays on (UI 0.9.98): Android gives an app no button of
+  the controller while the screen is off. If the power button turns it off, the network,
   the link and the controller's power stay (`Dock.screenOff`,
   `PadPower.screenOff` skipped while docked). The direct network keeps the
   CPU awake as before (its wake lock). Android closes the connections of an

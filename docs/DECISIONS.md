@@ -17,7 +17,10 @@ offers to translate maOS. maOS is exempt from Android's battery saving, which
 cut the link 5 s after the console's screen went off, and a screen going off
 while the Dock is being joined no longer stops it. The controller's buttons are sent to
 the Dock from a thread of their own: Android refuses the network on its main
-thread, so none ever arrived (CI, on a PC, could not see it).
+thread, so none ever arrived (CI, on a PC, could not see it). While on the Dock, the console's screen stays on, dark,
+instead of going off after a minute (UI 0.9.98): Android gives an app no
+button while the screen is off. The rings are as thick on the TV, for its
+size, as on the console.
 **Decided:** the TV's waiting page says "En attente de la console", no
 longer "Allumez la console près du Dock". **Why:** the owner's choice: the
 interface does not give orders.
