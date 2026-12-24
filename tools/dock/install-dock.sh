@@ -59,6 +59,13 @@ A
 systemctl mask -q sleep.target suspend.target hibernate.target hybrid-sleep.target
 loginctl enable-linger "$U"
 
+# A desktop already installed: its login screen would take the TV from the
+# kiosk. The machine starts without it (undo: sudo systemctl set-default graphical.target).
+if [ "$(systemctl get-default)" = graphical.target ]; then
+  systemctl set-default -q multi-user.target
+  echo "   the desktop no longer starts by itself: the TV is the kiosk's"
+fi
+
 echo "== the files"
 as_user mkdir -p "$H/maos/dock" "$H/dock" "$H/.config/systemd/user/default.target.wants"
 for f in "$REPO"/dock/*; do as_user cp "$f" "$H/maos/dock/"; done
@@ -101,8 +108,28 @@ SSID=$(sed -n 's/^SSID=//p' "$H/dock/direct.cfg")
 PASS=$(sed -n 's/^PASS=//p' "$H/dock/direct.cfg")
 IFACE=$(sed -n 's/^IFACE=//p' "$H/dock/direct.cfg")
 as_user sh -c "umask 077; printf 'SSID=%s\nPASS=%s\nKEY=%s\n' '$SSID' '$PASS' \"\$(cat '$H/dock/link.key')\" > '$H/dock/console-dock.cfg'"
-if grep -qs "$IFACE" /etc/network/interfaces; then
-  echo "note: $IFACE is in /etc/network/interfaces: NetworkManager leaves it alone. Remove its lines there (the Ethernet cable is enough at home)."
+# A Debian installed over Wi-Fi without a desktop keeps its Wi-Fi in
+# /etc/network/interfaces, where NetworkManager does not touch it: that
+# network moves to NetworkManager ("home", the same name and password), from
+# the next start. The old file is kept beside it.
+N=/etc/network/interfaces
+if grep -qs "^iface $IFACE " "$N"; then
+  HS=$(awk -v i="$IFACE" '$1 == "iface" {on = ($2 == i)} on && $1 == "wpa-ssid" {sub(/^[ \t]*wpa-ssid[ \t]+/, ""); print; exit}' "$N")
+  HP=$(awk -v i="$IFACE" '$1 == "iface" {on = ($2 == i)} on && $1 == "wpa-psk" {sub(/^[ \t]*wpa-psk[ \t]+/, ""); print; exit}' "$N")
+  cp "$N" "$N.before-maos"
+  if [ -n "$HS" ] && [ -n "$HP" ]; then
+    nmcli connection delete home >/dev/null 2>&1 || true
+    systemctl enable -q --now NetworkManager
+    nmcli connection add type wifi ifname "$IFACE" con-name home ssid "$HS" \
+      wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$HP" connection.autoconnect yes >/dev/null
+    echo "   the home Wi-Fi ($HS) moves to NetworkManager from the next start"
+  fi
+  # Its lines out of the file: "auto/allow-hotplug IFACE", "iface IFACE ..." and what follows, indented.
+  awk -v i="$IFACE" '
+    ($1 == "auto" || $1 == "allow-hotplug") && $2 == i {next}
+    $1 == "iface" {skip = ($2 == i)}
+    skip && ($1 == "iface" || /^[ \t]/ || /^$/) {next}
+    {skip = 0; print}' "$N.before-maos" > "$N"
 fi
 systemctl enable -q --now NetworkManager
 nmcli connection delete maos-direct >/dev/null 2>&1 || true

@@ -103,10 +103,14 @@ def kiosk_mode():
 
 
 def linked():
+    """On the console's network: the card up, and on maos-direct (on the Kubb,
+    the same card also joins the home Wi-Fi while the console is away)."""
     try:
-        return open(f"/sys/class/net/{LINK}/carrier").read().strip() == "1"
+        if open(f"/sys/class/net/{LINK}/carrier").read().strip() != "1":
+            return False
     except OSError:   # the interface is down
         return False
+    return run("nmcli", "-g", "GENERAL.CONNECTION", "device", "show", LINK).strip() == "maos-direct"
 
 
 def console():
@@ -284,5 +288,5 @@ while True:
         # No TV: leave the console's network, so it takes it down (Dock.java).
         if not now and linked():
             print("no TV: leaving the console's network", flush=True)
-            run("nmcli", "device", "disconnect", LINK)
+            run("nmcli", "connection", "down", "maos-direct")   # the home Wi-Fi may come back
     time.sleep(1)

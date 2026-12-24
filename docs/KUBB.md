@@ -1,33 +1,37 @@
 # Setting up the Kubb as the Dock (maOS on the TV)
 
 The steps to make the Kubb mini PC the Dock of `docs/DOCKED.md`, then to try
-it with the console. About an hour, most of it Debian's installer. Nothing
+it with the console. About half an hour. Nothing
 private goes in this repository: the key, the network's password and the
 machine's name stay on the Kubb and on the console.
 
-What is needed: the Kubb, a USB stick (4 GB or more), an Ethernet cable to
-the router for the installation (the Kubb's Wi-Fi card is the console's
-afterwards), a keyboard for the installer, the TV, the console with maOS's
-shell **0.4.83** or later (release `shell-v0.4.83`), and the PC with `adb`
-and `ssh` (Windows has both: `ssh` built in, `adb` from Android's platform
-tools).
+What is needed: the Kubb with **Debian 13** (already installed at home), on
+the home network for the setup (Wi-Fi or a cable), the TV, the console with
+maOS's shell **0.4.83** or later (release `shell-v0.4.83`), and the PC with
+`adb` and `ssh` (Windows has `ssh` built in; `adb` comes with Android's
+platform tools).
 
-## 1. Debian 13 on the Kubb (by hand, once)
+## 1. The Kubb reachable from the PC
 
-1. Write Debian 13's **netinst** image for amd64 (debian.org) on the USB
-   stick (Rufus or balenaEtcher on the PC), and start the Kubb from it
-   (F7, F11 or Del at power on, depending on its firmware).
-2. The installer, in order:
-   - language and keyboard: French is fine;
-   - the network: **the Ethernet cable**;
-   - machine name: e.g. `kubb` (then `kubb.local` from the PC);
-   - **root password: leave it empty** (so the user gets `sudo`);
-   - a user, e.g. `dock`: the kiosk's user;
-   - the disk: whole disk, all in one partition;
-   - software: **only "SSH server" and "standard system utilities"**
-     (no desktop: untick "Debian desktop environment" and GNOME).
-3. After its restart, from the PC: `ssh dock@kubb.local` (else the address
-   the router gives it).
+1. From the PC: `ssh <user>@<the Kubb's name>.local`, or its address on the
+   router. If SSH does not answer, on the Kubb itself (once, with a screen
+   and a keyboard): `sudo apt-get install -y openssh-server`.
+2. `sudo true` must work for that user. If not: `su -`, then
+   `usermod -aG sudo <user>`, then log out and in again.
+3. As it is now is fine:
+   - **Its Wi-Fi at home** stays its home network while the console is
+     away: if it is set in `/etc/network/interfaces` (a Debian without a
+     desktop), the script moves it to NetworkManager (the same name and
+     password, the old file kept as `interfaces.before-maos`), from the next
+     start. When the console comes, the same card joins the console's
+     network instead, and goes back home after.
+   - **A desktop** (GNOME...): the machine no longer starts it by itself, so
+     that the TV is the kiosk's (`sudo systemctl set-default
+     graphical.target` brings it back).
+
+(A Kubb without Debian: install Debian 13 netinst for amd64 from a USB stick
+first, with only "SSH server" and "standard system utilities", and an empty
+root password so the user gets `sudo`.)
 
 ## 2. The Dock's software (one script)
 
@@ -108,6 +112,7 @@ anything that differed.
 
 | What | Where |
 |---|---|
+| The home Wi-Fi, before the script (if it was there) | `/etc/network/interfaces.before-maos` |
 | maOS's shell (kept up to date by the console) | `~/maos/dock/` |
 | The starter, the kiosk | `~/dock/console-on-tv.py`, `~/dock/session.sh`, `~/dock/kiosk.sh` |
 | Their services | `~/.config/systemd/user/maos-dock.service`, `console-on-tv.service` |
