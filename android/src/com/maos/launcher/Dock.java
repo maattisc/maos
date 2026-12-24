@@ -210,14 +210,17 @@ final class Dock {
                 "for t in 1 2 3 4 5 6; do sleep 1; " + AP_IF + "; [ -n \"$I\" ] && break; done",
                 "[ -n \"$I\" ] || { echo none; exit 0; }",
                 "sleep 1",
-                "A=$(iw dev \"$I\" info | sed -n 's/.*channel [0-9]* (\\([0-9]*\\) MHz.*/\\1/p')",
+                // The channel Android really chose (iw does not show it for an AP here).
+                "A=$(dumpsys wifi 2>/dev/null | sed -n 's/.*SoftApInfo{.*frequency= *\\([0-9]*\\).*/\\1/p' | head -1)",
                 // Lost packets sent again after 30 ms, not 200: they froze the picture.
                 "N=$(ip route show table main dev \"$I\" | sed -n 's/^\\([0-9./]*\\) .*/\\1/p' | head -1)",
                 "[ -n \"$N\" ] && for t in \"$I\" \"${I}_local\" local_network; do"
                         + " ip route replace \"$N\" dev \"$I\" table \"$t\" rto_min 30ms 2>/dev/null; done",
                 "echo \"ap $I $F $A\"");
         Log.i("maOS", "dock: " + (out == null ? "no root" : out.trim()));
-        String[] w = out == null ? new String[0] : out.trim().split("\\s+");
+        // The last line: anything printed before it is not the answer.
+        String last = out == null ? "" : out.trim().replaceAll("(?s).*\n", "");
+        String[] w = last.split("\\s+");
         if (w.length < 3 || !w[0].equals("ap")) {
             stopAp();
             retryAfter = SystemClock.elapsedRealtime() + RETRY_MS;
@@ -238,12 +241,12 @@ final class Dock {
     private void check() {
         try {
             if (!ap) return;
-            String out = SystemSetup.Root.run("dock check",
+            String out = SystemSetup.Root.runQuiet("dock check",
                     AP_IF, "[ -n \"$I\" ] || { echo none; exit 0; }",
                     "echo \"n $(iw dev \"$I\" station dump | grep -c '^Station')\"");
             long now = SystemClock.elapsedRealtime();
             if (out == null) return;
-            out = out.trim();
+            out = out.trim().replaceAll("(?s).*\n", "");   // the last line only
             if (out.equals("none")) {               // Android took it down by itself
                 Log.i("maOS", "dock: the network went away");
                 stopAp();

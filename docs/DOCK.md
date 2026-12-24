@@ -76,7 +76,12 @@ kiosk comes back (6 s).
 4. **Pi**: `sudo sh tools/dock/direct-on.sh`, once. Then
    `console-on-tv.py` in `~/scrcpy/`, `console-on-tv.service` in
    `~/.config/systemd/user/`, and `systemctl --user enable --now
-   console-on-tv`.
+   console-on-tv`. The screen while no console is shown:
+   `tools/dock/waiting.html` in `~/dock/`, `ui/fonts/Inter-Medium.woff2` in
+   `~/dock/fonts/`, and `echo "file://$HOME/dock/waiting.html" > ~/dock/url`.
+   It shows the maOS logo, its blue dot pulsing, and "Recherche de la
+   console". No clock: the Pi has none of its own, and away from home no
+   network to set it.
 5. **Pi**: Bluetooth on, with an address that changes (Raspberry Pi OS
    blocks it at first): `sudo rfkill unblock bluetooth`, then
    `Privacy = device` in `/etc/bluetooth/main.conf` and
