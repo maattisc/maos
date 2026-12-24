@@ -1,5 +1,6 @@
 // dock-test.mjs: maOS on the Dock, on a PC (docs/DOCKED.md, step 3).
-//   node tools/ci/dock-test.mjs
+//   node tools/ci/dock-test.mjs                  # the console: tools/ci/dock-fake-console.py
+//   node tools/ci/dock-test.mjs --console java   # the console's real link (android DockLink.java)
 // Starts the Dock's shell (dock/maos-dock.py) and a made-up console
 // (tools/ci/dock-fake-console.py), then opens the Dock's page in Chromium as
 // its kiosk would, and checks:
@@ -12,7 +13,7 @@
 // - another page (not the kiosk's name) cannot use the bridge;
 // - a console with the wrong key is refused;
 // - when the console leaves, the waiting page comes back.
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import http from 'node:http';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,6 +28,31 @@ const work = mkdtempSync(join(tmpdir(), 'maos-dock-'));
 const keyFile = join(work, 'link.key');
 writeFileSync(keyFile, 'a3'.repeat(32) + '\n');
 const LINK = 18472, PAGE = 18480, URL = `http://127.0.0.1:${PAGE}/`;
+const JAVA = process.argv.includes('java');
+// The console's real link, built with org.json (the Android one has the same API).
+let javaCp = '';
+if (JAVA) {
+  const jar = join(work, 'json.jar');
+  execFileSync('curl', ['-sSfL', '-o', jar, 'https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar']);
+  const out = join(work, 'classes');
+  execFileSync('javac', ['-cp', jar, '-d', out, 'android/src/com/maos/launcher/DockLink.java',
+    'tools/ci/java/com/maos/launcher/DockLinkProbe.java'], { cwd: root, stdio: 'inherit' });
+  javaCp = `${out}:${jar}`;
+}
+// The console: the Python one, or the real link in Java.
+function console_(log, wrongKey, name) {
+  if (!JAVA) {
+    return start(['tools/ci/dock-fake-console.py', '--key-file', keyFile, '--link', `127.0.0.1:${LINK}`, '--log', log].concat(wrongKey ? ['--wrong-key'] : []), name);
+  }
+  let kf = keyFile;
+  if (wrongKey) { kf = join(work, 'wrong.key'); writeFileSync(kf, 'b4'.repeat(32) + '\n'); }
+  const p = spawn('java', ['-cp', javaCp, 'com.maos.launcher.DockLinkProbe', kf, '127.0.0.1', String(LINK), log], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
+  p.out = '';
+  p.stdout.on('data', (d) => { p.out += d; process.stdout.write(`[${name}] ${d}`); });
+  p.stderr.on('data', (d) => { if (!String(d).startsWith('Picked up')) process.stdout.write(`[${name}!] ${d}`); });
+  procs.push(p);
+  return p;
+}
 let failed = 0, checked = 0;
 function check(ok, what) { checked++; if (!ok) { failed++; console.log('FAIL ' + what); } else console.log('ok   ' + what); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -61,12 +87,18 @@ try {
 
   // The wrong key first: refused, and the page still waits.
   const wrongLog = join(work, 'wrong.jsonl');
-  const wrong = start(['tools/ci/dock-fake-console.py', '--key-file', keyFile, '--link', `127.0.0.1:${LINK}`, '--log', wrongLog, '--wrong-key'], 'wrong');
-  await new Promise((r) => wrong.on('exit', r));
-  check(logged(wrongLog).some((m) => m.refused), 'a console with the wrong key is refused');
+  const wrong = console_(wrongLog, true, 'wrong');
+  if (JAVA) {
+    await until(async () => /refused/.test(wrong.out), 10000, 'the refusal');
+    check(/refused/.test(wrong.out) && !/linked/.test(wrong.out), 'a console with the wrong key is refused');
+    wrong.kill();
+  } else {
+    await new Promise((r) => wrong.on('exit', r));
+    check(logged(wrongLog).some((m) => m.refused), 'a console with the wrong key is refused');
+  }
 
   const callsLog = join(work, 'calls.jsonl');
-  const consoleP = start(['tools/ci/dock-fake-console.py', '--key-file', keyFile, '--link', `127.0.0.1:${LINK}`, '--log', callsLog], 'console');
+  const consoleP = console_(callsLog, false, 'console');
   await until(async () => (await page.$('#home')) !== null, 15000, 'the interface comes');
   await until(async () => page.evaluate(() => !!(window.maos && window.maos.place)), 10000, 'the interface starts');
   await sleep(2500);                                   // the boot animation ends, ready() is called
@@ -85,12 +117,21 @@ try {
   check(!methods.has('getPlace') && !methods.has('getShellVersion') && !methods.has('ready'), "the screen's methods are answered by the Dock");
   check(!methods.has('powerOptions') && !methods.has('getCastDisplay'), "the hand's methods never reach the console");
   check(!JSON.stringify(calls).includes(info.key), "the page's key never goes to the console");
-  check(calls.filter((m) => m.method === 'getStorage').every((m) => m.args[0] === ''), "the key's place is left for the console's own");
+  check(calls.filter((m) => m.method === 'getStorage').every((m) => m.args[0] === (JAVA ? 'console-own-key' : '')),
+    JAVA ? 'the console puts its own key in the key\'s place' : "the key's place is left for the console's own");
+  if (JAVA) check(/power from the link: null/.test(consoleP.out) && !methods.has('power'), "the console refuses the Dock what is not the console's (power)");
 
   // A setting changed on the Dock goes back to the console.
   await page.evaluate(() => window.MaOS.setStorage(window.maosKey, 'maos.test', JSON.stringify(42)));
   await sleep(300);
   check(logged(callsLog).some((m) => m.method === 'setStorage' && m.args[1] === 'maos.test' && m.args[2] === '42'), 'a change of storage goes back to the console');
+
+  // The Dock's page takes the controller (a game): the console is told.
+  await page.evaluate(() => window.MaOS.setAppPad(window.maosKey, 'game'));
+  await sleep(300);
+  check(logged(callsLog).some((m) => (m.t === 'pad' && m.mode === 'game') || (m.method === 'pad' && m.args[0] === 'game')), 'the console is told which buttons the Dock wants');
+  await page.evaluate(() => window.MaOS.setAppPad(window.maosKey, ''));
+  check(await page.evaluate(() => window.MaOS.power(window.maosKey, 'off')) === false, "the hand's methods get a still answer on the Dock");
 
   // The console's controller reaches the page; its screen's events stay away.
   await page.evaluate(() => {
@@ -130,5 +171,5 @@ try {
   await browser.close();
   for (const p of procs) p.kill();
 }
-console.log(`dock: ${checked} checks, ${failed} failures (screenshot in ${work})`);
+console.log(`dock (${JAVA ? 'DockLink.java' : 'made-up console'}): ${checked} checks, ${failed} failures (screenshot in ${work})`);
 process.exit(failed ? 1 : 0);

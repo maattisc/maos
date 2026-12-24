@@ -101,6 +101,7 @@ mkdir -p "$stage/assets"
 cp -r ui "$stage/assets/ui"
 cp tools/magisk-grant/maos-root.sh "$stage/assets/maos-root.sh"
 cp tools/cores/cores.json "$stage/assets/cores.json"   # the pinned emulators (Cores.java)
+cp dock/bridge.json "$stage/assets/bridge.json"        # the bridge's kinds (DockLink.java)
 cp "$out"/dex/*.dex "$stage/"
 for abi in arm64-v8a armeabi-v7a; do                 # phones; old ones may be 32-bit
   for so in "$out"/aar/*/jni/"$abi"/*.so; do
@@ -114,7 +115,7 @@ cp "$out/base.apk" "$out/unsigned.apk"
 "$bt/zipalign" -f -p 4 "$out/unsigned.apk" "$out/aligned.apk"
 # Never a half APK: its code, the emulators' engine and the interface are in.
 unzip -l "$out/aligned.apk" > "$out/contents.txt"
-for need in classes.dex lib/arm64-v8a/ lib/armeabi-v7a/ assets/ui/index.html assets/ui/version.json assets/maos-root.sh assets/cores.json AndroidManifest.xml; do
+for need in classes.dex lib/arm64-v8a/ lib/armeabi-v7a/ assets/ui/index.html assets/ui/version.json assets/maos-root.sh assets/cores.json assets/bridge.json AndroidManifest.xml; do
   grep -q " $need" "$out/contents.txt" || { echo "The APK lacks $need"; exit 1; }
 done
 echo "APK: $(grep -c ' lib/' "$out/contents.txt") native libraries, $(grep -c ' assets/ui/' "$out/contents.txt") interface files, $(du -k "$out/aligned.apk" | cut -f1) KB"

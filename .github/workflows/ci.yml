@@ -87,6 +87,12 @@ jobs:
         run: pipx run ruff check --select F,E9,B dock/ tools/ci/dock-fake-console.py tools/cores/
       - name: The Dock's page, the link, the bridge, the console's storage and controller
         run: node tools/ci/dock-test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: The same with the console's real link (android DockLink.java, on the JVM)
+        run: node tools/ci/dock-test.mjs --console java
 
   android:
     name: Android shell (compile, package)

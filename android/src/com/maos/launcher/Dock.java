@@ -57,13 +57,17 @@ final class Dock {
     private final ExecutorService one = Executors.newSingleThreadExecutor();
 
     private volatile String ssid, pass;     // null: no Dock set up
+    private volatile DockLink link;         // maOS on the Dock (KEY= in dock.cfg), or null
+    private final java.util.function.Function<byte[], DockLink> makeLink;
     private volatile boolean screen;        // the screen is on
     private volatile boolean ap;            // the network is up, or on its way
     private volatile long apSince, dockSeen, retryAfter;
     private volatile boolean checking;
     private boolean scanning, askedBluetooth;   // main thread
 
-    Dock() {
+    /** makeLink: the link to the Dock's shell, for the key of dock.cfg (KEY=). */
+    Dock(java.util.function.Function<byte[], DockLink> makeLink) {
+        this.makeLink = makeLink;
         one.execute(this::load);
     }
 
@@ -98,19 +102,22 @@ final class Dock {
         String out = SystemSetup.Root.run("dock config",
                 "[ -e " + OLD + " ] && echo OLD=1", "cat " + CFG + " 2>/dev/null", "true");
         if (out == null) return;                      // no root
-        String s = null, p = null;
+        String s = null, p = null, k = null;
         boolean old = false;
         for (String line : out.split("\n")) {
             line = line.trim();
             if (line.startsWith("SSID=")) s = line.substring(5);
             else if (line.startsWith("PASS=")) p = line.substring(5);
+            else if (line.startsWith("KEY=")) k = line.substring(4);
             else if (line.equals("OLD=1")) old = true;
         }
         if (old) { Log.i("maOS", "dock: maos-dock.sh is still there, left to it"); return; }
         if (s == null || p == null || !safe(s) || !safe(p) || p.length() < 8) return;
         pass = p;
         ssid = s;
-        Log.i("maOS", "dock: set up");
+        byte[] key = DockLink.parseKey(k);
+        if (key != null) link = makeLink.apply(key);   // maOS on the Dock; without it, the picture (scrcpy)
+        Log.i("maOS", "dock: set up" + (key != null ? ", with maOS on the Dock" : ""));
         // Never leave a network from an earlier run of maOS.
         stopAp();
         handler.post(tick);
@@ -243,7 +250,9 @@ final class Dock {
             if (!ap) return;
             String out = SystemSetup.Root.runQuiet("dock check",
                     AP_IF, "[ -n \"$I\" ] || { echo none; exit 0; }",
-                    "echo \"n $(iw dev \"$I\" station dump | grep -c '^Station')\"");
+                    // The Dock's address on it, for maOS on the Dock (DockLink).
+                    "D=$(ip -4 neigh show dev \"$I\" 2>/dev/null | grep -E 'REACHABLE|STALE|DELAY' | sed -n 's/^\\([0-9.]*\\) .*/\\1/p' | head -1)",
+                    "echo \"n $(iw dev \"$I\" station dump | grep -c '^Station') $D\"");
             long now = SystemClock.elapsedRealtime();
             if (out == null) return;
             out = out.trim().replaceAll("(?s).*\n", "");   // the last line only
@@ -252,9 +261,12 @@ final class Dock {
                 stopAp();
                 return;
             }
-            if (!out.equals("n 0")) {
+            String[] w = out.split("\\s+");
+            if (w.length >= 2 && w[0].equals("n") && !w[1].equals("0")) {
                 if (dockSeen == 0) Log.i("maOS", "dock: the Dock joined after " + (now - apSince) + " ms");
                 dockSeen = now;
+                DockLink l = link;
+                if (l != null && w.length >= 3 && w[2].matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) l.dockAt(w[2]);
             } else if (dockSeen == 0 ? now - apSince > JOIN_MS : now - dockSeen > GONE_MS) {
                 Log.i("maOS", dockSeen == 0 ? "dock: the Dock never joined" : "dock: the Dock left");
                 if (dockSeen == 0) retryAfter = now + RETRY_MS;
@@ -266,6 +278,8 @@ final class Dock {
     }
 
     private void stopAp() {
+        DockLink l = link;
+        if (l != null) l.gone();
         SystemSetup.Root.run("dock network off",
                 "cmd wifi stop-softap >/dev/null 2>&1",
                 "cmd wifi force-hi-perf-mode disabled >/dev/null 2>&1",

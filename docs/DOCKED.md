@@ -137,9 +137,41 @@ Every bridge method is of one kind:
 - **Tested** by `tools/ci/dock-test.mjs` (CI job "maOS on the Dock"): the
   shell, a made-up console (`tools/ci/dock-fake-console.py`) and the
   interface in Chromium; 19 checks.
-- **Not yet**: the console's half; games (`launchGame` answers `no-rom`);
-  apps; the interface hiding the hand's rows (Diffusion, power) on the Dock;
-  the Dock updated by the console.
+- **Not yet**: games (`launchGame` answers `no-rom`); apps; the interface
+  hiding the hand's rows (Diffusion, power) on the Dock; the Dock updated by
+  the console.
+
+## The console's half (built: step 3, shell 0.4.77)
+
+`android/.../DockLink.java`, plain Java and org.json (no Android), so that the
+same code runs on a PC in CI against the Dock's shell
+(`tools/ci/java/.../DockLinkProbe.java`, `dock-test.mjs --console java`):
+
+- **When**: `Dock.java` sees the Dock on the direct network (its station),
+  reads the Dock's address there (`ip neigh`), and the link connects to it,
+  port 8472. The Dock never calls the console. When the network goes down,
+  the link goes with it.
+- **The key**: `KEY=` in `/data/adb/maos/dock.cfg` (root only), hex, the same
+  as the Dock's `~/dock/link.key`. Without it, the Dock shows the picture
+  (scrcpy) as before.
+- **What it gives**: the interface the console runs (its update, or the
+  APK's), as a zip; then answers. Only the console's methods of
+  `docs/BRIDGE.md` are called (the APK carries `dock/bridge.json`), with the
+  console's own key put in the key's place: a Dock asking for anything else
+  (power, Diffusion) gets nothing. Files only from `art/`, `server-art/`,
+  `apps/`, `members/avatars/` and `old-art/`, 8 MB at most each.
+- **Events**: every event of maOS goes through one place,
+  `MainActivity.emit`. While linked, the console's events also go to the
+  Dock, and the controller's (`maosPad`, `maosAppPad`, `maosBack`) go to the
+  Dock **only**: maOS's own page does not move meanwhile. The Dock's page says
+  which buttons it wants (`setAppPad`, the link's `pad`).
+- **Back in hand**: maOS's page loads again, to read its storage as the
+  Dock left it.
+- **On the Dock**: `dock/maos-dock.service` (a user service) starts the
+  shell; the kiosk shows `http://127.0.0.1:8480/`. To make the key, on the
+  Dock: `head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > ~/dock/link.key`
+  (then `chmod 600`), and the same text after `KEY=` in the console's
+  `dock.cfg`.
 
 ## On the console while it is on the Dock
 
@@ -164,8 +196,9 @@ console" and falls back to the picture (scrcpy).
    `cores-2026-12-24`, shell 0.4.75).
 3. The link and the Dock's shell: the console's interface on the TV, its
    real profiles, navigated with the controller. Measure a call's time.
-   **The Dock's half is built** ("The Dock's shell" below), tested in CI with
-   a made-up console; the console's half (`DockLink.java`) comes next.
+   **Built, both halves** ("The Dock's shell" and "The console's half"
+   below), tested in CI on a PC; still to try with the real console and the
+   Kubb, and to measure a call's time there.
 4. The Dock updated by the console (interface, shell, cores).
 5. Games on the Dock: start, saves back, leaving mid-game; the pause menu.
 6. Apps carried in their package.
