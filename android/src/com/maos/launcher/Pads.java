@@ -146,14 +146,27 @@ final class Pads {
         Repeater(Listener listener) { this.listener = listener; }
 
         void motion(MotionEvent e) {
-            int[] d = direction(e);
-            String w = d[1] < 0 ? "up" : d[1] > 0 ? "down" : d[0] < 0 ? "left" : d[0] > 0 ? "right" : null;
+            String w = way(e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y), null);
+            if (w == null) w = way(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y), held);
             if (w == null ? held == null : w.equals(held)) return;
             handler.removeCallbacks(repeat);
             held = w;
             if (w == null) return;
             listener.word(w);
             handler.postDelayed(repeat, 300);
+        }
+
+        /** The way the stick is pushed: the axis pushed most, past 0.55. The
+         *  one held stays until the stick is back under 0.35, or clearly goes
+         *  another way: a stick trembling at the limit, or a little askew,
+         *  moved the ring (and sounded) several times for one push. */
+        static String way(float x, float y, String held) {
+            float ax = Math.abs(x), ay = Math.abs(y);
+            float along = held == null ? 0 : held.equals("up") ? -y : held.equals("down") ? y : held.equals("left") ? -x : x;
+            float across = held == null ? 0 : held.equals("up") || held.equals("down") ? ax : ay;
+            if (along > 0.35f && across < along + 0.2f) return held;
+            if (Math.max(ax, ay) < 0.55f) return null;
+            return ay > ax ? (y < 0 ? "up" : "down") : (x < 0 ? "left" : "right");
         }
 
         void stop() {
