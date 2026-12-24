@@ -4,6 +4,39 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-24 — The Dock needs no network (built; console side not tested yet)
+
+**Decided** (`docs/DOCK.md`, "The whole console on the TV"; shell 0.4.74,
+UI 0.9.92): the console and the Dock meet with no network at all, neither
+the router nor the Internet. Plugged into any TV, anywhere, the Dock shows
+the console as soon as its screen is on.
+**How:** the Dock announces itself by Bluetooth Low Energy while a TV is
+plugged in and it is not linked (maOS's service id only, no name, an address
+that changes), and stops once linked (its chip shares the radio with 2.4 GHz
+Wi-Fi). Screen on and network down, maOS listens (low power scan, filtered
+by the chip) and makes the direct network; the Dock looks for it every 4 s.
+The network is always 2.4 GHz: the router's channel if the console is on a
+2.4 GHz router, channel 6 otherwise. The console side moves from
+`maos-dock.sh` into the shell (`Dock.java`); `dock.cfg` loses `DOCK=`, and
+the Dock's port 8471 is gone.
+**Why BLE:** the console used to ask the Dock by its name, through the
+router, and took the router's channel; away from home it had neither. A
+network made for 30 s at each screen on would miss a TV plugged in later;
+a network made by the Dock cannot be seen (crDroid's scans are off while
+connected) nor joined (one Wi-Fi connection only). BLE is apart from all
+that, and a filtered scan costs little.
+**The rule stays:** the Dock never calls the console (it would wake it in
+standby); only the console acts.
+**Revisits** "The Dock" (2026-12-21): "It never talks to the console
+directly: both go through the server" still holds for web screens; the
+whole console on the TV now goes over the direct link only. **For later:**
+the console could give the Dock the page to open over that link, so web
+screens need no server pairing either.
+**Limits:** the Pi needs a wall plug (2.5 A); maPlay's web screens will need
+the Internet through the console; Bluetooth stays on on the console. A
+console on a 5 GHz router, the battery and the frame gaps are still to
+measure.
+
 ## 2026-12-22 — A quicker interface (UI 0.9.90, shell 0.4.73)
 
 **Measured** on the console, screen on the TV, with controller keys sent by

@@ -27,6 +27,8 @@ It needs the family's server (`docs/MEMBERS.md`).
   in maOS Admin. The Dock becomes a device the server knows, with its own
   key, removable like a console.
 - **It never talks to the console directly**: both go through the server.
+  (Revisited 2026-12-24: for the whole console on the TV they meet with no
+  network at all, below; `docs/DECISIONS.md`, "The Dock needs no network".)
 - **Docking is a choice, never automatic** (otherwise someone playing in
   their bedroom on the same Wi-Fi would turn the living room's TV on):
   - in maOS, the **Diffusion** page offers **Dock** (apps that support it)
@@ -54,8 +56,9 @@ It needs the family's server (`docs/MEMBERS.md`).
 
 The Dock can show the console itself, games included, with its sound:
 `scrcpy` on the Pi receives the console's screen over ADB. **Nothing to
-start**: when the console's screen is on, at home, and a TV is plugged into
-the Dock, it is on the TV about 8 s later. When the console sleeps, the web
+start**: when the console's screen is on and a TV is plugged into the Dock, it
+is on the TV about 8 s later, **anywhere**: no router, no home Wi-Fi, no
+Internet (since 2026-12-24). When the console sleeps, the web
 kiosk comes back (6 s).
 
 ### Setting it up
@@ -74,24 +77,65 @@ kiosk comes back (6 s).
    `console-on-tv.py` in `~/scrcpy/`, `console-on-tv.service` in
    `~/.config/systemd/user/`, and `systemctl --user enable --now
    console-on-tv`.
-5. **Console**: `/data/adb/maos/dock.cfg` (root only, 600) with the `SSID=`
-   and `PASS=` lines of the Pi's `~/scrcpy/direct.cfg` and `DOCK=` the Pi's
-   name (`....local`), then `tools/dock/maos-dock.sh` in
-   `/data/adb/service.d/` (executable).
+5. **Pi**: Bluetooth on, with an address that changes (Raspberry Pi OS
+   blocks it at first): `sudo rfkill unblock bluetooth`, then
+   `Privacy = device` in `/etc/bluetooth/main.conf` and
+   `sudo systemctl restart bluetooth`.
+6. **Console**: `/data/adb/maos/dock.cfg` (root only, 600) with the `SSID=`
+   and `PASS=` lines of the Pi's `~/scrcpy/direct.cfg`. maOS (shell 0.4.74 or
+   later) does the rest (`Dock.java`). The old `maos-dock.sh` must go from
+   `/data/adb/service.d/`: while it is there, maOS leaves the Dock to it.
+   maOS turns Bluetooth on (once per start) if it is off.
 
 ### How it runs
 
-- **The console decides** (`maos-dock.sh`): every 3 s while its screen is on,
-  it asks the Dock, by its name, whether a TV is there (port 8471, which
-  answers `tv` or `no` and nothing else). If so it makes a Wi-Fi network for
-  the Dock alone, on the router's channel; both also stay on the router.
-  Screen off, or no TV any more: it takes the network down.
-- **The Dock follows** (`console-on-tv.py`): asked by the console, it looks
-  for that network at once (by itself NetworkManager may wait 2 minutes; it
-  accepts this from the service, not over SSH), joins it, and shows the console over the kiosk, which keeps running underneath. When
-  the network goes, the TV's mode and the kiosk come back.
-- The Dock never calls the console: that would wake it in standby.
-- To turn it off: remove `maos-dock.sh` from `/data/adb/service.d/`, restart.
+- **The Dock announces itself** (`console-on-tv.py`): while a TV is plugged
+  in and it is not linked to the console, it sends a Bluetooth Low Energy
+  announcement, like a beacon: maOS's service id, not connectable, no name,
+  and an address that changes. Meanwhile it looks for the console's network
+  every 4 s (by itself NetworkManager may wait 2 minutes) and joins it as
+  soon as it is seen. The announcement stops once linked: the Pi 3B's chip
+  shares its radio between Bluetooth and 2.4 GHz Wi-Fi, and the picture
+  comes first.
+- **The console decides** (`Dock.java` in maOS): only with its screen on and
+  its network down, it listens for that announcement (Android's low power
+  scan, filtered on the id by the Bluetooth chip itself). When it hears it, it
+  makes a Wi-Fi network for the Dock alone (`cmd wifi start-softap`, as
+  root), and keeps it while the Dock is on it (`iw dev <ap> station dump`).
+  It takes it down at screen off, when the Dock has been gone 10 s, or when
+  the Dock never joined within 20 s (then it waits 30 s before trying again).
+- **The Dock follows**: it shows the console over the kiosk, which keeps
+  running underneath. When the network goes, the TV's mode and the kiosk come
+  back. TV unplugged: the Dock leaves the network, so the console takes it
+  down.
+- The Dock never calls the console: that would wake it in standby. Only the
+  console acts.
+- To turn it off: remove `/data/adb/maos/dock.cfg` and restart maOS.
+
+### The direct network's channel
+
+The Pi 3B has 2.4 GHz Wi-Fi only, so the network is always 2.4 GHz:
+
+- **console on a 2.4 GHz router**: the router's channel, as before, so one
+  radio and no hopping between two channels;
+- **console on nothing**: channel 6;
+- **console on a 5 GHz router**: asked on channel 6, *to test*. Android may
+  move the network to the router's 5 GHz channel instead (one channel at a
+  time); the Pi would never see it. maOS checks the channel it got, takes such
+  a network down and logs it (`dock: Android moved the network...`), then
+  waits 2 minutes.
+
+The Pi's chip can hold two channels at once (`iw list`: two `managed`
+interfaces, `#channels <= 2`): it can stay on its router and join the
+console on another channel, by switching between the two.
+
+### The Pi without a network
+
+- It starts as usual: the kiosk waits for NetworkManager to start (about 20 s
+  after power), not for a connection; only cloud-init waits for the network.
+- `direct0` is added at every start, before NetworkManager, whatever `wlan0`
+  does (`direct-on.sh`).
+- *To test*: both with the router off.
 
 ### What was found (from worst to least)
 
@@ -134,6 +178,14 @@ enough to be sure of.
   and gets the kiosk's mode again when it comes back. To be checked on each
   TV.
 - After a cold start: 12 s for the Pi, 50 s for the console.
+- The Pi needs a wall plug (a real 2.5 A supply): a TV's USB port is not
+  enough.
+- The future web screens (maPlay) will need the Internet through the console
+  when there is no router.
+- Bluetooth stays on, on the console (maOS turns it on if a Dock is set up).
+- *Not measured yet*: the BLE scan's cost on the console's battery (screen on,
+  no Dock near), and the frame gaps again (the announcement is off while the
+  picture is sent: it should change nothing).
 - Not tested: the family TV.
 
 ## The device
