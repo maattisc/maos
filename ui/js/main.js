@@ -187,7 +187,7 @@
 
   // ------------------------------------------------------- On the Dock ----
   // The console went on the Dock (shell 0.4.78+): the TV shows maOS, this
-  // page waits, dark but on: the controller needs it (sleep, above). "Reprendre"
+  // page waits, dark but on: the controller needs it (sleep, above). "Arrêter"
   // leaves the Dock; the shell then loads this page again.
   var dockedEl = $('docked');
   function docked() {

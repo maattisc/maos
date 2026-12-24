@@ -91,7 +91,7 @@ to look at if it does not:
 | 5 | Home in the game | the pause menu in front of the frozen game | the window stacking in cage (see below) |
 | 6 | "Sauvegarder la partie", then "Quitter le jeu" | back on maOS; the save on the console (the game shows "Reprendre la sauvegarde" next time) | `journalctl --user -u maos-dock` (`put`) |
 | 7 | An app carried in its package | it opens, the controller works in it | |
-| 8 | "Reprendre" on the console | the console back in hand, the TV on the waiting page | |
+| 8 | "Arrêter" on the console, then Diffusion, Dock, "Diffuser" | the console back in hand, the TV on the waiting page; then maOS on the TV again | |
 | 9 | The TV off, then on | the kiosk comes back by itself | `~/dock/kiosk.log` |
 | 10 | HDMI-CEC: `cec-client -l` | an adapter listed | most Intel mini PCs have none: the TV is then turned on by hand |
 

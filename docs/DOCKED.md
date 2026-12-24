@@ -283,9 +283,9 @@ libretro frontend in Python 3 (standard library) with the system's SDL2
   is (`SystemSetup`, shell 0.4.85). A screen that goes off while the Dock is
   being joined (the lock screen left alone, 10 s) does not stop it
   (`Dock.joining`).
-- **Leaving**: "Reprendre" (`leaveDock`) takes the network down; the
+- **Leaving**: "Arrêter" (`leaveDock`) takes the network down; the
   console does not go back to the Dock until its screen goes off and on
-  again. Taking the console away does the same by itself (the Dock leaves its
+  again, or "Diffuser" on the Dock's row of the Diffusion page (`joinDock`). Taking the console away does the same by itself (the Dock leaves its
   network after a few seconds). Either way, maOS's page loads again in hand.
 
 ## The console's half (built: step 3, shell 0.4.77)
@@ -322,7 +322,7 @@ same code runs on a PC in CI against the Dock's shell
 
 ## On the console while it is on the Dock
 
-- Its screen says "Diffusion", dimmed; a button "Reprendre".
+- Its screen says "Diffusion", dimmed; a button "Arrêter".
 - The controller stays powered: being on the Dock counts as awake for
   `PadPower` (USB controllers sleep with the screen today).
 - **Leaving the Dock** (the button, the link lost, or the TV unplugged): a

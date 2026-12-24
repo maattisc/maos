@@ -63,7 +63,7 @@ final class Dock {
     private volatile boolean ap;            // the network is up, or on its way
     private volatile long apSince, dockSeen, retryAfter;
     private volatile boolean checking;
-    private volatile boolean held;          // "Reprendre": no Dock until the next screen on
+    private volatile boolean held;          // "Arrêter": no Dock until the next screen on
     private boolean scanning, askedBluetooth;   // main thread
 
     /** makeLink: the link to the Dock's shell, for the key of dock.cfg (KEY=). */
@@ -108,7 +108,20 @@ final class Dock {
         return link != null && ap && !held && SystemClock.elapsedRealtime() - apSince < JOIN_MS;
     }
 
-    /** "Reprendre" (Bridge.leaveDock): the console leaves the Dock,
+    /** The Dock, for the Diffusion page (Bridge.getDockState): "" none set
+     *  up, "on" maOS is on it, "held" left with "Arrêter", else "looking". */
+    String state() {
+        if (link == null) return "";
+        return docked() ? "on" : held ? "held" : "looking";
+    }
+
+    /** Diffusion, "Diffuser" (Bridge.joinDock): back to the Dock after "Arrêter". */
+    void join() {
+        held = false;                        // the next tick looks for it again
+        retryAfter = 0;
+    }
+
+    /** "Arrêter" (Bridge.leaveDock): the console leaves the Dock,
      *  and does not go back to it until its screen goes off and on again. */
     void leave() {
         held = true;

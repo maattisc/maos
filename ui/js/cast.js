@@ -21,6 +21,10 @@
   var connectTimer = null;
 
   function direct() { return !!(bridge && bridge.castScan) && M.isRooted(); }
+  // The Dock (shell 0.4.85+): "" none, "on", "held" (left with "Arrêter") or "looking".
+  function dockState() { return bridge && bridge.getDockState ? bridge.getDockState() : ''; }
+  var dockUntil = 0;                   // "Diffuser" on the Dock pressed: looked for until then
+
   function current() { return bridge && bridge.getCastDisplay ? bridge.getCastDisplay() : ''; }
 
   function render() {
@@ -46,6 +50,14 @@
       // An action is a button, not a grey value (design rules: docs/DECISIONS.md, "Design pass").
       html += '<div class="row"><span>Aucune télévision trouvée</span><button class="pill-btn row-btn" data-action="scan">Recommencer</button></div>';
     }
+    // The Dock, near its TV: maOS goes there by itself, unless it was stopped.
+    var dock = dockState();
+    if (dock) {
+      html = '<h2 class="section-title">Dock</h2>' + (dock === 'held'
+        ? '<div class="row"><span>Dock</span><button class="pill-btn row-btn" data-action="dock">Diffuser</button></div>'
+        : '<div class="row"><span>Dock</span><span class="row-value">' +
+          (Date.now() < dockUntil ? 'Connexion…' : 'Automatique à proximité') + '</span></div>') + html;
+    }
     content.innerHTML = html;
   }
 
@@ -56,6 +68,14 @@
   }
 
   var ACTIONS = {
+    dock: function () {
+      bridge.joinDock(window.maosKey);
+      dockUntil = Date.now() + 30000;  // "Diffusion" covers this page once it is there (main.js)
+      setTimeout(function () { if (!page.hidden) render(); }, 30100);
+      M.sfx.select();
+      M.haptic(10);
+      render();
+    },
     scan: function () { M.sfx.select(); scan(); },
     connect: function (row) {
       if (connecting) return;

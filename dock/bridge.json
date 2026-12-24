@@ -69,6 +69,10 @@
    "kind": "console",
    "key": false
   },
+  "getDockState": {
+   "kind": "hand",
+   "key": false
+  },
   "getFamily": {
    "kind": "console",
    "key": true
@@ -140,6 +144,10 @@
   "isWifiAvailable": {
    "kind": "console",
    "key": false
+  },
+  "joinDock": {
+   "kind": "hand",
+   "key": true
   },
   "launchGame": {
    "kind": "screen",
