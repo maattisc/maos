@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     private Games games;
     private GameDownloads downloads;
     private Controllers controllers;
+    private Dock dock;                     // the whole console on the TV, no network needed
 
     private void controllerEvent(String json) {
         runOnUiThread(() -> web.evaluateJavascript(
@@ -89,11 +90,13 @@ public class MainActivity extends Activity {
     // Power button: maOS shows its lock screen when the screen goes off, and
     // again when it comes back on (in case the page was paused in between).
     // A USB controller's power is cut meanwhile (PadPower), in a game too.
+    // The Dock is looked for only while the screen is on (Dock).
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             boolean off = Intent.ACTION_SCREEN_OFF.equals(intent.getAction());
             if (off) PadPower.screenOff(context); else PadPower.screenOn();
+            if (off) dock.screenOff(); else dock.screenOn();
             String fn = off ? "maosScreenOff" : "maosScreenOn";
             web.evaluateJavascript("window." + fn + " && window." + fn + "()", null);
         }
@@ -265,6 +268,8 @@ public class MainActivity extends Activity {
         controllers = new Controllers(this, on -> runOnUiThread(() -> kiosk.allowPairingDialog(on)), this::controllerEvent);
         ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(padListener, handler);
         PadPower.restore();   // a USB controller's power, cut by an earlier run (PadPower)
+        dock = new Dock();
+        if (((android.os.PowerManager) getSystemService(Context.POWER_SERVICE)).isInteractive()) dock.screenOn();
 
         loadUi();
         hideSystemUi();
@@ -521,6 +526,7 @@ public class MainActivity extends Activity {
         try { if (cm != null) cm.unregisterNetworkCallback(networkCallback); } catch (Exception ignored) { /* never registered */ }
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(castListener);
         wifi.close();
+        dock.close();
         if (web != null) web.destroy();
         super.onDestroy();
     }

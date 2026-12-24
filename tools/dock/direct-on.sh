@@ -3,7 +3,7 @@
 # link to the console. Once, on the Raspberry Pi: sudo sh direct-on.sh
 # Adds a second Wi-Fi interface (direct0) next to wlan0, which stays on the
 # router and is not touched. direct0 joins the console's own network by itself
-# whenever maos-dock.sh turns it on. Undo: direct-off.sh
+# whenever the console makes its network (Dock.java in maOS). Undo: direct-off.sh
 set -e
 U=${SUDO_USER:?run it with sudo}
 DIR=$(getent passwd "$U" | cut -d: -f6)/scrcpy

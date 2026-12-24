@@ -1,21 +1,33 @@
 #!/usr/bin/env python3
 """maOS Dock (docs/DOCK.md, "The whole console on the TV"), Dock side.
 
-Answers the console's question "is there a TV?" on port 8471, and when the
-console's own Wi-Fi network appears (direct0, made by direct-on.sh), shows its
-screen on the TV with its sound, over the web kiosk. When the network goes,
-the kiosk comes back. Runs as the kiosk's user: console-on-tv.service.
+No network needed, neither the router nor the Internet. While a TV is plugged
+in and the console's own Wi-Fi network is not joined yet, the Dock sends a
+small Bluetooth Low Energy announcement (a maOS service id, nothing else) and
+looks for that network every few seconds. The console, screen on, sees the
+announcement and makes the network (Dock.java in maOS). The Dock joins it
+(direct0, made by direct-on.sh), stops the announcement, and shows the
+console's screen on the TV with its sound, over the web kiosk. When the
+network goes, the kiosk comes back. Runs as the kiosk's user:
+console-on-tv.service.
 """
 import glob
 import os
 import re
-import socket
 import subprocess
 import threading
 import time
 
-PORT = 8471
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+from gi.repository import GLib
+
 LINK = "direct0"
+# maOS's own id, the same in Dock.java. Says "a maOS Dock is here", nothing
+# about whose.
+SERVICE = "2b73e495-503d-4e01-8e69-47f8b3e326a2"
+LOOK_S = 4          # how often to look for the console's network meanwhile
 HOME = os.path.expanduser("~")
 ENV = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}", WAYLAND_DISPLAY="wayland-0",
            SDL_VIDEO_DRIVER="wayland", SDL_AUDIO_DRIVER="alsa", ALSA_CARD="vc4hdmi")
@@ -32,6 +44,20 @@ def run(*cmd, timeout=8):
         return subprocess.run(cmd, env=ENV, capture_output=True, text=True, timeout=timeout).stdout
     except (subprocess.TimeoutExpired, OSError):
         return ""
+
+
+def ssid():
+    """The console's network name, from direct-on.sh's direct.cfg."""
+    try:
+        for line in open(f"{HOME}/scrcpy/direct.cfg"):
+            if line.startswith("SSID="):
+                return line.strip()[5:]
+    except OSError:
+        pass
+    return "maos-direct"
+
+
+SSID = ssid()
 
 
 def tv():
@@ -74,24 +100,83 @@ def console():
     return m.group(1) if m else ""
 
 
-def answer():
-    s = socket.create_server(("::", PORT), family=socket.AF_INET6, dualstack_ipv6=True)
-    looked = 0
-    while True:
-        c, _ = s.accept()
-        there = tv()
+def look():
+    """Join the console's network if the last scan saw it, then scan again.
+    By itself NetworkManager looks only every 2 minutes after a while."""
+    seen = run("nmcli", "-t", "-f", "SSID", "device", "wifi", "list", "ifname", LINK, "--rescan", "no").splitlines()
+    if SSID in seen:
+        print("the console's network is there", flush=True)
+        run("nmcli", "connection", "up", "maos-direct", "ifname", LINK, timeout=25)
+    else:
+        run("nmcli", "device", "wifi", "rescan", "ifname", LINK)
+
+
+class Beacon(dbus.service.Object):
+    """The BLE announcement, through BlueZ (LEAdvertisingManager1). Not
+    connectable, no name. The Pi 3B's chip shares its radio between
+    Bluetooth and 2.4 GHz Wi-Fi: the announcement stops while the console is
+    shown. BlueZ drops it by itself if this program stops."""
+
+    PATH = "/com/maos/dock/beacon"
+
+    def __init__(self):
+        dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+        self.bus = dbus.SystemBus()
+        super().__init__(self.bus, self.PATH)
+        self.want = False      # asked by the main loop
+        self.on = False        # registered with BlueZ
+        self.busy = False      # a call to BlueZ on its way
+        self.tried = 0.0
+        threading.Thread(target=GLib.MainLoop().run, daemon=True).start()
+
+    def set(self, want):
+        """From the main loop, every second: retried every 10 s if BlueZ refused."""
+        if want != self.want or (want != self.on and time.monotonic() - self.tried > 10):
+            self.want = want
+            GLib.idle_add(self._apply)
+
+    def _apply(self):
+        if self.busy or self.want == self.on:
+            return False
+        self.tried = time.monotonic()
         try:
-            c.settimeout(2)
-            c.sendall(b"tv\n" if there else b"no\n")
-        except OSError:
-            pass
-        finally:
-            c.close()
-        # The console is awake: look for its network now. By itself
-        # NetworkManager looks only every 2 minutes after a while.
-        if there and not linked() and time.monotonic() - looked > 4:
-            looked = time.monotonic()
-            run("nmcli", "device", "wifi", "rescan", "ifname", LINK)
+            adapter = self.bus.get_object("org.bluez", "/org/bluez/hci0")
+            mgr = dbus.Interface(adapter, "org.bluez.LEAdvertisingManager1")
+            if self.want:
+                props = dbus.Interface(adapter, "org.freedesktop.DBus.Properties")
+                if not props.Get("org.bluez.Adapter1", "Powered"):
+                    props.Set("org.bluez.Adapter1", "Powered", dbus.Boolean(True))
+        except dbus.DBusException as e:
+            print(f"bluetooth: {e.get_dbus_name()}: {e}", flush=True)
+            return False
+        self.busy = True
+        if self.want:
+            mgr.RegisterAdvertisement(self.PATH, {}, reply_handler=lambda: self._done(True),
+                                      error_handler=lambda e: self._failed(e, False))
+        else:
+            mgr.UnregisterAdvertisement(self.PATH, reply_handler=lambda: self._done(False),
+                                        error_handler=lambda e: self._failed(e, False))
+        return False
+
+    def _done(self, on):
+        self.on, self.busy = on, False
+        print("announcing" if on else "announcement stopped", flush=True)
+        GLib.idle_add(self._apply)   # asked otherwise meanwhile
+
+    def _failed(self, e, on):
+        self.on, self.busy = on, False
+        print(f"bluetooth: {e.get_dbus_name()}: {e}", flush=True)
+
+    @dbus.service.method("org.freedesktop.DBus.Properties", in_signature="s", out_signature="a{sv}")
+    def GetAll(self, interface):
+        return {"Type": dbus.String("broadcast"),
+                "ServiceUUIDs": dbus.Array([SERVICE], signature="s"),
+                # Often enough for the console's low power scan to catch it soon.
+                "MinInterval": dbus.UInt32(100), "MaxInterval": dbus.UInt32(150)}
+
+    @dbus.service.method("org.bluez.LEAdvertisement1")
+    def Release(self):
+        self.on = False
 
 
 def show(host):
@@ -123,8 +208,9 @@ def show(host):
         print("back to the kiosk", flush=True)
 
 
-threading.Thread(target=answer, daemon=True).start()
+beacon = Beacon()
 was = False
+looked = 0.0
 while True:
     now = tv()
     if now and not was:
@@ -133,5 +219,18 @@ while True:
     was = now
     host = console() if now else ""
     if host:
+        beacon.set(False)
         show(host)
+        continue
+    if now and not linked():
+        beacon.set(True)
+        if time.monotonic() - looked > LOOK_S:
+            look()
+            looked = time.monotonic()
+    else:
+        beacon.set(False)
+        # No TV: leave the console's network, so it takes it down (Dock.java).
+        if not now and linked():
+            print("no TV: leaving the console's network", flush=True)
+            run("nmcli", "device", "disconnect", LINK)
     time.sleep(1)

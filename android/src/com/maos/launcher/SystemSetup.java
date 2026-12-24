@@ -260,6 +260,16 @@ final class SystemSetup {
         /** Blocking; returns the output (stderr included), or null when root is
          *  unavailable, refused, or the last command failed. */
         static String run(String what, String... commands) {
+            return run(what, false, commands);
+        }
+
+        /** As run(), without a log line when it works: for a command run
+         *  every few seconds (Dock's check). */
+        static String runQuiet(String what, String... commands) {
+            return run(what, true, commands);
+        }
+
+        private static String run(String what, boolean quiet, String[] commands) {
             StringBuilder script = new StringBuilder();
             for (String c : commands) script.append(c).append('\n');
             try {
@@ -269,7 +279,7 @@ final class SystemSetup {
                 byte[] buf = new byte[4096];
                 for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);   // drain: su stops if its output is closed
                 int code = p.waitFor();
-                Log.i("maOS", what + ": su exit " + code);
+                if (!quiet || code != 0) Log.i("maOS", what + ": su exit " + code);
                 return code == 0 ? out.toString("UTF-8") : null;
             } catch (Exception e) {
                 Log.i("maOS", what + " skipped (not rooted): " + e);
