@@ -238,6 +238,10 @@ try {
   await page.evaluate(() => window.MaOS.setAppPad(window.maosKey, ''));
   check(await page.evaluate(() => window.MaOS.power(window.maosKey, 'off')) === false, "the hand's methods get a still answer on the Dock");
 
+  // The console's controllers are known before any of their buttons.
+  await until(async () => page.evaluate(() => JSON.parse(window.MaOS.listControllers()).players.length > 0), 5000, "the console's controllers");
+  const seats = await page.evaluate(() => JSON.parse(window.MaOS.listControllers()).players);
+  check(seats.length === 1 && seats[0].where === 'console' && seats[0].player === 1 && seats[0].own, "the console's own controller is player 1, without a button pressed");
   // The console's controller reaches the page; its screen's events stay away.
   await page.evaluate(() => {
     window.__got = [];

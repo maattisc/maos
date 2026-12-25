@@ -1,14 +1,23 @@
 package com.maos.launcher;
 
+import android.content.Context;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -50,6 +59,31 @@ final class Pads {
     private static final Seats SEATS = new Seats();
     private static final Map<Integer, String> IDS = new ConcurrentHashMap<>();   // those gone too: their buttons are let go
     private static volatile boolean held;
+    private static volatile Set<Integer> usb = new HashSet<>();   // what is on the USB port, by its ids
+    private static volatile String own;                           // the console's own controller
+
+    /** Looks at the USB port, where the console's own controller is (the G8):
+     *  at start, and when a controller comes or goes. */
+    static void look(Context ctx) {
+        UsbManager manager = (UsbManager) ctx.getSystemService(Context.USB_SERVICE);
+        Set<Integer> now = new HashSet<>();
+        if (manager != null) for (UsbDevice d : manager.getDeviceList().values()) now.add(d.getVendorId() << 16 | d.getProductId());
+        usb = now;
+        for (InputDevice d : controllers()) {
+            if (now.contains(d.getVendorId() << 16 | d.getProductId())) { own = id(d.getId()); break; }
+        }
+        settle();
+    }
+
+    /** The controllers for the Dock: [{id, name, own}]. */
+    static JSONArray list() throws JSONException {
+        JSONArray out = new JSONArray();
+        for (InputDevice d : controllers()) {
+            String id = id(d.getId());
+            out.put(new JSONObject().put("id", id).put("name", d.getName()).put("own", id != null && id.equals(own)));
+        }
+        return out;
+    }
 
     /** What a controller is, the same each time it comes back (Android's
      *  descriptor: its serial number or address, hashed); null: unknown. */
@@ -73,7 +107,7 @@ final class Pads {
     private static void settle() {
         List<String> here = new ArrayList<>();
         for (InputDevice d : controllers()) here.add(id(d.getId()));
-        SEATS.settle(here, held);
+        SEATS.settle(here, held, own);
     }
 
     /** Player number (0 = player 1) of a controller (Seats), or -1: no player's. */

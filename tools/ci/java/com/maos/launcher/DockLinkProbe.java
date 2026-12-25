@@ -71,6 +71,7 @@ public final class DockLinkProbe {
         public String getFamily(String key) { got("getFamily", key); return "{}"; }
         public String getRootState() { got("getRootState"); return "ok"; }
         public boolean isRooted() { got("isRooted"); return true; }
+        public String listPads() { got("listPads"); return "[{\"id\":\"g8\",\"name\":\"Manette\",\"own\":true}]"; }
         public String listGames() { got("listGames"); return "[]"; }
         // PROBE_GAMES/apps/<id>/app.json: the console's apps carried in their package.
         public String listApps() {

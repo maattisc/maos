@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — The console's own controller is player 1; the made-up console refuses too
+
+**Decided** (shell 0.4.91, UI 0.9.106, Dock 0.5.11): the G8 is always player 1
+and its seat waits for it (the owner). Forgetting a controller forgets its
+place.
+**Found:** the Dock had never known the console's controllers. It asked
+`listControllers`, which the console refuses (kind "screen": the screen's own
+answer), so every game started with the Dock's only: the G8 became player 1
+beside the first of them, then, with the entry below, player 2 at its first
+button. It now asks `listPads`.
+**Why the tests missed it:** the made-up console answered everything. It now
+refuses what the real one refuses, `bridge-check.py` checks what the Dock's
+shell asks by itself, and a refusal is written in the console's log.
+
 ## 2026-12-25 — One list of players, for every game
 
 **Decided** (shell 0.4.90, UI 0.9.105, Dock 0.5.10): maOS alone says who is

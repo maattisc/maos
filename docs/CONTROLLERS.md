@@ -183,9 +183,14 @@ One rule for every game and app, on the console (`Seats.java`) and on the TV
 - A controller is known **by what it is** (its address, Android's descriptor),
   never by its place in a list. The console tells the Dock which one it is
   (`maosAppPad`'s first argument, over the link), the Dock says whose it is.
-- Out of a game, players follow the list (on the TV, the order chosen).
+- **The console's own controller is player 1**, always: the one it wears, on
+  its USB port (the G8). In a game its seat waits for it, nobody takes it. A
+  game started without it goes on as it is when it comes back.
+- Out of a game, the others follow the list (on the TV, the order chosen).
 - **During a game everyone keeps their seat**, even cut or empty: back, it is
   the same player. A newcomer takes the first seat nobody here has.
+- The Dock asks the console who it has (`listPads`) when it links, when one
+  comes or goes, and before a game: never waits for a button to know.
 - A controller that is nobody's (a fifth one, one not said) is ignored: never
   given to player 1.
 - **Games do not manage controllers**: they are always given four, and never

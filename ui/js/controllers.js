@@ -19,11 +19,11 @@
     try { return JSON.parse(bridge.listControllers()) || {}; } catch (e) { return {}; }
   }
 
-  function player(p, i) {
+  function player(p, i, all) {
     var about = (p.where === 'console' ? 'Sur la console' : 'Sur le Dock') +
       (p.battery === undefined ? '' : ' · ' + (p.charging ? 'En charge ' : 'Batterie ') + p.battery + ' %');
     return '<div class="row"><span class="save-info">' + M.esc(padName(p.name)) + '<small>' + about + '</small></span>' +
-      (i ? '<button class="pill-btn row-btn" data-action="up" data-player="' + M.esc(p.id) + '">Passer joueur ' + i + '</button>' : '') +
+      (i && !all[i - 1].own ? '<button class="pill-btn row-btn" data-action="up" data-player="' + M.esc(p.id) + '">Passer joueur ' + i + '</button>' : '') +
       (p.player ? '<span class="row-value">Joueur ' + p.player + '</span>' : '') + '</div>';
   }
 

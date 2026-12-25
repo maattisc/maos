@@ -19,3 +19,15 @@
 1	b,c,d,e	a,b,c,d,e
 1	b,c,d,e,f	f,b,c,d,e
 0	-	-
+
+# With a fourth column: the console's own controller (the G8), player 1, its seat kept.
+0	b,g	g,b	g
+1	b,g	g,b	g
+1	b	g,b	g
+1	b,c	g,b,c	g
+1	g,b,c	g,b,c	g
+0	c,g	g,c	g
+
+1	b	b	g
+1	b,g	b,g	g
+0	b,g	g,b	g

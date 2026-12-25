@@ -72,17 +72,18 @@ def battery(path):
     return None, False
 
 
-def seated(seats, here, held):
+def seated(seats, here, held, own=None):
     """Who sits where, the same rule as the console's (Seats.java). Held (a game
     is on): everyone keeps their seat, even away; a newcomer takes the first
-    one that nobody here has, so whoever holds a controller always plays."""
+    one that nobody here has. The console's own controller (the G8) is player
+    1, and its seat is never taken."""
     if not held:
-        return list(here)
+        return sorted(here, key=lambda i: i != own)
     seats = list(seats)
     for i in here:
         if i in seats:
             continue
-        empty = next((n for n, s in enumerate(seats) if s not in here), None)
+        empty = next((n for n, s in enumerate(seats) if s not in here and s != own), None)
         if empty is None:
             seats.append(i)
         else:
@@ -202,6 +203,7 @@ class Pads:
         self.dock = dock
         self.pads = {}                     # by event path, in the order they came
         self.console = {}                  # the console's, by id: {id: name}, in its order
+        self.console_own = None            # the one the console wears (the G8), by id
         self.seats = []                    # the players, by id: player 1 first
         self.wanted = self.remembered()    # the order chosen, even of those away
         self.lock = threading.RLock()
@@ -239,15 +241,18 @@ class Pads:
         with self.lock:
             rank = {i: n for n, i in enumerate(self.wanted)}
             here = sorted(self.here(), key=lambda i: rank.get(i, len(rank)))
-            self.seats = seated(self.seats, here, self.held())
+            self.seats = seated(self.seats, here, self.held(), self.console_own)
             said = [(i.split(" ")[0] if i in here else "away") for i in self.seats]
         if said != self.said_seats:                      # for the journal: no name, no address
             self.said_seats = said
             print("players: " + (", ".join(f"{n} {w}" for n, w in enumerate(said, 1)) or "none"), flush=True)
 
     def count(self, pads):
-        """The console's controllers, as it lists them: [{"id", "name"}]."""
+        """The console's controllers, as it lists them: [{"id", "name", "own"}]."""
         with self.lock:
+            for p in pads:
+                if isinstance(p, dict) and p.get("id") and p.get("own"):
+                    self.console_own = "console " + str(p["id"])
             self.console = {str(p["id"]): str(p.get("name") or "Manette") for p in pads if isinstance(p, dict) and p.get("id")}
         self.settle()
 
@@ -281,20 +286,34 @@ class Pads:
             out.append({"id": i, "name": p.name, "where": "dock", **({} if level is None else {"battery": level, "charging": charging})})
         for o in out:
             at = self.seat(o["id"])
+            o["own"] = o["id"] == self.console_own
             o["player"] = 0 if at is None else at + 1     # 0: a fifth one, nobody's
         with self.lock:
             return sorted((o for o in out if o["id"] in self.seats), key=lambda o: self.seats.index(o["id"]))
 
     def move(self, i):
-        """One place up: it changes places with the player before. Not during a game."""
+        """One place up: it changes places with the player before. Not during a
+        game, nor with the console's own."""
         with self.lock:
             if self.held() or i not in self.seats[1:]:
                 return False
             at = self.seats.index(i)
+            if self.seats[at - 1] == self.console_own:
+                return False
             order = list(self.seats)
             order[at - 1], order[at] = order[at], order[at - 1]
             self.wanted = (order + [w for w in self.wanted if w not in order])[:20]
             self.seats = order
+        self.remember()
+        return True
+
+    def forget(self, address):
+        """Unpaired: its place goes too."""
+        with self.lock:
+            self.wanted = [w for w in self.wanted if w != "dock " + address.upper()]
+        self.remember()
+
+    def remember(self):
         try:
             saves.HOME.mkdir(parents=True, exist_ok=True)
             new = saves.HOME / "players.json.new"
@@ -302,7 +321,6 @@ class Pads:
             os.replace(new, saves.HOME / "players.json")
         except OSError as e:
             print(f"controllers: the order is not kept: {e}", flush=True)
-        return True
 
     def loop(self):
         looked = 0.0

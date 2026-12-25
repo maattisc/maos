@@ -15,7 +15,7 @@ public final class SeatsTest {
             if (line.trim().isEmpty()) { seats = new Seats(); continue; }
             if (line.startsWith("#")) continue;
             String[] f = line.split("\t");
-            seats.settle(list(f[1]), f[0].equals("1"));
+            seats.settle(list(f[1]), f[0].equals("1"), f.length > 3 ? f[3] : null);
             List<String> want = list(f[2]);
             for (int i = 0; i < want.size(); i++) {
                 checked++;

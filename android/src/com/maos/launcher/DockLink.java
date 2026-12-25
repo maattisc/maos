@@ -218,7 +218,10 @@ final class DockLink {
 
     /** One of the console's bridge methods, by name; anything else: null. */
     Object call(String method, JSONArray args) {
-        if (console == null || !console.contains(method)) return null;
+        if (console == null || !console.contains(method)) {
+            host.log("dock link: not the console's to answer: " + method);
+            return null;
+        }
         int n = args == null ? 0 : args.length();
         for (Method m : host.bridge().getClass().getMethods()) {
             if (!m.getName().equals(method) || m.getParameterTypes().length != n) continue;

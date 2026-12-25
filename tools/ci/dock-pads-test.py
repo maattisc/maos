@@ -89,6 +89,12 @@ class Order(unittest.TestCase):
         self.pads.count([{"id": "g8", "name": "G8"}])
         self.assertEqual(self.order(), chosen)                         # and back at its place
 
+    def test_forgotten_its_place_goes_too(self):
+        self.pads.move("dock AA:02")
+        self.pads.forget("aa:02")
+        self.assertEqual(self.order(), [("console g8", 1), ("dock AA:01", 2), ("dock AA:02", 3)])
+        self.assertNotIn("dock AA:02", self.made().wanted)
+
     def test_the_consoles_buttons_go_to_its_seat(self):
         self.pads.move("dock AA:01")
         self.assertEqual(self.pads.from_console("maosAppPad", ["g8", "south", True]), [1, "south", True])
