@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.2"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.3"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -59,6 +59,7 @@ import pathlib
 import queue
 import re
 import secrets
+import signal
 import subprocess
 import shutil
 import socket
@@ -70,8 +71,10 @@ import urllib.parse
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import dolphin                            # beside this file
+
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.2"          # this shell, shown next to the interface's version
+VERSION = "0.5.3"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -334,6 +337,9 @@ class Dock:
         if old:
             shutil.rmtree(old, ignore_errors=True)
         print(f"interface {version} from the console", flush=True)
+        game = self.game
+        if isinstance(game, dolphin.Dolphin) and game.playing():
+            game.back(self.console)
         self.to_pages("__reload", [])
 
     def console_gone(self, console):
@@ -346,7 +352,9 @@ class Dock:
             shutil.rmtree(old, ignore_errors=True)
         print("link: the console left", flush=True)
         game = self.game
-        if game:
+        if isinstance(game, dolphin.Dolphin):
+            game.neutral()                       # the Dock's own controllers go on
+        elif game:
             game.stop()                          # its saves can only go back to the console
         self.to_pages("__reload", [])
 
@@ -357,6 +365,9 @@ class Dock:
         if game and game.playing():
             if name == "maosAppPad" and len(args) == 3:
                 game.pad(args[0], args[1], args[2])
+                return
+            if name == "maosAppAxes" and len(args) == 7:
+                game.axes(*args)
                 return
             if name == "maosPad":
                 if args and args[0] == "home":
@@ -444,6 +455,18 @@ class Dock:
     def screen_gameMenu(self, action):
         game = self.game
         return bool(game and game.menu(action))
+
+
+def gamecube(dock):
+    """The GameCube trial (dolphin.py): SIGUSR1 starts the game named in ~/dock/gamecube."""
+    try:
+        path = pathlib.Path((pathlib.Path.home() / "dock/gamecube").read_text().strip())
+    except OSError:
+        return
+    if not path.is_file() or (dock.game and not dock.game.done):
+        return
+    dock.game = dolphin.Dolphin(dock, dock.console, path)
+    threading.Thread(target=dock.game.run, daemon=True).start()
 
 
 class Game:
@@ -582,6 +605,9 @@ class Game:
     def pad(self, player, button, pressed):
         if isinstance(player, int) and isinstance(button, str) and BUTTON.match(button):
             self.send(f"pad {player} {button} {1 if pressed else 0}")
+
+    def axes(self, player, *v):
+        """The sticks: these consoles have none (the left one comes as the cross)."""
 
     def frame_url(self):
         return f"/dock/game-frame?{self.frames}" if self.frame else ""
@@ -806,6 +832,7 @@ def main():
     threading.Thread(target=dock.serve_link, args=(host, int(port)), daemon=True).start()
     srv = ThreadingHTTPServer(("127.0.0.1", a.page), handler(dock, a.page))
     srv.daemon_threads = True
+    signal.signal(signal.SIGUSR1, lambda *_: gamecube(dock))
     print(f"page: http://127.0.0.1:{a.page}/", flush=True)
     srv.serve_forever()
 

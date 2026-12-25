@@ -162,8 +162,15 @@ public class MainActivity extends Activity {
     // window.maosAppPad(player, button, pressed) (ui/js/pad.js); home still
     // goes home, the Android back still leaves.
     private volatile String appPad = "";   // the open app's controller: "game", or "" for maOS's words
-    private final AppPad gamePad = new AppPad((player, button, pressed) -> {
-        emit("maosAppPad", player, button, pressed);
+    private final AppPad gamePad = new AppPad(new AppPad.Listener() {
+        @Override public void button(int player, String name, boolean pressed) {
+            emit("maosAppPad", player, name, pressed);
+        }
+        // How far the sticks and triggers are pushed: for the Dock's games only.
+        @Override public void axes(int player, int[] v) {
+            DockLink l = dockLink;
+            if (l != null && l.linked()) emit("maosAppAxes", player, v[0], v[1], v[2], v[3], v[4], v[5]);
+        }
     });
     private boolean inGameApp() {
         DockLink l = dockLink;

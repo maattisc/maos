@@ -76,7 +76,7 @@ final class DockLink {
     static final int PORT = 8472;
     static final int VERSION = 1;
     /** The controller's events: to the Dock only while linked (MainActivity.emit). */
-    static final Set<String> BUTTONS = new HashSet<>(Arrays.asList("maosPad", "maosAppPad", "maosBack"));
+    static final Set<String> BUTTONS = new HashSet<>(Arrays.asList("maosPad", "maosAppPad", "maosAppAxes", "maosBack"));
     /** The only folders the Dock may read: pictures the page shows. */
     static final String[] FILES = { "art/", "server-art/", "apps/", "members/avatars/", "old-art/" };
 
@@ -347,6 +347,8 @@ final class DockLink {
         return "application/octet-stream";
     }
 
+    private final java.util.Map<Object, JSONObject> axes = new java.util.concurrent.ConcurrentHashMap<>();   // per player
+
     /** One of maOS's events (MainActivity.emit): only the console's and the controller's go. */
     void event(String name, Object... args) {
         if (!linked || events == null || !events.contains(name)) return;
@@ -360,10 +362,14 @@ final class DockLink {
             host.log("dock link: event " + e);
             return;
         }
+        // Sticks say a lot: only where they are now waits to go, never a queue of it.
+        final boolean moving = "maosAppAxes".equals(name);
+        if (moving && axes.put(args[0], msg) != null) return;
         outbox.execute(() -> {
-            if (!linked || out != to) return;
+            JSONObject now = moving ? axes.remove(args[0]) : msg;
+            if (now == null || !linked || out != to) return;
             try {
-                send(msg);
+                send(now);
             } catch (IOException e) {
                 host.log("dock link: event " + e);
             }

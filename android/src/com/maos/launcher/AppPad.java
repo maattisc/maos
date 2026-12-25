@@ -3,6 +3,7 @@ package com.maos.launcher;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -18,12 +19,17 @@ import java.util.Set;
  */
 final class AppPad {
 
-    interface Listener { void button(int player, String name, boolean pressed); }
+    interface Listener {
+        void button(int player, String name, boolean pressed);
+        /** The sticks (-100 to 100, down and right positive) and triggers (0 to 100), when they moved. */
+        void axes(int player, int[] v);
+    }
 
     private final Listener listener;
     private final Map<Integer, Set<String>> keys = new HashMap<>();   // per controller
     private final Map<Integer, Set<String>> axes = new HashMap<>();
     private final Map<Integer, Set<String>> told = new HashMap<>();
+    private final Map<Integer, int[]> toldAxes = new HashMap<>();
 
     AppPad(Listener listener) { this.listener = listener; }
 
@@ -40,6 +46,13 @@ final class AppPad {
 
     /** The cross, left stick and triggers moved. */
     void motion(MotionEvent e) {
+        int[] v = {
+            part(e.getAxisValue(MotionEvent.AXIS_X)), part(e.getAxisValue(MotionEvent.AXIS_Y)),
+            part(e.getAxisValue(MotionEvent.AXIS_Z)), part(e.getAxisValue(MotionEvent.AXIS_RZ)),
+            part(Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE))),
+            part(Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))) };
+        // Before the buttons: the left stick is also said as the cross, below.
+        if (!Arrays.equals(v, toldAxes.put(e.getDeviceId(), v))) listener.axes(Pads.port(e.getDeviceId()), v);
         Set<String> now = get(axes, e.getDeviceId());
         now.clear();
         int[] d = Pads.direction(e);
@@ -52,8 +65,15 @@ final class AppPad {
         changed(e.getDeviceId());
     }
 
+    /** In hundredths; the trembling at rest is 0. */
+    private static int part(float v) {
+        int p = Math.round(v * 100);
+        return Math.abs(p) < 4 ? 0 : p;
+    }
+
     /** The app closed: everything starts again up. */
     void reset() {
+        toldAxes.clear();
         keys.clear();
         axes.clear();
         told.clear();
