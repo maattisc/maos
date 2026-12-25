@@ -119,6 +119,11 @@
   };
   function launchGame(app) {
     var b = M.bridge;
+    if (app.dock && M.place !== 'dock') {
+      M.haptic(30);
+      M.showToast('<span><b>' + M.esc(app.name) + '</b> : jouable sur Dock</span>');
+      return;
+    }
     if (!b || !b.launchGame) {
       M.showToast('<span>Les jeux se lancent sur la <b>console</b></span>');
       return;

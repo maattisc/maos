@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.4"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.6"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -59,7 +59,6 @@ import pathlib
 import queue
 import re
 import secrets
-import signal
 import subprocess
 import shutil
 import socket
@@ -71,11 +70,12 @@ import urllib.parse
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import dolphin                            # these two, beside this file
+import dolphin                            # these three, beside this file
 import pads
+import saves
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.4"          # this shell, shown next to the interface's version
+VERSION = "0.5.6"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -107,6 +107,15 @@ HAND = {
     "isDocked": False,
     "joinDock": None,
 }
+
+
+def run_quiet(args):
+    """What a small command answers; None when it fails or is not here."""
+    try:
+        r = subprocess.run(args, timeout=3, check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        return r.stdout if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
 
 
 def runtime():
@@ -187,6 +196,8 @@ class Console:
             answer = self.ask({"t": "read", **what, "offset": offset, "length": CHUNK}, timeout=60)
             if answer is None:
                 raise OSError("the console did not answer")
+            if answer.get("error"):                       # not the same as having none
+                raise OSError("the console could not read it")
             if answer.get("data") is None:
                 return None
             size, sha = int(answer.get("size") or 0), sha or answer.get("sha256")
@@ -201,6 +212,14 @@ class Console:
             if progress:
                 progress(offset, size)
         return bytes(out), sha, ctype
+
+    def piece(self, kind, core, rom, profile, offset):
+        """A megabyte of one of the game's files, and the file's size; None: it has none."""
+        got = self.ask({"t": "read", "kind": kind, "core": core, "rom": rom, "profile": profile,
+                        "offset": offset, "length": CHUNK}, timeout=60)
+        if got is None or got.get("error"):
+            raise OSError("the console did not answer")
+        return None if got.get("data") is None else (base64.b64decode(got["data"]), int(got.get("size") or 0))
 
     def put(self, kind, core, rom, profile, data):
         answer = self.ask({"t": "put", "kind": kind, "core": core, "rom": rom, "profile": profile,
@@ -248,6 +267,7 @@ class Dock:
         self.files_size = 0                      # of the apps' files kept
         self.pages = []                          # one queue per open page (its events)
         self.volume = 50
+        self.volume_at = -9.0                    # when it was last looked at
         self.app_pad = ""                        # the open app's controller ("game": every button)
         self.pads = pads.Pads(self)              # the controllers linked to the Dock itself
         self.lock = threading.Lock()
@@ -345,6 +365,8 @@ class Dock:
         game = self.game
         if isinstance(game, dolphin.Dolphin) and not game.done:
             game.back(self.console)
+        else:
+            threading.Thread(target=self.discs, args=(self.console,), daemon=True).start()
         self.to_pages("__reload", [])
 
     def console_gone(self, console):
@@ -362,6 +384,17 @@ class Dock:
         elif game:
             game.stop()                          # its saves can only go back to the console
         self.to_pages("__reload", [])
+
+    def discs(self, console):
+        """The GameCube's saves and copies, in step with the console."""
+        try:
+            dolphin.recover(None)
+            saves.settle(console)
+            games = json.loads(console.call("listGames", []) or "null")
+            if isinstance(games, list):
+                dolphin.tidy({g.get("file") for g in games})
+        except (OSError, ValueError, AttributeError) as e:
+            print(f"game: dolphin: {e}", flush=True)
 
     def in_game(self):
         """A game, or an app that took the controller, has every button."""
@@ -441,16 +474,21 @@ class Dock:
         self.to_pages("__reload", [])
 
     def screen_getVolume(self):
+        """The TV's sound as it is (Paramètres asks three times a second: looked at every two)."""
+        if time.monotonic() - self.volume_at > 2:
+            self.volume_at = time.monotonic()
+            out = run_quiet(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+            got = re.search(r"Volume: ([0-9.]+)", out or "")
+            if got:
+                self.volume = max(0, min(100, round(float(got.group(1)) * 100)))
         return self.volume
 
     def screen_setVolume(self, percent):
+        """By PipeWire (the Kubb), else by ALSA's mixer (a Dock without it)."""
         self.volume = max(0, min(100, int(percent)))
-        try:   # the TV's sound by HDMI, when the Dock has ALSA's mixer
-            import subprocess
-            subprocess.run(["amixer", "-q", "sset", "PCM", f"{self.volume}%"], timeout=3, check=False,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except (OSError, ValueError):
-            pass
+        self.volume_at = time.monotonic()
+        if run_quiet(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{self.volume / 100:.2f}"]) is None:
+            run_quiet(["amixer", "-q", "sset", "PCM", f"{self.volume}%"])
         self.to_pages("maosVolumeEvent", [self.volume])
         return True
 
@@ -482,26 +520,17 @@ class Dock:
         with self.lock:
             if self.game and not self.game.done:
                 return "ok"                      # one game at a time: that one goes on
-            self.game = Game(self, console, core, rom, profile, name or rom.rsplit(".", 1)[0])
+            name = name or rom.rsplit(".", 1)[0]
+            if core == "dolphin":                # a GameCube disc
+                self.game = dolphin.Dolphin(self, console, rom, profile, name, self.pads.first + len(self.pads.names()))
+            else:
+                self.game = Game(self, console, core, rom, profile, name)
         threading.Thread(target=self.game.run, daemon=True).start()
         return "ok"
 
     def screen_gameMenu(self, action):
         game = self.game
         return bool(game and game.menu(action))
-
-
-def gamecube(dock):
-    """The GameCube trial (dolphin.py): SIGUSR1 starts the game named in ~/dock/gamecube."""
-    try:
-        path, name, *_ = (pathlib.Path.home() / "dock/gamecube").read_text().strip().split("\n") + [""]
-        path = pathlib.Path(path)
-    except OSError:
-        return
-    if not path.is_file() or (dock.game and not dock.game.done):
-        return
-    dock.game = dolphin.Dolphin(dock, dock.console, path, name or path.stem, dock.pads.first + len(dock.pads.names()))
-    threading.Thread(target=dock.game.run, daemon=True).start()
 
 
 class Game:
@@ -523,6 +552,7 @@ class Game:
         self.logged = None
         self.stopping = False
         self.tmp = None
+        self.marks = {}                   # the console's saves, by their marks
         self.frame = None                 # the picture behind the pause menu (BMP)
         self.frames = 0
 
@@ -581,9 +611,11 @@ class Game:
             if got is None:
                 return self.tell("ended", error="Ce jeu n'est pas sur la console")
             (tmp / self.rom).write_bytes(got[0])
+            saves.settle(self.console)
             for kind in ("srm", "state"):
                 save = self.console.read(kind, self.core, self.rom, self.profile)
                 if save is not None:
+                    self.marks[kind] = saves.mark(save[0])
                     (tmp / f"{self.base}.{kind}").write_bytes(save[0])
             self.has_state = (tmp / f"{self.base}.state").is_file()
             (tmp / "system").mkdir()
@@ -632,10 +664,13 @@ class Game:
         f = tmp / f"{self.base}.{kind}"
         if not f.is_file():
             return False
-        try:
-            return self.console.put(kind, self.core, self.rom, self.profile, f.read_bytes())
-        except OSError:
-            return False
+        data = f.read_bytes()
+        if not data or saves.mark(data) == self.marks.get(kind, ""):
+            return bool(data)                             # the console has it already
+        given = saves.give(self.console, kind, self.core, self.rom, self.profile, data, self.marks.get(kind, ""))
+        if given:
+            self.marks[kind] = saves.mark(data)
+        return given
 
     def pad(self, player, button, pressed):
         if isinstance(player, int) and isinstance(button, str) and BUTTON.match(button):
@@ -871,7 +906,6 @@ def main():
     srv = ThreadingHTTPServer(("127.0.0.1", a.page), handler(dock, a.page))
     srv.daemon_threads = True
     dock.pads.start()
-    signal.signal(signal.SIGUSR1, lambda *_: gamecube(dock))
     print(f"page: http://127.0.0.1:{a.page}/", flush=True)
     srv.serve_forever()
 

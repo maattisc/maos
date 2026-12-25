@@ -172,7 +172,7 @@
     var frame = $('dockgame-frame');
     if (paused && g.frame) frame.src = g.frame; else if (!paused) frame.removeAttribute('src');
     frame.hidden = !(paused && g.frame);
-    if (g.state === 'loading') $('dockgame-text').textContent = 'Préparation du jeu…' + (g.progress ? ' ' + g.progress + ' %' : '');
+    if (g.state === 'loading') $('dockgame-text').textContent = (g.copy ? 'Premier lancement : copie sur le Dock…' : 'Préparation du jeu…') + (g.progress ? ' ' + g.progress + ' %' : '');
     if (paused) {
       $('dockgame-reload').hidden = !g.has_state;
       $('dockgame-menu').querySelector('[data-game="save"]').hidden = g.can_save === false;   // it saves by itself (GameCube)

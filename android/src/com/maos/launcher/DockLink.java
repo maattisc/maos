@@ -300,7 +300,7 @@ final class DockLink {
             send(a);
         } catch (Exception e) {
             host.log("dock link: read " + e);
-            try { send(a); } catch (IOException ignored) { /* the link is gone */ }
+            try { send(a.put("data", JSONObject.NULL).put("error", true)); } catch (Exception ignored) { /* the link is gone */ }   // not "none"
         }
     }
 

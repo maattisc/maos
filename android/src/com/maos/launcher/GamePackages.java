@@ -42,7 +42,7 @@ final class GamePackages {
     private GamePackages() { }
 
     /** Open every package waiting in the games folder. */
-    static void unpackAll() {
+    static synchronized void unpackAll() {
         File roms = new File(Games.gamesDir(), "roms");
         File[] files = roms.listFiles();
         if (files == null) return;
@@ -60,8 +60,8 @@ final class GamePackages {
 
     private static void unpack(File pkg) throws Exception {
         // Read everything first: nothing is written unless the package is whole.
-        // The pictures and the info in memory; game files (a DS game is up to
-        // 512 MB) straight to a hidden file next to where they go.
+        // The pictures and the info in memory; game files (a GameCube disc is up
+        // to 1.4 GB) straight to a hidden file next to where they go.
         Map<String, byte[]> entries = new HashMap<>();
         Map<String, File> games = new HashMap<>();
         File home = Games.gamesDir();
@@ -134,7 +134,7 @@ final class GamePackages {
         }
     }
 
-    private static final long MAX_GAME = 512L * 1024 * 1024;
+    private static final long MAX_GAME = 1536L * 1024 * 1024;
 
     private static void copyTo(InputStream in, File dest) throws IOException {
         File dir = dest.getParentFile();
