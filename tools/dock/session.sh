@@ -13,6 +13,8 @@ screen() {
 }
 while :; do
   until screen; do sleep 2; done
+  # The whole range of colours, for a TV that takes it: before anything draws.
+  timeout 5 python3 "$D/full-range.py" >"$D/full-range.log" 2>&1
   # -d: no window decorations; -s: the other consoles (Ctrl+Alt+F2) stay reachable.
   cage -d -s -- sh "$D/kiosk.sh" >"$D/kiosk.log" 2>&1
   sleep 2

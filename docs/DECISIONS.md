@@ -4,6 +4,14 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — The TV gets the whole range of colours
+
+**Decided:** before the kiosk starts, `tools/dock/full-range.py` has the
+Dock's graphics driver send every level (0 to 255) to a TV whose EDID says it
+can choose, and tells it so. **Why:** the owner found the colours dull; Intel's
+driver sends 16 to 235 at a TV's modes, and many TVs show that duller. Only
+possible while nothing draws on the screen, so not in the kiosk itself.
+
 ## 2026-12-25 — Controllers are managed on the Dock only
 
 **Decided** (UI 0.9.100, Dock 0.5.8, shell 0.4.87): an app "Manettes" on the

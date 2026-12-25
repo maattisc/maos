@@ -118,7 +118,7 @@ anything that differed.
 |---|---|
 | The home Wi-Fi, before the script (if it was there) | `/etc/network/interfaces.before-maos` |
 | maOS's shell (kept up to date by the console) | `~/maos/dock/` |
-| The starter, the kiosk | `~/dock/console-on-tv.py`, `~/dock/session.sh`, `~/dock/kiosk.sh` |
+| The starter, the kiosk | `~/dock/console-on-tv.py`, `~/dock/session.sh`, `~/dock/kiosk.sh`, `~/dock/full-range.py` (the TV's colours) |
 | Their services | `~/.config/systemd/user/maos-dock.service`, `console-on-tv.service` |
 | The key, the network (secret) | `~/dock/link.key`, `~/dock/direct.cfg`, `~/dock/console-dock.cfg` |
 | The cores (nobody's, from the console) | `~/.cache/maos-dock/cores/` |
