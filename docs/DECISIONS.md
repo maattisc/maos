@@ -19,8 +19,10 @@ while the Dock is being joined no longer stops it. The controller's buttons are 
 the Dock from a thread of their own: Android refuses the network on its main
 thread, so none ever arrived (CI, on a PC, could not see it). While on the Dock, the console's screen stays on, dark,
 instead of going off after a minute (UI 0.9.98): Android gives an app no
-button while the screen is off. Its button says "Arrêter", no longer
-"Reprendre", and the Diffusion page brings it back to the Dock ("Diffuser").
+button while the screen is off. It is black: a touch
+shows "Arrêter" (no longer "Reprendre") for 5 s, so that there is a way out
+when the TV or the controller is off, and taking the console in hand stops
+nothing. The usual way is "Arrêter" in the Diffusion app on the TV, and the Diffusion page brings it back to the Dock ("Diffuser").
 The rings are as thick on the TV, for its
 size, as on the console.
 **Decided:** the TV's waiting page says "En attente de la console", no

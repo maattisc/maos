@@ -20,7 +20,9 @@
   var connecting = null;               // address being connected, until its image is on the TV
   var connectTimer = null;
 
-  function direct() { return !!(bridge && bridge.castScan) && M.isRooted(); }
+  var onDock = M.place === 'dock';     // this page is on the TV: only "Arrêter"
+
+  function direct() { return !onDock && !!(bridge && bridge.castScan) && M.isRooted(); }
   // The Dock (shell 0.4.85+): "" none, "on", "held" (left with "Arrêter") or "looking".
   function dockState() { return bridge && bridge.getDockState ? bridge.getDockState() : ''; }
   var dockUntil = 0;                   // "Diffuser" on the Dock pressed: looked for until then
@@ -28,6 +30,11 @@
   function current() { return bridge && bridge.getCastDisplay ? bridge.getCastDisplay() : ''; }
 
   function render() {
+    if (onDock) {
+      content.innerHTML = '<h2 class="section-title">Dock</h2><div class="row"><span>Diffusion sur la télévision</span>' +
+        '<button class="pill-btn row-btn" data-action="leave">Arrêter</button></div>';
+      return;
+    }
     var html = '<h2 class="section-title">Télévision</h2>';
     var on = current();
     if (on) {
@@ -68,6 +75,10 @@
   }
 
   var ACTIONS = {
+    leave: function () {               // the console leaves: the TV goes back to the waiting page
+      M.sfx.back();
+      bridge.leaveDock(window.maosKey);
+    },
     dock: function () {
       bridge.joinDock(window.maosKey);
       dockUntil = Date.now() + 30000;  // "Diffusion" covers this page once it is there (main.js)

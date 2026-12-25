@@ -187,14 +187,28 @@
 
   // ------------------------------------------------------- On the Dock ----
   // The console went on the Dock (shell 0.4.78+): the TV shows maOS, this
-  // page waits, dark but on: the controller needs it (sleep, above). "Arrêter"
-  // leaves the Dock; the shell then loads this page again.
+  // page waits, black but on: the controller needs it (sleep, above). A touch
+  // shows "Arrêter" for a few seconds, which leaves the Dock (the way out when
+  // the TV or the controller is off; else Diffusion on the TV, cast.js); the
+  // shell then loads this page again.
   var dockedEl = $('docked');
   function docked() {
     if (M.place === 'dock' || !dockedEl.hidden) return;
     dockedEl.hidden = false;
-    M.shellBrightness(0.02);
+    dockedShow();                      // what is going on, then black
   }
+  var dockedTimer = null;
+  function dockedShow() {
+    dockedEl.classList.add('shown');
+    M.shellBrightness(0.2);
+    clearTimeout(dockedTimer);
+    dockedTimer = setTimeout(function () {
+      dockedEl.classList.remove('shown');
+      M.shellBrightness(0.02);
+    }, 5000);
+  }
+  // Black, the button is not there: the first touch never stops anything.
+  dockedEl.addEventListener('click', dockedShow);
   $('docked-leave').addEventListener('click', function () {
     M.haptic(18);
     $('docked-leave').disabled = true;

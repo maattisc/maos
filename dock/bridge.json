@@ -70,7 +70,7 @@
    "key": false
   },
   "getDockState": {
-   "kind": "hand",
+   "kind": "console",
    "key": false
   },
   "getFamily": {
@@ -154,7 +154,7 @@
    "key": true
   },
   "leaveDock": {
-   "kind": "hand",
+   "kind": "console",
    "key": true
   },
   "listApps": {

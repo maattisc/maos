@@ -394,7 +394,11 @@ try {
   await sleep(700);
   check(await hand.isVisible('#docked'), 'docked: the console shows "Diffusion"');
   await hand.screenshot({ path: join(work, 'hand-docked.png') });
+  await sleep(5500);
+  check(!(await hand.isVisible('#docked-leave')), 'docked: the console goes black after 5 s');
   check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'setBrightness' && c[2] === 0.02)), 'docked: the console dims its screen');
+  await hand.mouse.click(450, 210);
+  check(!(await hand.evaluate(() => window.calls.some((c) => c[0] === 'leaveDock'))), 'black: a first touch stops nothing');
   await hand.click('#docked-leave');
   check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'leaveDock' && c[1] === 'hand-key')), '"Arrêter" leaves the Dock');
   // Then the Diffusion page brings it back.

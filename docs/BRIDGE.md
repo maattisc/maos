@@ -56,9 +56,9 @@ a call from the interface to a method that is not here.
 | `restartUi` | | screen | Reloads the interface (a new version) |
 | `getPlace` | → `hand` or `dock` | screen | Where the interface runs: on the Dock it hides the **hand** rows and asks the console for its files (shell 0.4.76+) |
 | `isDocked` | → bool | hand | The console is on the Dock: its page shows "Diffusion" (shell 0.4.78+) |
-| `leaveDock` | `key` | hand | "Arrêter": leaves the Dock until the screen goes off and on, or `joinDock` (shell 0.4.78+) |
+| `leaveDock` | `key` | console | "Arrêter", on the console or in Diffusion on the TV: leaves the Dock until the screen goes off and on, or `joinDock` (shell 0.4.78+) |
 | `joinDock` | `key` | hand | Diffusion, "Diffuser": back to the Dock after "Arrêter" (shell 0.4.85+) |
-| `getDockState` | → `""`, `on`, `held` or `looking` | hand | The Dock, for Diffusion: none set up, on it, left with "Arrêter", looked for (shell 0.4.85+) |
+| `getDockState` | → `""`, `on`, `held` or `looking` | console | The Dock, for Diffusion: none set up, on it, left with "Arrêter", looked for (shell 0.4.85+) |
 | `getShellVersion` | → text | screen | This shell's version, shown next to the interface's |
 | `checkForUpdate` | | console | Looks for a new release; progress as `maosUpdateEvent` |
 | `getUpdateStatus` | → JSON `{"state", "version", "message"}` | console | The last update's state |

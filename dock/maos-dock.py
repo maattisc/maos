@@ -101,9 +101,7 @@ HAND = {
     "pauseKiosk": None,
     "resumeKiosk": None,
     "isDocked": False,
-    "leaveDock": None,
     "joinDock": None,
-    "getDockState": "",
 }
 
 
