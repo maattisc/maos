@@ -403,9 +403,10 @@ function paintConsole(name, files, list) {
     const d = describe(s.name);
     return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · ' + when(s.mtime) + (d[1] ? ' · ' + d[1] : '') + '</div></div>' +
       '<div class="btns"><a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/saves/' + encPath(s.path) + '">Télécharger</a>' +
-      (s.previous ? '<a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/previous/' + encPath(s.path) + '">Précédente</a>' : '') + '</div></div>';
+      (s.previous ? '<a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/previous/' + encPath(s.path) + '">Précédente</a>' : '') +
+      '<button class="small danger" data-delete="' + esc(s.path) + '" data-name="' + esc(d[0]) + '">Supprimer</button></div></div>';
   }).join("") : '<div class="empty">Aucune sauvegarde</div>') + '</div>';
-  if (deleted.length) html += '<h2>Supprimées sur la console</h2><div class="card">' + deleted.map((s, i) => {
+  if (deleted.length) html += '<h2>Supprimées</h2><div class="card">' + deleted.map((s, i) => {
     const d = describe(s.name);
     return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · supprimée ' + stamp(s.deleted) + '</div></div>' +
       '<button class="small" data-undelete="' + esc(s.path) + '">Remettre</button></div>';
@@ -415,6 +416,13 @@ function paintConsole(name, files, list) {
   shell(html);
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
   document.getElementById("relink").onclick = () => showPair(name);
+  app.querySelectorAll("[data-delete]").forEach(b => b.onclick = async () => {
+    if (!confirm("Supprimer la sauvegarde de « " + b.dataset.name + " » ? Elle disparaîtra aussi de la console, sauf si une partie plus récente y a été jouée. Une copie reste ici, dans « Supprimées ».")) return;
+    b.disabled = true;
+    try { await api("POST", "consoles/" + enc(name) + "/delete-save", { path: b.dataset.delete }); toast("Sauvegarde supprimée."); }
+    catch (e) { toast(e, true); }
+    showConsole(name);
+  });
   app.querySelectorAll("[data-undelete]").forEach(b => b.onclick = async () => {
     b.disabled = true;
     try { await api("POST", "consoles/" + enc(name) + "/undelete", { path: b.dataset.undelete }); toast("Sauvegarde remise."); }

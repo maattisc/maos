@@ -35,7 +35,8 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles.json                    {"<console>": {"key": sha256 of the key, "added": ...}}
     consoles/<console>/saves/<profile>/<file>
     consoles/<console>/previous/...  the copy each upload replaced
-    consoles/<console>/deleted/...   saves deleted on the console
+    consoles/<console>/deleted/...   saves deleted, on the console or in maOS Admin
+    consoles/<console>/gone.json     those deleted in maOS Admin: the console drops its copy too
     consoles/<console>/profiles.json the console's profiles (names, colours, the member each is)
     consoles/<console>/seen.json     {"seen": last call, "upload": last save received} (ISO, with offset)
     notify.json, check-state.json    where alerts go; the problems the last alert told
@@ -52,7 +53,7 @@ API, every call with "Authorization: Bearer <key>":
     POST   /v1/redeem                      body {"code"}: a pack's code -> {"state", "id", "name", "items"}
                                            (404 unknown, 409 used, 410 expired, 400 not a code)
     GET    /v1/hello                       {"console": name}
-    GET    /v1/saves                       {"files": [{"path", "size", "mtime"}]}
+    GET    /v1/saves                       {"files": [{"path", "size", "mtime"}], "gone": [the same]}
     GET    /v1/saves/<profile>/<file>      the file
     PUT    /v1/saves/<profile>/<file>      body: the file; header X-Mtime: ms
     DELETE /v1/saves/<profile>/<file>      moved to deleted/
@@ -94,7 +95,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 25                       # maos-server update and the web page compare it with GitHub's
+VERSION = 26                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -700,7 +701,9 @@ class Handler(BaseHTTPRequestHandler):
                             st = os.stat(f)
                             files.append({"path": profile + "/" + name, "size": st.st_size,
                                           "mtime": st.st_mtime_ns // 1_000_000})
-            return self.reply(200, {"files": files})
+            # Deleted in maOS Admin: the console deletes that same copy (shell 0.4.85+).
+            gone = [dict(g, path=path) for path, g in sorted(gone_saves(console).items())]
+            return self.reply(200, {"files": files, "gone": gone})
         if parts == ["profiles"]:
             f = os.path.join(console_dir(console), "profiles.json")
             if not os.path.isfile(f):
@@ -744,6 +747,15 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             return self.fail(413, "too big or incomplete")
         with lock:
+            gone = gone_saves(console)
+            was = gone.get(parts[1] + "/" + parts[2])
+            if was:
+                # Deleted in maOS Admin, and the console still has that copy: it
+                # does not come back. Played since: a new save, taken as any other.
+                if was["size"] == len(data) and abs(was["mtime"] - mtime) < 2000:
+                    return self.reply(200, {"ok": True})
+                del gone[parts[1] + "/" + parts[2]]
+                write_gone(console, gone)
             if os.path.isfile(f):          # the copy it replaces stays, one per file
                 prev = os.path.join(console_dir(console), "previous", parts[1], parts[2])
                 os.makedirs(os.path.dirname(prev), exist_ok=True)
@@ -1073,6 +1085,41 @@ def area_file(name, area, rel):
     return f if os.path.isfile(f) else None
 
 
+def gone_saves(name):
+    """The saves deleted in maOS Admin: {"<profile>/<file>": {"size", "mtime"}}."""
+    try:
+        with open(os.path.join(console_dir(name), "gone.json"), encoding="utf-8") as fh:
+            got = json.load(fh)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_gone(name, gone):
+    write_atomic(os.path.join(console_dir(name), "gone.json"), json.dumps(gone).encode())
+
+
+def delete_save(name, rel):
+    """maOS Admin deletes a save (and its picture): kept aside in deleted/, and
+    noted in gone.json, so that the console deletes that copy too instead of
+    sending it again."""
+    if not area_file(name, "saves", rel):
+        raise ValueError("no such save: " + str(rel))
+    when = stamp()
+    with lock:
+        gone = gone_saves(name)
+        for path in (rel, rel + ".png"):
+            f = area_file(name, "saves", path)
+            if not f:
+                continue
+            st = os.stat(f)
+            gone[path] = {"size": st.st_size, "mtime": st.st_mtime_ns // 1_000_000}
+            aside = os.path.join(console_dir(name), "deleted", when, *path.split("/"))
+            os.makedirs(os.path.dirname(aside), exist_ok=True)
+            os.replace(f, aside)
+        write_gone(name, gone)
+
+
 def undelete(name, rel):
     """A deleted save (deleted/<when>/<profile>/<file>) goes back to saves/: a
     console that lacks it gets it with "Récupérer"."""
@@ -1086,6 +1133,12 @@ def undelete(name, rel):
             raise FileExistsError("a save with this name is already there")
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         os.replace(f, dest)
+        if os.path.isfile(f + ".png") and not os.path.exists(dest + ".png"):
+            os.replace(f + ".png", dest + ".png")
+        gone = gone_saves(name)
+        if gone.pop(profile + "/" + file, None) or gone.pop(profile + "/" + file + ".png", None):
+            gone.pop(profile + "/" + file + ".png", None)
+            write_gone(name, gone)
 
 
 def console_files(name):
@@ -1259,6 +1312,15 @@ class AdminHandler(Handler):
                 return self.reply(200, {"pack": pack_summary(p[2])})
             except (TypeError, ValueError) as e:
                 return self.fail(400, str(e))
+        # Delete a save: kept aside here, deleted on the console at its next backup.
+        if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "delete-save":
+            if not self.console(p[2]):
+                return
+            try:
+                delete_save(p[2], args.get("path", ""))
+            except ValueError as e:
+                return self.fail(404, str(e))
+            return self.reply(200, {"ok": True})
         # Put a deleted save back: a console that lacks it gets it with "Récupérer".
         if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "undelete":
             if not self.console(p[2]):
@@ -2871,7 +2933,7 @@ def cmd_saves(args):
         print("%-44s %10s  %s%s" % (s["path"], size_label(s["size"]), when_label(s["mtime"]),
                                     "  (previous copy kept)" if s.get("previous") else ""))
     if f["deleted"]:
-        print("\nDeleted on the console (maos-server undelete %s <path>):" % args.console)
+        print("\nDeleted (maos-server undelete %s <path>):" % args.console)
         for d in f["deleted"]:
             print("  %-44s %10s" % (d["path"], size_label(d["size"])))
     print("\nFiles: %s" % console_dir(args.console))

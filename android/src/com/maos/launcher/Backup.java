@@ -40,7 +40,8 @@ import org.json.JSONObject;
  * that the server does not have, or has older, is sent; after each game,
  * at maOS start and on demand. The profiles (names, colours) go too, so
  * a reset console finds its players back. A save deleted on the console is
- * deleted on the server (which keeps it aside).
+ * deleted on the server (which keeps it aside). A save deleted in maOS Admin
+ * is deleted here at the next backup, if it is still that very copy.
  * Restore (on demand, admin): every save the server has and the console
  * does not is downloaded; nothing on the console is ever overwritten.
  *
@@ -282,7 +283,8 @@ final class Backup {
 
     private JSONArray backup() throws Exception {
         hello();
-        Map<String, long[]> remote = remoteFiles();
+        Map<String, long[]> gone = new HashMap<>();
+        Map<String, long[]> remote = remoteFiles(gone);
         File root = new File(Games.gamesDir(), "saves");
         File[] profiles = root.listFiles();
         int sent = 0;
@@ -295,8 +297,13 @@ final class Backup {
                     if (!f.isFile() || !isSave(f.getName())) continue;
                     String rel = p.getName() + "/" + f.getName();
                     long[] r = remote.get(rel);
+                    long[] g = r == null ? gone.get(rel) : null;
+                    if (g != null && same(g, f)) {        // deleted in maOS Admin, not played since
+                        Log.i("maOS", "server backup: a save deleted there, deleted here: " + f.delete());
+                        continue;
+                    }
                     // Same size, same time (to the second: some file systems round it): already there.
-                    if (r != null && r[0] == f.length() && Math.abs(r[1] - f.lastModified()) < 2000) continue;
+                    if (r != null && same(r, f)) continue;
                     put(rel, f);
                     sent++;
                 }
@@ -318,7 +325,7 @@ final class Backup {
 
     private JSONArray restore() throws Exception {
         hello();
-        Map<String, long[]> remote = remoteFiles();
+        Map<String, long[]> remote = remoteFiles(null);
         int got = 0;
         for (Map.Entry<String, long[]> e : remote.entrySet()) {
             String[] parts = e.getKey().split("/");
@@ -352,16 +359,24 @@ final class Backup {
         prefs().edit().putString("serverConsole", o.optString("console")).apply();
     }
 
-    /** "<profile>/<file>" -> {size, mtime}. */
-    private Map<String, long[]> remoteFiles() throws Exception {
-        JSONArray files = new JSONObject(new String(call("GET", "/v1/saves", null, 0), StandardCharsets.UTF_8))
-                .getJSONArray("files");
+    private static boolean same(long[] r, File f) {
+        return r[0] == f.length() && Math.abs(r[1] - f.lastModified()) < 2000;
+    }
+
+    /** "<profile>/<file>" -> {size, mtime}; in gone, those deleted in maOS Admin (server 26+). */
+    private Map<String, long[]> remoteFiles(Map<String, long[]> gone) throws Exception {
+        JSONObject got = new JSONObject(new String(call("GET", "/v1/saves", null, 0), StandardCharsets.UTF_8));
         Map<String, long[]> out = new HashMap<>();
+        list(got.getJSONArray("files"), out);
+        if (gone != null && got.has("gone")) list(got.getJSONArray("gone"), gone);
+        return out;
+    }
+
+    private static void list(JSONArray files, Map<String, long[]> out) throws Exception {
         for (int i = 0; i < files.length(); i++) {
             JSONObject f = files.getJSONObject(i);
             out.put(f.getString("path"), new long[] { f.getLong("size"), f.getLong("mtime") });
         }
-        return out;
     }
 
     private void put(String rel, File f) throws Exception {

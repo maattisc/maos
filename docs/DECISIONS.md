@@ -4,6 +4,16 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — Saves deleted in maOS Admin
+
+**Decided** (server version 26, shell 0.4.85): a console's page in maOS Admin
+deletes a save. The console keeps its own copy, and would send it again after
+the next game: the server therefore remembers what was deleted (`gone.json`:
+its size and time) and gives the list with the saves; the console deletes
+that very copy at its next backup. A save played since is another one: kept,
+and sent. Nothing is lost: the server keeps the deleted save aside, and
+"Remettre" puts it back.
+
 ## 2026-12-25 — The Kubb's first real installation: what it changed
 
 **Built** (shell 0.4.85, Dock 0.5.2): the repository is cloned in
