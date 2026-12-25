@@ -228,6 +228,14 @@ and the check says so until a webhook is set.
   back, with the profiles they belong to. Nothing on the console is
   overwritten.
 
+- **The family's saves** (server 30): a member's saves, the same for every
+  console, with their past versions. When two consoles both moved on in a game,
+  both versions are kept until one is chosen in maOS Admin (Famille › the
+  member › the game). No console uses them yet (`docs/PLAN-DEUX-CONSOLES.md`,
+  step 3). Data: `family-saves/<member>/<system>/<file>/`.
+- **A deleted profile** is put back in maOS Admin (Consoles › the console);
+  it returns with "Récupérer".
+
 Data: `/var/lib/maos-server/consoles/<console>/` (`saves/<profile>/`,
 `previous/`, `deleted/`, `gone.json`, `profiles.json`, `seen.json`). The keys are stored hashed in
 `consoles.json`.

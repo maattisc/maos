@@ -126,6 +126,8 @@ try {
     await step(p, label + ', server: a console', () => p.click('.row:has-text("salon")'));
     await step(p, label + ', server: Famille', tab(3));
     await step(p, label + ', server: a member', () => p.click('.row:has-text("Léa")'));
+    await step(p, label + ', server: a save', () => p.click('.row:has-text("Zelda")'));
+    if (await p.locator('text=Garder').count() !== 2) { failed++; console.log('FAIL ' + label + ', the two versions to choose from'); }
     await step(p, label + ', server: Jeux', tab(4));
     await step(p, label + ', server: a pack', () => p.click('.row:has-text("Noël")'));
     await step(p, label + ', server: Réglages', tab(5));

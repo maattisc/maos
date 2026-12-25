@@ -168,6 +168,8 @@ const ERRORS = [
   [/a picture: PNG/, "Une image PNG, JPEG ou WebP."],
   [/picture of 4 MB/, "Image trop grosse (4 Mo au plus)."],
   [/no such member/, "Ce membre n'existe plus."],
+  [/moved on meanwhile/, "Une console vient d'avancer dans cette partie : voici où elle en est."],
+  [/no such version/, "Cette version n'existe plus."],
   [/no such avatar/, "Cet avatar n'existe plus."],
   [/address is unknown/, "L'adresse du serveur est inconnue : sudo maos-server admin-link --url https://…"],
 ];
@@ -194,7 +196,6 @@ function when(t) {                                   // ms or ISO -> "aujourd'hu
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" }) + (d.getFullYear() === now.getFullYear() ? " " + hm : "");
 }
 const old = (t, days) => !t || Date.now() - new Date(t).getTime() > days * 86400000;
-function stamp(s) { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(s); return m ? when(new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime()) : s; }
 function size(n) { return n < 1024 ? n + " o" : n < 1048576 ? Math.round(n / 1024) + " Ko" : (n / 1048576).toFixed(1).replace(".", ",") + " Mo"; }
 
 // "tobu.state": the game and the kind of save.
@@ -406,9 +407,13 @@ function paintConsole(name, files, list) {
       (s.previous ? '<a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/previous/' + encPath(s.path) + '">Précédente</a>' : '') +
       '<button class="small danger" data-delete="' + esc(s.path) + '" data-name="' + esc(d[0]) + '">Supprimer</button></div></div>';
   }).join("") : '<div class="empty">Aucune sauvegarde</div>') + '</div>';
+  const lost = files.lost || [];
+  if (lost.length) html += '<h2>Profils supprimés</h2><div class="card">' + lost.map(p =>
+    '<div class="row"><div class="main"><div class="t">' + esc(p.name || p.id) + '</div><div class="s">Supprimé ' + when(p.last) + '</div></div>' +
+    (p.back ? '<span class="s">Remis</span>' : '<button class="small" data-profile-back="' + esc(p.id) + '">Remettre</button>') + '</div>').join("") + '</div>';
   if (deleted.length) html += '<h2>Supprimées</h2><div class="card">' + deleted.map((s, i) => {
     const d = describe(s.name);
-    return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · supprimée ' + stamp(s.deleted) + '</div></div>' +
+    return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · supprimée ' + when(s.when) + '</div></div>' +
       '<button class="small" data-undelete="' + esc(s.path) + '">Remettre</button></div>';
   }).join("") + '</div><p class="muted">Une sauvegarde remise revient sur la console avec Paramètres › Serveur › Récupérer.</p>';
   html += '<div style="margin-top:24px" class="btns"><button class="wide" id="relink">Relier à nouveau</button>' +
@@ -420,6 +425,12 @@ function paintConsole(name, files, list) {
     if (!confirm("Supprimer la sauvegarde de « " + b.dataset.name + " » ? Elle disparaîtra aussi de la console, sauf si une partie plus récente y a été jouée. Une copie reste ici, dans « Supprimées ».")) return;
     b.disabled = true;
     try { await api("POST", "consoles/" + enc(name) + "/delete-save", { path: b.dataset.delete }); toast("Sauvegarde supprimée."); }
+    catch (e) { toast(e, true); }
+    showConsole(name);
+  });
+  app.querySelectorAll("[data-profile-back]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await api("POST", "consoles/" + enc(name) + "/profile-back", { id: b.dataset.profileBack }); toast("Profil remis : Paramètres › Serveur › Récupérer sur la console."); }
     catch (e) { toast(e, true); }
     showConsole(name);
   });
@@ -589,10 +600,39 @@ function showNewMember() {
 }
 
 function showMember(id) {
-  screen("member:" + id, '<button class="back">‹ Famille</button><h2>Membre</h2>' + skRows(2), () => api("GET", "members"), fam => paintMember(id, fam),
-    e => toast(e, true));
+  screen("person:" + id, '<button class="back">‹ Famille</button><h2>Membre</h2>' + skRows(2),
+    () => Promise.all([api("GET", "members"), api("GET", "members/" + enc(id) + "/saves")]), ([fam, got]) => paintMember(id, fam, got.saves),
+    e => { toast(e, true); view = null; showFamily(); });
 }
-function paintMember(id, fam) {
+const system = s => PLATFORMS[s] || s;
+// A member's save: its versions, the newest first. Two consoles that both moved
+// on: both versions are shown first, one is kept (the other stays below).
+function showSave(id, sys, file) {
+  screen("save:" + id + "/" + sys + "/" + file, '<button class="back">‹ Membre</button><h2>' + esc(describe(file)[0]) + '</h2>',
+    () => api("GET", "members/" + enc(id) + "/saves"), got => paintSave(id, sys, file, got.saves), e => { toast(e, true); showMember(id); });
+}
+function paintSave(id, sys, file, saves) {
+  const s = saves.find(x => x.system === sys && x.file === file);
+  if (!s) return showMember(id);
+  const head = s.head ? s.head.id : null, waiting = s.conflicts.map(v => v.id), path = "members/" + enc(id) + "/saves";
+  const row = (v, act) => '<div class="row saves"><div class="main"><div class="t">' + when(v.mtime) + '</div><div class="s">' +
+    esc((v.console || "Console inconnue") + " · " + size(v.size) + (v.id === head ? " · actuelle" : "")) + '</div></div><div class="btns">' +
+    '<a class="btn small" href="/admin/api/' + path + '/' + enc(sys) + '/' + enc(file) + '/' + enc(v.id) + '">Télécharger</a>' +
+    (act ? '<button class="small" data-version="' + esc(v.id) + '">' + act + '</button>' : '') + '</div></div>';
+  const both = v => v.id === head || waiting.includes(v.id);
+  const rest = waiting.length ? s.versions.filter(v => !both(v)) : s.versions;
+  shell('<button class="back" id="back">‹ Membre</button><h2>' + esc(describe(file)[0]) + '</h2>' +
+    (waiting.length ? '<div class="card">' + s.versions.filter(both).map(v => row(v, "Garder")).join("") + '</div>' : '') +
+    (rest.length ? (waiting.length ? '<h2>Avant</h2>' : '') + '<div class="card">' + rest.map(v => row(v, v.id === head ? "" : "Remettre")).join("") + '</div>' : ''));
+  document.getElementById("back").onclick = () => { view = { member: id }; showMember(id); };
+  app.querySelectorAll("[data-version]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await api("POST", path, { system: sys, file, version: b.dataset.version, from: head }); toast("Cette version est l'actuelle."); }
+    catch (e) { toast(e, true); }
+    showSave(id, sys, file);
+  });
+}
+function paintMember(id, fam, saves) {
   const m = fam.members.find(x => x.id === id);
   if (!m) { view = null; return showFamily(); }
   let color = m.color;
@@ -609,6 +649,10 @@ function paintMember(id, fam) {
     '<h2>Profils reliés</h2><div class="card">' + (profiles.length ? profiles.map(p =>
       '<div class="row"><div class="main"><div class="t">' + esc(p.name) + '</div><div class="s">Console ' + esc(p.console) + '</div></div></div>').join("")
       : '<div class="empty">Aucun : sur la console, Profil › Modifier › Membre</div>') + '</div>' +
+    (saves.length ? '<h2>Sauvegardes</h2><div class="card">' + saves.map((s, i) => '<div class="row tap" data-save="' + i + '"><div class="main"><div class="t">' +
+      esc(describe(s.file)[0]) + '</div><div class="s' + (s.conflicts.length ? ' bad' : '') + '">' + esc(system(s.system)) + ' · ' +
+      (s.conflicts.length ? "à départager : " + plural(s.conflicts.length + 1, "partie", "parties") : s.head ? when(s.head.mtime) + ' · ' + esc(s.head.console) : "supprimée") +
+      '</div></div><span class="chev">›</span></div>').join("") + '</div>' : '') +
     '<h2>Débloqué</h2><div class="card">' + (unlocks.length ? unlocks.map((u, i) =>
       '<div class="row"><div class="main"><div class="t">' + esc((KINDS[u.kind] || u.kind) + " · " + u.item) + '</div><div class="s">' +
       esc("Par " + (u.from === "admin" ? "maOS Admin" : u.from) + ", " + when(u.when)) + '</div></div>' +
@@ -625,6 +669,11 @@ function paintMember(id, fam) {
     try { await api("POST", "members/" + enc(id), { name: document.getElementById("m-name").value, color }); toast("Enregistré."); } catch (e) { toast(e, true); }
     showMember(id);
   };
+  app.querySelectorAll("[data-save]").forEach(el => el.onclick = () => {
+    const s = saves[+el.dataset.save];
+    view = { member: id, save: s.file };
+    showSave(id, s.system, s.file);
+  });
   document.getElementById("m-photo").onclick = async () => {
     const pic = await pickPicture();
     if (!pic) return;
@@ -647,7 +696,7 @@ function paintMember(id, fam) {
     showMember(id);
   });
   document.getElementById("m-remove").onclick = async () => {
-    if (!confirm("Retirer " + m.name + " de la famille ? Sa photo et ses déblocages partent avec."))  return;
+    if (!confirm("Retirer " + m.name + " de la famille ? Sa photo et ses déblocages partent avec. Ses sauvegardes sont gardées de côté sur le serveur."))  return;
     try { await api("DELETE", "members/" + enc(id)); toast(m.name + " est retiré."); } catch (e) { toast(e, true); }
     view = null; showFamily();
   };
