@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.11"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.12"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -76,7 +76,7 @@ import pads
 import saves
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.11"          # this shell, shown next to the interface's version
+VERSION = "0.5.12"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -165,7 +165,8 @@ class Console:
 
     def call(self, method, args):
         t = time.monotonic()
-        answer = self.ask({"t": "call", "method": method, "args": args})
+        # The storage goes through the console's page, which has 3 s of its own.
+        answer = self.ask({"t": "call", "method": method, "args": args}, 2 * CALL_S if method == "getStorage" else CALL_S)
         if answer is not None:                   # a call's time, for /state (docs/KUBB.md)
             ms = (time.monotonic() - t) * 1000
             self.times = (self.times + [ms])[-200:]
@@ -301,6 +302,8 @@ class Dock:
                 raise ValueError("no hello")
             if not hmac.compare_digest(str(hello.get("proof", "")), proof(self.key, "console", n1, n2)):
                 raise ValueError("wrong key")
+            if hello.get("update") is True and self.game and not self.game.done:
+                raise ValueError("a game is on: its update waits")
             if hello.get("update") is True:
                 return self.update(sock, reader, proof(self.key, "dock", n1, n2), peer)
             if hello.get("v") != LINK_VERSION:

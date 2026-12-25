@@ -86,7 +86,7 @@ final class Dock {
     /** On its way to maOS on the Dock: the lock screen, left alone, turns the
      *  screen off after 10 s, before the link is there. It then goes on, for
      *  JOIN_MS at most. */
-    private boolean joining() {
+    boolean joining() {
         return link != null && ap && wanted && SystemClock.elapsedRealtime() - apSince < JOIN_MS;
     }
 

@@ -89,7 +89,8 @@ final class Backup {
             return;
         }
         prefs().edit().putString("serverUrl", url).putString("serverKey", key.trim())
-                .remove("serverConsole").remove("serverLast").apply();
+                .remove("serverConsole").remove("serverLast")
+                .remove("serverProfilesSent").putBoolean("serverProfilesLook", true).apply();
         error = "";
         backupAsync();
     }
@@ -304,12 +305,23 @@ final class Backup {
                     }
                     // Same size, same time (to the second: some file systems round it): already there.
                     if (r != null && same(r, f)) continue;
-                    put(rel, f);
-                    sent++;
+                    try {
+                        put(rel, f);
+                        sent++;
+                    } catch (HttpError e) {               // this one is refused (too big): the others still go
+                        if (e.code == 401) throw e;
+                        Log.w("maOS", "server backup: " + rel + ": " + e);
+                    }
                 }
             }
         }
         String json = prefs().getString("serverProfiles", "");
+        if (prefs().getBoolean("serverProfilesLook", false)) {
+            // Just linked: the players the server knew (a console reset since) are kept
+            // for "Récupérer", before this console's own list takes their place there.
+            prefs().edit().putString("serverProfilesBefore", new String(call("GET", "/v1/profiles", null, 0), StandardCharsets.UTF_8))
+                    .remove("serverProfilesLook").apply();
+        }
         if (!json.isEmpty() && !prefs().getBoolean("serverProfilesSent", false)) {
             call("PUT", "/v1/profiles", json.getBytes(StandardCharsets.UTF_8), 0);
             prefs().edit().putBoolean("serverProfilesSent", true).apply();
@@ -336,15 +348,20 @@ final class Backup {
             byte[] data = call("GET", "/v1/saves/" + enc(parts[0]) + "/" + enc(parts[1]), null, 0);
             dir.mkdirs();
             File tmp = new File(dir, "." + parts[1] + ".part");
-            try (OutputStream out = new FileOutputStream(tmp)) {
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
                 out.write(data);
+                out.getFD().sync();
             }
             if (!tmp.renameTo(f)) { tmp.delete(); throw new java.io.IOException("cannot write " + f); }
             f.setLastModified(e.getValue()[1]);
             got++;
         }
         Log.i("maOS", "server restore: " + got + " file(s) received");
-        return new JSONArray(new String(call("GET", "/v1/profiles", null, 0), StandardCharsets.UTF_8));
+        JSONArray players = new JSONArray(new String(call("GET", "/v1/profiles", null, 0), StandardCharsets.UTF_8));
+        JSONArray before = new JSONArray(prefs().getString("serverProfilesBefore", "[]"));
+        for (int i = 0; i < before.length(); i++) players.put(before.get(i));   // the page takes each once
+        prefs().edit().remove("serverProfilesBefore").apply();
+        return players;
     }
 
     /** A save file, or the picture of one ("<save>.png"). */

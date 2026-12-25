@@ -106,6 +106,12 @@ class SavesTest(unittest.TestCase):
         self.assertTrue(what())
 
     # -- a GameCube game --
+    def test_a_card_cut_short_is_not_whole(self):
+        good = bytes(56) + (2).to_bytes(2, "big") + bytes(6) + bytes(2 * 8192)
+        self.assertTrue(dolphin.whole({"EUR/a.gci": good}))
+        self.assertFalse(dolphin.whole({"EUR/a.gci": good, "EUR/b.gci": good[:-100]}))
+        self.assertFalse(dolphin.whole({"EUR/a.gci": b""}))
+
     def test_its_card_goes_back_and_comes_again(self):
         self.play(b"one")
         self.assertEqual(self.card(), b"one")

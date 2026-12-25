@@ -97,6 +97,7 @@ final class ServerLibrary {
                 if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("dossier introuvable");
                 HttpURLConnection c = open("/v1/library/" + enc(file));
                 long total = c.getContentLengthLong();
+                if (dir.getUsableSpace() < Math.max(total, 0) + GamePackages.ROOM) throw new IOException(GamePackages.NO_ROOM);
                 try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part)) {
                     byte[] buf = new byte[65536];
                     long done = 0;
@@ -116,6 +117,10 @@ final class ServerLibrary {
                 if (!part.renameTo(dest)) throw new IOException("impossible d'enregistrer");
                 // Opened here, not by the page's next listing: a GameCube disc takes a while.
                 if (file.endsWith(GamePackages.EXTENSION)) GamePackages.unpackAll();
+                if (file.endsWith(GamePackages.EXTENSION) && dest.exists()) {      // it could not be opened
+                    dest.delete();
+                    throw new IOException(dir.getUsableSpace() < 2 * Math.max(total, 0) ? GamePackages.NO_ROOM : "paquet abîmé");
+                }
                 event(id, "done", -1, null);
             } catch (Exception e) {
                 part.delete();

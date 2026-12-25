@@ -47,6 +47,10 @@ final class GamePackages {
         File[] files = roms.listFiles();
         if (files == null) return;
         for (File f : files) {
+            String n = f.getName();                     // cut while it was opened: started again below
+            if (n.startsWith(".") && n.endsWith(".part") && GameDownloads.isGameFile(n.substring(1, n.length() - 5))) f.delete();
+        }
+        for (File f : files) {
             if (!f.isFile() || !f.getName().toLowerCase().endsWith(EXTENSION)) continue;
             try {
                 unpack(f);
@@ -75,8 +79,8 @@ final class GamePackages {
                     if (name.contains("/") || name.contains("\\")) continue;   // flat packages only
                     if (GameDownloads.isGameFile(name)) {
                         File part = new File(roms, "." + name + ".part");
+                        games.put(name, part);          // first: gone too if it stops halfway
                         copyTo(zip, part);
-                        games.put(name, part);
                     } else {
                         entries.put(name, read(zip));
                     }
@@ -134,6 +138,9 @@ final class GamePackages {
         }
     }
 
+    /** Always left free, so that games can still be saved. */
+    static final long ROOM = 200L * 1024 * 1024;
+    static final String NO_ROOM = "pas assez de place";
     private static final long MAX_GAME = 1536L * 1024 * 1024;
 
     private static void copyTo(InputStream in, File dest) throws IOException {
@@ -143,6 +150,7 @@ final class GamePackages {
         try (OutputStream out = new FileOutputStream(dest)) {
             byte[] buf = new byte[65536];
             for (int r; (r = in.read(buf)) > 0; ) {
+                if (n % (16 << 20) < buf.length && dir != null && dir.getUsableSpace() < ROOM) throw new IOException(NO_ROOM);
                 out.write(buf, 0, r);
                 if ((n += r) > MAX_GAME) throw new IOException("game too big");
             }

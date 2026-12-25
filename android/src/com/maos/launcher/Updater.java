@@ -121,7 +121,7 @@ final class Updater {
                 String tag = r.optString("tag_name", "");
                 if (r.optBoolean("draft") || r.optBoolean("prerelease") || !tag.startsWith(TAG_PREFIX)) continue;
                 String v = tag.substring(TAG_PREFIX.length());
-                if (v.equals(prefs().getString("brokenVersion", ""))) continue;   // it did not start here (Trial)
+                if (compare(v, prefs().getString("brokenVersion", "0.0.0")) <= 0) continue;   // one that did not start here (Trial), or before it
                 if (compare(v, bestVersion) > 0) {
                     best = r;
                     bestVersion = v;
@@ -173,6 +173,13 @@ final class Updater {
 
     static final String SHELL_TAG_PREFIX = "shell-v";
 
+    /** How many times this shell could not be installed (tried again at the next checks, 3 times). */
+    private int failures(String version) {
+        String[] f = prefs().getString("shellFailed", "").split(" ");
+        if (f.length != 2 || !f[0].equals(version)) return 0;
+        try { return Integer.parseInt(f[1]); } catch (NumberFormatException e) { return 0; }
+    }
+
     String shellVersion() {
         try {
             return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
@@ -202,7 +209,7 @@ final class Updater {
                     bestVersion = v;
                 }
             }
-            if (best == null || bestVersion.equals(prefs().getString("shellFailed", ""))) return;
+            if (best == null || failures(bestVersion) >= 3) return;
             String assetUrl = null;
             JSONArray assets = best.getJSONArray("assets");
             for (int i = 0; i < assets.length(); i++) {
@@ -234,7 +241,8 @@ final class Updater {
                 // Readable by the installer (root's "pm" reads the file itself).
                 apk.setReadable(true, false);
                 ctx.getCacheDir().setExecutable(true, false);
-                SystemSetup.Root.run("shell update", "pm install -r -t '" + apk.getAbsolutePath() + "'");
+                String out = SystemSetup.Root.run("shell update", "pm install -r -t '" + apk.getAbsolutePath() + "' 2>&1 || true");
+                CrashLog.write(ctx, "shell " + bestVersion + " not installed: " + (out == null ? "no root" : out.trim()));
             } else {
                 Owner.install(ctx, apk, ctx.getPackageName());   // device owner: Android asks no one
                 Thread.sleep(60000);
@@ -242,7 +250,7 @@ final class Updater {
             // On success maOS is killed and restarted by Android before getting here.
             apk.delete();
             prefs().edit().remove("shellDownloaded").apply();
-            prefs().edit().putString("shellFailed", bestVersion).apply();
+            prefs().edit().putString("shellFailed", bestVersion + " " + (failures(bestVersion) + 1)).apply();
         } catch (Exception e) {
             android.util.Log.i("maOS", "shell update failed: " + e);
         }

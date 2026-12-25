@@ -532,6 +532,7 @@
   // ---------------------------------------------------------------- Taps ----
 
   // A button that deletes something asks first: its second tap does it.
+  M.confirmFirst = confirmFirst;
   function confirmFirst(btn) {
     if (btn.classList.contains('confirm')) return false;
     M.sfx.select();

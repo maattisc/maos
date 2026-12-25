@@ -125,6 +125,7 @@ def main():
                 send({"t": "event", "name": name, "args": json.loads(args or "[]")})
     threading.Thread(target=events, daemon=True).start()
 
+    asked = 0
     for line in reader:
         msg = json.loads(line)
         log.write(json.dumps(msg) + "\n")
@@ -132,7 +133,8 @@ def main():
         if msg.get("t") == "call":
             m, args = msg["method"], msg.get("args") or []
             if m == "getStorage":
-                value = json.dumps(storage)
+                asked += 1                     # as a real one busy at first: no answer, then its storage
+                value = json.dumps(storage) if asked > 2 else None
             elif m == "setStorage":
                 if args[2] is None:
                     storage.pop(args[1], None)

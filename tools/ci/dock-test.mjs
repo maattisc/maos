@@ -196,6 +196,7 @@ try {
   check(info.place === 'dock', 'the interface knows it is on the Dock');
   check(info.files === `http://127.0.0.1:${PAGE}/files/`, "the console's files are asked through the Dock");
   check(info.text.includes('Lola'), "the console's profile is shown (its storage)");
+  check(!logged(callsLog).some((m) => m.method === 'setStorage' && String(m.args[2]).includes('Joueur 1')), 'a console slow to answer keeps its profiles');
   await page.screenshot({ path: join(work, 'dock-home.png') });
 
   // The hand's rows are not on the TV: Diffusion, sleep, brightness, power, maintenance.

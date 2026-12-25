@@ -16,9 +16,10 @@
 name: Release
 
 on:
-  push:
+  workflow_run:                  # once main's checks passed, never before
+    workflows: [Checks]
+    types: [completed]
     branches: [main]
-    paths: ['ui/**', 'android/**', 'tools/libs.sha256', 'tools/fetch-libs.ps1', 'tools/magisk-grant/**', 'tools/ci-android.sh', 'tools/cores/cores.json', 'dock/**']
   workflow_dispatch:
 
 permissions:
@@ -32,11 +33,15 @@ concurrency:
 jobs:
   ui:
     name: Interface
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
       - name: Version
         id: v
         run: |
@@ -54,7 +59,7 @@ jobs:
         run: |
           v=${{ steps.v.outputs.version }}
           (cd ui && zip -qr "$RUNNER_TEMP/maos-ui-$v.zip" .)
-          gh release create "v$v" "$RUNNER_TEMP/maos-ui-$v.zip" --target "$GITHUB_SHA" \
+          gh release create "v$v" "$RUNNER_TEMP/maos-ui-$v.zip" --target "$SHA" \
             --title "maOS $v" --notes "maOS $v"
       - name: Keep the 5 newest
         if: steps.v.outputs.new == 'true'
@@ -62,12 +67,16 @@ jobs:
 
   shell:
     name: Android shell
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       GH_TOKEN: ${{ github.token }}
       HAS_KEY: ${{ secrets.MAOS_KEYSTORE_B64 != '' && secrets.MAOS_KEYSTORE_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
       - name: Version
         id: v
         run: |
@@ -105,7 +114,7 @@ jobs:
         run: |
           v=${{ steps.v.outputs.version }}
           cp build-ci/maos.apk "$RUNNER_TEMP/maos-shell-$v.apk"
-          gh release create "shell-v$v" "$RUNNER_TEMP/maos-shell-$v.apk" --target "$GITHUB_SHA" --latest=false \
+          gh release create "shell-v$v" "$RUNNER_TEMP/maos-shell-$v.apk" --target "$SHA" --latest=false \
             --title "maOS shell $v" --notes "Android shell: rooted consoles install it by themselves."
           sh .github/prune-releases.sh shell-v
           # A release made here does not start other workflows by itself: the

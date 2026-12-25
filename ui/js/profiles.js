@@ -355,7 +355,7 @@
     var a = action.getAttribute('data-action');
     if (a === 'add') { M.sfx.select(); edit(null, 'picker'); }
     else if (a === 'save') save();
-    else if (a === 'delete') remove();
+    else if (a === 'delete') { if (!M.confirmFirst(action)) remove(); }
     else if (a === 'change-code') {
       M.sfx.select();
       var keep = editing;
