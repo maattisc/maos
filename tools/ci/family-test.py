@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""The family's saves on two consoles: the shell's own code (FamilySaves.java,
-on the JVM) with the real server. Nothing played is ever lost.
+"""The family's saves on two consoles: the portable's own code (FamilySaves.java,
+on the JVM) and the Dock's (dock/family.py), alone and together, with the real
+server. Nothing played is ever lost.
 
     python3 tools/ci/family-test.py      (JSON_JAR: org.json, else downloaded)
+    KINDS=dock python3 tools/ci/family-test.py      (the Dock's only: no Java needed)
 """
 import importlib.util
 import json
@@ -27,12 +29,14 @@ m.VERSIONS_NEWEST = 10 ** 6                     # everything ever sent can be lo
 m.PublicHandler.log_message = lambda *a: None
 httpd = ThreadingHTTPServer(("127.0.0.1", 0), m.PublicHandler)
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
-jar = os.environ.get("JSON_JAR")
-if not jar:
+KINDS = os.environ.get("KINDS", "java,java dock,dock java,dock dock,java").split()
+jar = os.environ.get("JSON_JAR", "")
+if any("java" in k for k in KINDS) and not jar:
     jar = str(work / "json.jar")
     urllib.request.urlretrieve("https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar", jar)
 src = [str(ROOT / "android/src/com/maos/launcher/FamilySaves.java"), str(ROOT / "tools/ci/java/com/maos/launcher/FamilyProbe.java")]
-subprocess.run(["javac", "-encoding", "UTF-8", "-cp", jar, "-d", str(work / "classes"), *src], check=True)
+if jar:
+    subprocess.run(["javac", "-encoding", "UTF-8", "-cp", jar, "-d", str(work / "classes"), *src], check=True)
 checked = failed = 0
 P, GAME, FILE = "p1", "mario-kart", "mario-kart.srm"
 
@@ -47,8 +51,10 @@ def check(ok, what):
 
 class Console:
     count = 0
+    kinds = ("java", "java")                    # what the next two are
 
     def __init__(self, member, games=("mario-kart.rvz", "tetris.gb", "advance.gba")):
+        self.kind = Console.kinds[Console.count % len(Console.kinds)]
         Console.count += 1
         self.name, self.member = "c%d" % Console.count, member
         self.home = work / self.name
@@ -59,8 +65,9 @@ class Console:
 
     def start(self, key=None):
         self.key = key or self.key
-        self.p = subprocess.Popen(["java", "-Xshare:auto", "-XX:TieredStopAtLevel=1", "-cp", str(work / "classes") + os.pathsep + jar,
-                                   "com.maos.launcher.FamilyProbe", str(self.home), "http://127.0.0.1:%d" % httpd.server_address[1], self.key],
+        how = [sys.executable, str(ROOT / "tools/ci/family-probe.py")] if self.kind == "dock" else [
+            "java", "-Xshare:auto", "-XX:TieredStopAtLevel=1", "-cp", str(work / "classes") + os.pathsep + jar, "com.maos.launcher.FamilyProbe"]
+        self.p = subprocess.Popen([*how, str(self.home), "http://127.0.0.1:%d" % httpd.server_address[1], self.key],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
 
     def ask(self, do, **more):
@@ -243,9 +250,15 @@ def long(seed):
 
 
 try:
-    scenes()
-    for seed in range(int(os.environ.get("SEEDS", "8"))):
-        long(seed)
+    for pair in KINDS:
+        Console.kinds = tuple(pair.split(",")) if "," in pair else (pair, pair)
+        Console.count += Console.count % 2       # each pair starts with its first kind
+        was = failed
+        scenes()
+        for seed in range(int(os.environ.get("SEEDS", "8" if pair == "java,java" else "4"))):
+            Console.count += Console.count % 2
+            long(seed)
+        print("%s: %s" % (" and ".join(Console.kinds), "ok" if failed == was else "FAILED"), flush=True)
 finally:
     httpd.shutdown()
     subprocess.run(["pkill", "-f", str(work)], check=False)

@@ -55,6 +55,7 @@ a call from the interface to a method that is not here.
 | `ready` | | screen | The page started: a new interface on trial is kept |
 | `restartUi` | | screen | Reloads the interface (a new version) |
 | `getPlace` | → `hand` or `dock` | screen | Where the interface runs: on the Dock it hides the **hand** rows and asks the console for its files (shell 0.4.76+) |
+| `isAlone` | → bool | dock | The Dock is the console itself: its own profiles, games and server (Dock 0.6.0+) |
 | `isDocked` | → bool | hand | The console is on the Dock: its page shows "Diffusion" (shell 0.4.78+) |
 | `leaveDock` | `key` | console | "Arrêter", on the console or in Diffusion on the TV: leaves the Dock (shell 0.4.78+) |
 | `joinDock` | `key` | hand | Diffusion, "Diffuser": goes on the Dock, the only way there (shell 0.4.85+) |
@@ -112,6 +113,7 @@ a call from the interface to a method that is not here.
 |---|---|---|---|
 | `getServer` | → JSON | console | The server this console is linked to (never its key) |
 | `scanServer` | `key` | console | The camera reads the server's QR code; result as `maosServerEvent` |
+| `linkServer` | `key, address` → bool | dock | Links the Dock's own console, from the TV: `maosServerEvent` with `"ask": {"code", "svg", "url"}` (the QR code maOS Admin opens), then `"paired"` or `"pairError"` (Dock 0.6.0+) |
 | `backupNow` | `key` | console | Sends the saves now |
 | `restoreSaves` | `key` | console | Brings back the saves the console lacks (and the profiles, by event) |
 | `setServerProfiles` | `key, json` | console | The profiles, kept on the server |

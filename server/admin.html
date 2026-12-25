@@ -147,6 +147,8 @@ const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase
 
 // The server words its refusals for its terminal, in English: said here in French.
 const ERRORS = [
+  [/is another console$/, "Ce nom est déjà celui d'une autre console."],
+  [/^no such request/, "Ce code a expiré."],
   [/^not signed in|^Déconnecté/, "Session terminée : se reconnecter."],
   [/exists already/, "Ce nom est déjà pris."],
   [/at least one game/, "Au moins un jeu à choisir."],
@@ -387,6 +389,34 @@ async function showPair(name) {
     setTimeout(poll, 2500);
   };
   setTimeout(poll, 2500);
+}
+
+// A console on a TV asks to be linked: its QR code opened this page (#tv=<id>).
+async function showLink(id) {
+  tab = "consoles"; view = { link: id };
+  let k;
+  try { k = await api("GET", "link/" + enc(id)); } catch (e) { k = null; }
+  if (!k || k.accepted) { toast("Ce code a expiré.", true); view = null; return showConsoles(); }
+  painting++;
+  shell('<button class="back" id="back">‹ Consoles</button><h2>Relier une télé</h2><div class="card block" style="text-align:center">' +
+    '<div id="link-code" style="font-size:44px;font-weight:600;letter-spacing:.12em;margin:8px 0 4px">' + esc(k.code) + '</div>' +
+    '<p>Le même code est affiché sur la télé ?</p>' +
+    (k.console ? '<p><b>' + esc(k.console) + '</b></p>'
+      : '<input class="field" id="name" aria-label="Nom de la console" placeholder="Salon" autocomplete="off" spellcheck="false" style="margin-bottom:12px">') +
+    '<button class="primary wide" id="go">Relier</button></div>');
+  document.getElementById("back").onclick = () => { view = null; showConsoles(); };
+  const go = document.getElementById("go");
+  go.onclick = async () => {
+    const input = document.getElementById("name");
+    const name = k.console || slug(input.value).slice(0, 32);
+    if (!name) return toast("Il manque le nom de la console.", true);
+    go.disabled = true;
+    try {
+      const r = await api("POST", "link/" + enc(id), { name });
+      toast("« " + r.console + " » est reliée.");
+      view = null; showConsoles();
+    } catch (e) { go.disabled = false; toast(e, true); }
+  };
 }
 
 function showConsole(name) {
@@ -902,6 +932,9 @@ function deviceName() {
   try { updated = sessionStorage.getItem("maos-updated"); sessionStorage.removeItem("maos-updated"); } catch (e) { /* private mode */ }
   if (updated && me) setTimeout(() => toast("Serveur mis à jour : version " + updated), 300);
   render();
+  // A TV's request, opened by its QR code; kept while signing in is needed.
+  const tv = /tv=([\w-]+)/.exec(location.hash);
+  if (tv && me) { history.replaceState(null, "", "/admin/"); showLink(tv[1]); }
 })();
 </script>
 </body>

@@ -115,10 +115,15 @@ def aside(card, rom, profile):
     print("game: dolphin: a damaged memory card, put aside", flush=True)
 
 
-def recover(console):
-    """This shell stopped during a game: what the game wrote last was not sent."""
+def recover(console, own=None):
+    """This shell stopped during a game: what the game wrote last was not sent.
+    own: the Dock's own console, for a game of its own."""
     try:
         out = json.loads(OUT.read_text())
+        if out.get("own"):
+            if own is None:
+                return                           # kept in Dolphin until it is asked with it
+            console = own
         card = cards()
         if card and look(card) != out["look"] and not whole(card):
             aside(card, out["rom"], out["profile"])
@@ -179,6 +184,9 @@ class Dolphin:
 
     def copy(self):
         """The game here, from the console the first time; what came already is kept."""
+        if self.console.local:                   # it is here
+            self.game = self.console.rom(self.rom)
+            return
         def piece(offset):
             got = self.console.piece("rom", "dolphin", self.rom, self.profile, offset)
             if got is None:
@@ -212,8 +220,9 @@ class Dolphin:
 
     def insert_card(self):
         """The profile's memory card, from the console, in place of the last one."""
-        recover(None)                            # kept first, then given (or not) by the one rule
-        saves.settle(self.console)
+        recover(None, getattr(self.dock, "local", None))    # kept first, then given (or not) by the one rule
+        if not self.console.local:
+            saves.settle(self.console)
         got = self.console.read("srm", "dolphin", self.rom, self.profile)
         self.card = unpack(got[0]) if got else {}
         self.base = saves.mark(got[0]) if got else ""
@@ -225,7 +234,7 @@ class Dolphin:
         self.note()
 
     def note(self):
-        saves.write(OUT, json.dumps({"rom": self.rom, "profile": self.profile, "base": self.base,
+        saves.write(OUT, json.dumps({"own": self.console.local, "rom": self.rom, "profile": self.profile, "base": self.base,
                                      "look": look(self.card)}).encode())
 
     def save(self):

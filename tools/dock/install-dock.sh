@@ -15,7 +15,9 @@
 #   - the link's key and the network's name and password, drawn here: never
 #     in the repository. ~/dock/console-dock.cfg holds what the console needs
 #     (its /data/adb/maos/dock.cfg; tools/dock/pair-console.ps1 puts it there).
-# Nothing on the Dock reaches the Internet afterwards.
+# The Dock is a console itself (docs/PLAN-DEUX-CONSOLES.md, step 4): it reaches
+# the family's server and GitHub's releases (its updates), over the home
+# network. ~/dock/dock-only (an empty file) makes it a screen for the console only.
 set -eu
 
 U=${SUDO_USER:?run it with sudo, as the kiosk user}
@@ -74,8 +76,10 @@ fi
 
 echo "== the files"
 as_user mkdir -p "$H/maos/dock" "$H/dock" "$H/.config/systemd/user/default.target.wants"
-for f in "$REPO"/dock/*; do as_user cp "$f" "$H/maos/dock/"; done
-for f in session.sh kiosk.sh full-range.py console-on-tv.py; do as_user cp "$REPO/tools/dock/$f" "$H/dock/"; done
+for f in "$REPO"/dock/*.*; do as_user cp "$f" "$H/maos/dock/"; done
+as_user cp "$REPO/tools/cores/cores.json" "$H/maos/dock/"        # the emulators' list
+as_user cp -r "$REPO/ui" "$H/maos/"                              # the interface, until its first update
+for f in session.sh kiosk.sh keep.sh full-range.py console-on-tv.py; do as_user cp "$REPO/tools/dock/$f" "$H/dock/"; done
 # maOS's font, for the waiting page (the console brings its own with the interface).
 as_user mkdir -p "$H/.local/share/fonts"
 for f in "$REPO"/ui/fonts/*.woff2; do as_user cp "$f" "$H/.local/share/fonts/"; done

@@ -4,6 +4,38 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — The Dock is a console of its own
+
+**Decided** (Dock 0.6.0, UI 0.9.109, server 31; step 4 of
+`docs/PLAN-DEUX-CONSOLES.md`): with no portable console on it, the Dock no
+longer waits: it is a maOS console, with its players, games, apps, saves and
+link with the server on its own disk. This replaces "the Dock keeps nothing of
+the family" of the entry "maOS on the Dock".
+- The same interface and the same bridge: `dock/local.py` answers what the
+  portable's shell answers over the link. While a portable is on the Dock
+  (Diffusion, unchanged) the portable answers, and the Dock's own data is not
+  shown; when it leaves, the Dock is itself again. A game of the Dock's own is
+  never cut by a portable that arrives: it waits.
+- Linked without a camera: the server's address is typed once on the TV, which
+  shows a QR code and four letters; maOS Admin, opened by the code, shows the
+  same letters and says yes. The key goes once, to the machine that asked. A
+  console's name already taken by another machine is refused.
+- A new Dock takes the family's members as its players; one that has players
+  keeps them.
+- Its updates come from this repository's releases, checked against the SHA-256
+  GitHub gives. An interface that does not say `ready` in 40 s, or a shell that
+  does not stay up, gives its place back to the previous one (`dock/updates.py`,
+  `tools/dock/keep.sh`) and is not taken again. Never during a game.
+- `~/dock/dock-only` (an empty file) makes it the screen of the console only, as
+  before.
+
+**Not covered:** the programs that start the display (`session.sh`, `kiosk.sh`)
+still change with `install-dock.sh` only. Packs stay on the server.
+
+**Tested** with the real server: `tools/ci/dock-local-test.py`,
+`dock-alone-test.mjs` (Chromium), and `family-test.py`, where the two
+consoles' own programs play against each other.
+
 ## 2026-12-25 — The console's profiles play their member's saves
 
 **Decided** (shell 0.4.93, UI 0.9.108; step 3 of `docs/PLAN-DEUX-CONSOLES.md`):

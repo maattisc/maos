@@ -54,6 +54,8 @@ Data (MAOS_DATA, default /var/lib/maos-server):
 
 API, every call with "Authorization: Bearer <key>":
     POST   /v1/pair  (no key)              body {"code"}: a pairing code (QR) -> {"console", "key"}
+    POST   /v1/link  (no key)              a console with no camera asks: {"id", "secret", "code", "url", "svg", "seconds"}
+    GET    /v1/link/<id>  (its secret)     {"state": "waiting"}, then once {"console", "key"}
     POST   /v1/redeem                      body {"code"}: a pack's code -> {"state", "id", "name", "items"}
                                            (404 unknown, 409 used, 410 expired, 400 not a code)
     GET    /v1/hello                       {"console": name}
@@ -109,7 +111,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 30                       # maos-server update and the web page compare it with GitHub's
+VERSION = 31                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -2233,6 +2235,16 @@ def pairing_state(pid):
     return state, p.get("linked") if p.get("done") else None
 
 
+def new_console_key(name):
+    """A console's new key (the one it had stops working). Under the lock."""
+    key = secrets.token_urlsafe(32)
+    consoles = read_consoles()
+    added = consoles.get(name, {}).get("added") or datetime.datetime.now().isoformat(timespec="seconds")
+    consoles[name] = {"key": key_hash(key), "added": added}
+    write_consoles(consoles)
+    return key
+
+
 def redeem_pairing(code, device=None):
     """(console, key) for a valid code (used up), else None. A phone already
     known (device, see "Phone") gets its earlier console back, whatever name
@@ -2245,16 +2257,74 @@ def redeem_pairing(code, device=None):
         if not p:
             return None
         name = console_of_device(device) or p["console"]
-        key = secrets.token_urlsafe(32)
-        consoles = read_consoles()
-        added = consoles.get(name, {}).get("added") or datetime.datetime.now().isoformat(timespec="seconds")
-        consoles[name] = {"key": key_hash(key), "added": added}
-        write_consoles(consoles)
+        key = new_console_key(name)
         p["done"], p["hash"], p["linked"] = True, "", name
         write_pairings(pairs)
     os.makedirs(console_dir(name), exist_ok=True)
     note_device(name, device)
     return name, key
+
+
+# The other way round, for a console on a TV, which has no camera: it asks
+# (POST /v1/link), shows the QR code it gets, and maOS Admin, opened by that
+# code, says yes. The same 4 letters show on both, so that nobody says yes to
+# another's request. In memory only: a server started again, it asks again.
+
+LINK_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+links = {}                           # id -> {"secret" (hashed), "code", "device", "ip", "expires", "name"}
+
+
+def new_link(device, ip):
+    """What a console shows and keeps; None when too many are waiting."""
+    with lock:
+        now = time.time()
+        for old in [k for k, v in links.items() if v["expires"] < now]:
+            del links[old]
+        if len(links) >= 20 or sum(v["ip"] == ip for v in links.values()) >= 8:
+            return None
+        lid, secret = secrets.token_urlsafe(12), secrets.token_urlsafe(24)
+        code = "".join(secrets.choice(LINK_LETTERS) for _ in range(4))
+        links[lid] = {"secret": key_hash(secret), "code": code, "device": device if DEVICE.match(device or "") else "",
+                      "ip": ip, "expires": now + PAIR_MINUTES * 60, "name": None}
+    return {"id": lid, "secret": secret, "code": code, "seconds": PAIR_MINUTES * 60}
+
+
+def link_asked(lid):
+    """A request still waiting, or None."""
+    k = links.get(lid)
+    return k if k and k["expires"] > time.time() else None
+
+
+def accept_link(lid, name):
+    """maOS Admin says yes: the console's name (its earlier one if it had one)."""
+    with lock:
+        k = link_asked(lid)
+        if not k or k["name"]:
+            raise KeyError("no such request")
+        known = console_of_device(k["device"])
+        name = known or name
+        if not CONSOLE.match(name or ""):
+            raise ValueError("A console name: lowercase letters, digits and -, like salon or console-lea.")
+        if not known and name in read_consoles():
+            raise ValueError("%s is another console" % name)
+        k["name"] = name
+    return name
+
+
+def take_link(lid, secret):
+    """For the console that asked: None (no such request), {"state": "waiting"}, or its name and key, once."""
+    with lock:
+        k = link_asked(lid)
+        if not k or not hmac.compare_digest(k["secret"], key_hash(secret or "")):
+            return None
+        if not k["name"]:
+            return {"state": "waiting"}
+        del links[lid]
+        key = new_console_key(k["name"])
+    os.makedirs(console_dir(k["name"]), exist_ok=True)
+    note_device(k["name"], k["device"])
+    note_seen(k["name"])
+    return {"console": k["name"], "key": key}
 
 
 def pairing_link(base, code):
@@ -2456,6 +2526,10 @@ class PublicHandler(AdminHandler):
     def do_GET(self):
         if self.path.split("?", 1)[0] in ("/pair", "/pair/"):
             return self.static(PAIR_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        m = re.match(r"^/v1/link/([\w-]{8,32})$", self.path)
+        if m:
+            got = take_link(m.group(1), self.headers.get("Authorization", "").removeprefix("Bearer ").strip())
+            return self.reply(200, got) if got else self.fail(404, "no such request")
         return self.web("GET") if self.web_path() else Handler.do_GET(self)
 
     def do_HEAD(self):
@@ -2464,6 +2538,8 @@ class PublicHandler(AdminHandler):
     def do_POST(self):
         if self.path.split("?", 1)[0] == "/v1/pair":
             return self.pair()
+        if self.path == "/v1/link":
+            return self.link()
         if self.path.split("?", 1)[0] == "/v1/redeem":
             return self.redeem()
         if self.path.startswith("/v1/"):
@@ -2509,6 +2585,18 @@ class PublicHandler(AdminHandler):
         if status in (400, 404):
             self.refused()
         return self.reply(status, answer)
+
+    def link(self):
+        """A console with no camera asks to be linked."""
+        args = self.json_body() or {}
+        base = site_base()
+        if not base or not read_web().get("enabled"):
+            return self.fail(409, "maOS Admin is off, or the server's address is unknown: sudo maos-server admin-link --url https://...")
+        got = new_link(str(args.get("device", "")).strip().lower(), self.client_ip())
+        if not got:
+            return self.fail(429, "too many consoles waiting: wait 10 minutes")
+        url = base.rstrip("/") + "/admin/#tv=" + got["id"]
+        return self.reply(200, dict(got, url=url, svg=qr_svg(url)))
 
     def pair(self):
         """A console trades a pairing code (its QR code) for its key."""
@@ -2708,6 +2796,19 @@ class PublicHandler(AdminHandler):
         if method == "GET" and len(p) == 3 and p[:2] == ["api", "pair"]:
             state, linked = pairing_state(p[2])
             return self.reply(200, {"state": state, "console": linked})
+        if len(p) == 3 and p[:2] == ["api", "link"]:
+            k = link_asked(p[2])
+            if not k:
+                return self.fail(404, "no such request")
+            if method == "GET":
+                return self.reply(200, {"code": k["code"], "console": console_of_device(k["device"]), "accepted": bool(k["name"])})
+            if method == "POST":
+                try:
+                    return self.reply(200, {"console": accept_link(p[2], str((self.json_body() or {}).get("name", "")))})
+                except KeyError as e:
+                    return self.fail(404, e.args[0])
+                except ValueError as e:
+                    return self.fail(400, str(e))
         if method == "POST" and p == ["api", "consoles"]:
             return self.fail(403, "a console is linked by its QR code (its key never shows on a screen)")
         # The rest: the owner API's own routes.

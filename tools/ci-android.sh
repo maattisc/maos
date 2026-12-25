@@ -103,7 +103,7 @@ cp tools/magisk-grant/maos-root.sh "$stage/assets/maos-root.sh"
 cp tools/cores/cores.json "$stage/assets/cores.json"   # the pinned emulators (Cores.java)
 cp dock/bridge.json "$stage/assets/bridge.json"        # the bridge's kinds (DockLink.java)
 mkdir -p "$stage/assets/dock"                          # the Dock's shell: the console brings it
-cp dock/maos-dock.py dock/maos-play.py dock/bluetooth.py dock/dolphin.py dock/pads.py dock/saves.py dock/xwindow.py dock/bridge.js dock/bridge.json dock/maos-dock.service "$stage/assets/dock/"
+cp dock/*.py dock/bridge.js dock/bridge.json dock/maos-dock.service tools/cores/cores.json "$stage/assets/dock/"
 cp "$out"/dex/*.dex "$stage/"
 for abi in arm64-v8a armeabi-v7a; do                 # phones; old ones may be 32-bit
   for so in "$out"/aar/*/jni/"$abi"/*.so; do

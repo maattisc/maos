@@ -1281,6 +1281,66 @@ class UpdateTest(ServerCase):
 
 # ---------------------------------------------------------------- Pairing ----
 
+class LinkTest(ServerCase):
+    """A console with no camera: it asks, maOS Admin says yes."""
+    TV = "00112233445566778899aabbccddeeff"
+
+    def setUp(self):
+        super().setUp()
+        m.links.clear()
+        self.cookie = self.sign_in()
+
+    def ask(self, device=TV):
+        status, _, body = call("POST", self.pub + "/v1/link", {"device": device})
+        return status, json.loads(body)
+
+    def take(self, k, secret=None):
+        status, _, body = call("GET", self.pub + "/v1/link/" + k["id"], headers={"Authorization": "Bearer " + (secret or k["secret"])})
+        return status, json.loads(body)
+
+    def yes(self, k, name):
+        status, _, body = self.web("POST", "link/" + k["id"], {"name": name}, cookie=self.cookie)
+        return status, json.loads(body)
+
+    def test_asked_accepted_once(self):
+        status, k = self.ask()
+        self.assertEqual(status, 200)
+        self.assertEqual(k["url"], self.pub + "/admin/#tv=" + k["id"])
+        self.assertEqual(self.take(k), (200, {"state": "waiting"}))
+        seen = json.loads(self.web("GET", "link/" + k["id"], cookie=self.cookie)[2])
+        self.assertEqual((seen["code"], seen["console"]), (k["code"], None))
+        self.assertEqual(self.take(k, "wrong")[0], 404)
+        self.assertEqual(self.yes(k, "tele"), (200, {"console": "tele"}))
+        self.assertEqual(self.yes(k, "autre")[0], 404)                 # said once
+        self.assertEqual(self.take(k, "wrong")[0], 404)
+        got = self.take(k)[1]
+        self.assertEqual(got["console"], "tele")
+        self.assertEqual(self.v1("GET", "hello", got["key"])[0], 200)
+        self.assertEqual(self.take(k)[0], 404)                         # given once
+        again = self.ask()[1]                                          # the same machine keeps its name
+        self.assertEqual(self.yes(again, "autre"), (200, {"console": "tele"}))
+
+    def test_never_another_consoles_name(self):
+        key = self.console("salon")
+        _, k = self.ask()
+        self.assertEqual(self.yes(k, "salon")[0], 400)
+        self.assertEqual(self.yes(k, "../x")[0], 400)
+        self.assertEqual(self.take(k)[1], {"state": "waiting"})
+        self.assertEqual(self.v1("GET", "hello", key)[0], 200)
+
+    def test_only_the_admin_says_yes(self):
+        _, k = self.ask()
+        self.assertEqual(self.web("POST", "link/" + k["id"], {"name": "tele"})[0], 401)
+        self.assertEqual(self.web("GET", "link/" + k["id"])[0], 401)
+
+    def test_expired_and_limited(self):
+        _, k = self.ask()
+        m.links[k["id"]]["expires"] = time.time() - 1
+        self.assertEqual(self.take(k)[0], 404)
+        self.assertEqual(self.yes(k, "tele")[0], 404)
+        self.assertEqual([self.ask()[0] for _ in range(9)], [200] * 8 + [429])
+
+
 class PairingTest(ServerCase):
     def pair(self, code):
         return call("POST", self.pub + "/v1/pair", {"code": code})

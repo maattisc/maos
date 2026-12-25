@@ -120,6 +120,9 @@ une avec la copie.
 
 ## Étape 4 : le Kubb devient autonome
 
+*Écrite et testée (2026-12-25) : Dock 0.6.0, interface 0.9.109, serveur 31.
+Reste : les programmes qui lancent l'affichage ne se mettent pas à jour seuls.*
+
 *Le plus gros morceau, en quatre temps. Le mode actuel reste disponible.*
 
 1. **Son stockage et ses profils :** réglages, jeux, apps et sauvegardes sur

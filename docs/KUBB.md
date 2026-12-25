@@ -55,8 +55,11 @@ console's network), the key and the network's password
 (drawn there), Bluetooth with an address that changes, no sleep. It can run
 again (after a `git pull`) without changing the key or the network.
 
-After the restart, the TV (plugged in by HDMI) shows maOS's waiting page:
-"En attente de la console".
+After the restart, the TV (plugged in by HDMI) shows maOS: the Dock is a
+console of its own. To link it to the family's server: Paramètres › Serveur,
+the server's address, then the QR code with a phone signed in to maOS Admin.
+With an empty file `~/dock/dock-only`, it shows "En attente de la console"
+instead, and is the screen of the portable console only.
 
 ## 3. The console knows its Dock (from the PC)
 
@@ -136,7 +139,8 @@ stays in `/boot/before-maos.initrd`. A disk moved to another machine needs
 | What | Where |
 |---|---|
 | The home Wi-Fi, before the script (if it was there) | `/etc/network/interfaces.before-maos` |
-| maOS's shell (kept up to date by the console) | `~/maos/dock/` |
+| maOS's shell (updates itself; the one before, to come back) | `~/maos/dock/`, `~/maos/dock-before/` |
+| Its own console: players, games, saves, the server's key (secret) | `~/.local/share/maos-console/` |
 | The starter, the kiosk | `~/dock/console-on-tv.py`, `~/dock/session.sh`, `~/dock/kiosk.sh`, `~/dock/full-range.py` (the TV's colours) |
 | Their services | `~/.config/systemd/user/maos-dock.service`, `console-on-tv.service` |
 | The key, the network (secret) | `~/dock/link.key`, `~/dock/direct.cfg`, `~/dock/console-dock.cfg` |
