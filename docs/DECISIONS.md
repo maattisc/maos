@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — A TV that is off does not get the console
+
+**Decided:** the Dock announces itself only while the TV is on
+(`tools/dock/tv_on.py`). **Why:** an LG TV that is off stays "connected" on
+the cable, and the console went to a black TV. No CEC on the Kubb, and nothing
+else on the cable changes: what tells is a one second cut when it goes on, and
+its answer on the home network. **When in doubt, on:** a Dock that calls for
+nothing is a nuisance, one that never calls is broken.
+
 ## 2026-12-25 — An app may know the console's players
 
 **Decided** (UI 0.9.102): `"profiles": true` in an app's package gives it the

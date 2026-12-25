@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """maOS Dock (docs/DOCK.md, "The whole console on the TV"), Dock side.
 
-No network needed, neither the router nor the Internet. While a TV is plugged
-in and the console's own Wi-Fi network is not joined yet, the Dock sends a
+No network needed, neither the router nor the Internet. While a TV is on
+(tv_on.py) and the console's own Wi-Fi network is not joined yet, the Dock sends a
 small Bluetooth Low Energy announcement (a maOS service id, nothing else) and
 looks for that network every few seconds. The console, screen on, sees the
 announcement and makes the network (Dock.java in maOS). The Dock joins it
@@ -33,6 +33,8 @@ import dbus
 import dbus.mainloop.glib
 import dbus.service
 from gi.repository import GLib
+
+import tv_on
 
 HOME = os.path.expanduser("~")
 
@@ -203,6 +205,11 @@ class Beacon(dbus.service.Object):
         self.on = False
 
 
+def home():
+    """A network other than the console's, where the TV may answer."""
+    return not linked() and bool(run("ip", "-4", "route", "show", "default").strip())
+
+
 def maos_linked():
     """maOS's shell on this Dock has the console (dock/maos-dock.py)."""
     try:
@@ -265,11 +272,15 @@ def show(host):
 
 
 beacon = Beacon()
-was = False
+tv_is = tv_on.TvOn(f"{HOME}/dock/tv", home).start()
+was = None
+said = None
 looked = 0.0
 while True:
     now = tv()
     if now and not was:
+        if was is False:
+            tv_is.plugged()
         time.sleep(2)   # cage first sets the TV up its own way
         kiosk_mode()
     was = now
@@ -279,7 +290,12 @@ while True:
         show(host)
         continue
     if now and not linked():
-        beacon.set(True)
+        # Off, it does not call the console; but "Diffuser" there still works.
+        on = tv_is.on()
+        if on != said:
+            print("the TV is on" if on else "the TV is off: not calling the console", flush=True)
+            said = on
+        beacon.set(on)
         if time.monotonic() - looked > LOOK_S:
             look()
             looked = time.monotonic()
