@@ -173,3 +173,10 @@ takes them for maOS alone, and sends the events above. Players: the console's
 controllers first, then the Dock's; during a game everyone keeps their place.
 Paramètres › Manettes on the TV lists them all. Pairing there pairs with the
 console; with the Dock, by hand for now (`bluetoothctl`).
+
+## Writing
+
+A text field (a player's name, a code, the Wi-Fi's password) takes the ring
+like a button. OK on it opens maOS's own keyboard (`ui/js/keys.js`), on the
+console and on the TV: Android's only answers a finger. Back, or its OK,
+closes it; what is written stays.

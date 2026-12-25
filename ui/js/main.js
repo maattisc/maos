@@ -293,6 +293,7 @@
   // Android back button (sent by the shell): close what's on top, never leave maOS.
   window.maosBack = function () {
     if (!$('dockgame').hidden) { if (!$('dockgame-menu').hidden) gameMenu('resume'); return; }   // the TV's game
+    if (M.isKeysOpen()) { M.closeKeys(); return; }
     if (M.isUnlockPadOpen()) { M.profilesBack(); return; }   // admin code over the lock: give up
     if (!sleepEl.hidden) { sleepTap(); return; }   // counts as a tap on the lock screen
     if (M.isAppOpen()) { M.closeApp(); return; }

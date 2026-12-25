@@ -1206,6 +1206,38 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   user-select: text;
 }
 .text-field:focus { border-color: var(--accent); }
+/* Writing with a controller (keys.js): over the bottom, the page still seen above. */
+.keys {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 47;                         /* above every page, under the notices */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--s2) var(--s4) var(--s3);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.keys-text { display: flex; align-items: baseline; width: 112vh; height: 7vh; margin-bottom: 1vh; white-space: nowrap; overflow: hidden; }
+.keys-text span { margin-right: var(--s2); color: var(--text-3); font-size: var(--fs-s); }
+.keys-text b { font-size: var(--fs-l); font-weight: 500; }
+.keys-row { display: flex; width: 112vh; margin-top: 1.4vh; }
+.key {
+  flex: 1 1 0;
+  height: 7.8vh;
+  margin-right: 1.4vh;
+  border: 1px solid var(--line-strong);
+  border-radius: 1.8vh;
+  background: var(--surface);
+  font-size: var(--fs-m);
+  font-weight: 500;
+}
+.key:last-child { margin-right: 0; }
+.key.word { flex-grow: 1.6; font-size: var(--fs-s); }
+.key.space { flex-grow: 3; }
+.key.on { background: var(--surface-2); border-color: var(--accent); }
+.key.done { border-color: transparent; background: var(--accent); color: #fff; }
+.pad-mode .key.pad-focus { outline-offset: calc(1 * var(--px)); }
 .text-field::placeholder { color: var(--text-3); }
 .swatches { display: flex; margin-bottom: var(--s5); padding: var(--s2) 0 0 6px; }   /* padding: room for the ring */
 .swatch {
