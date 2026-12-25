@@ -33,6 +33,8 @@ if a[:1] == ["info"]:
     if has("scan"): print("\tRSSI: -40")
 elif a == ["devices", "Paired"]:
     if has("paired"): print(f"Device {PAD} Wireless Controller")
+elif a[:1] == ["disconnect"]:
+    (d / "connected").unlink()
 elif a[:1] == ["remove"]:
     (d / "paired").unlink()
 elif a[:1] == ["--agent"]:
@@ -136,7 +138,11 @@ class Pairing(unittest.TestCase):
         self.assertEqual(self.told, ["searching", "found", "done", "paired"])
         self.assertTrue((self.d / "connected").exists())
         self.assertEqual(self.bt.list(), {"bluetooth": True, "searching": False, "found": [],
-                                          "paired": [{"name": "Wireless Controller", "address": pad}]})
+                                          "paired": [{"name": "Wireless Controller", "address": pad, "connected": True}]})
+        self.assertTrue(self.bt.disconnect(pad))                       # off, still paired
+        self.assertEqual(self.bt.list()["paired"], [{"name": "Wireless Controller", "address": pad, "connected": False}])
+        self.assertFalse(self.bt.disconnect(pad))                      # already off
+        self.assertFalse(self.bt.disconnect("AA:BB:CC:00:00:02"))
         self.assertFalse(self.bt.forget("AA:BB:CC:00:00:02"))          # not one of ours
         self.assertFalse(self.bt.forget("x; reboot"))
         self.assertTrue(self.bt.forget(pad))

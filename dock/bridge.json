@@ -37,6 +37,10 @@
    "kind": "console",
    "key": true
   },
+  "disconnectController": {
+   "kind": "dock",
+   "key": true
+  },
   "disconnectWifi": {
    "kind": "console",
    "key": true

@@ -10,7 +10,8 @@ The app **Manettes** on the TV (`ui/js/controllers.js`, UI 0.9.100, Dock
 0.5.8): "Associer une manette" looks for 30 s. DualShock 4: hold **Share +
 PS**; DualSense (DualShock 5): hold **Create + PS**; until the light flashes,
 then choose it in the list. It is paired with the Dock, not with the console;
-pressing PS later reconnects it by itself. "Oublier" (two taps) unpairs it.
+pressing PS later reconnects it by itself. "Déconnecter" (Dock
+0.5.9+) turns it off, still paired; "Oublier" (two taps) unpairs it.
 
 The app also shows the players in their order, each controller's battery when
 it says it (a DualShock 4 does; the G8 has none), and "Passer joueur 1": a

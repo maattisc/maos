@@ -1,6 +1,6 @@
 """maOS on the Dock: controllers paired with the Dock itself (docs/CONTROLLERS.md).
 
-Search, pair and forget, for the Manettes app on the TV, through BlueZ's own
+Search, pair, disconnect and forget, for the Manettes app on the TV, through BlueZ's own
 command (bluetoothctl). Steps are told in the words the interface knows:
 searching, found, paired, failed, done, changed (maosControllerEvent).
 """
@@ -90,7 +90,7 @@ class Bluetooth:
         for a in SEEN.findall(ask("devices", "Paired")):
             d = info(a)
             if is_pad(d):
-                out.append({"name": d.get("Name", "Manette"), "address": a})
+                out.append({"name": d.get("Name", "Manette"), "address": a, "connected": d.get("Connected") == "yes"})
         return out
 
     def list(self):
@@ -171,6 +171,15 @@ class Bluetooth:
         talk.close()
         self.pairing = None
         self.tell("paired" if ok else "failed")
+
+    def disconnect(self, address):
+        """Off, but still paired: its PS button brings it back."""
+        if address not in [p["address"] for p in self.paired() if p["connected"]]:
+            return False
+        ask("disconnect", address)
+        gone = self.until(lambda: info(address).get("Connected") != "yes", 3)
+        self.tell("changed")
+        return gone
 
     def forget(self, address):
         if not ADDRESS.match(address or "") or address not in [p["address"] for p in self.paired()]:
