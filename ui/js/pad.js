@@ -255,7 +255,7 @@
         if (root === $('sleep')) { $('sleep').click(); break; }   // a tap on the lock screen
         if (!root) break;
         if (!current || !inLayer(current, root) || !visible(current)) { ring(start(root)); break; }
-        if (current.matches('.lib-card') && !M.isInstalled(current.dataset.select)) { toPanel(); break; }   // to its Installer
+        if (current.matches('.lib-card')) { toPanel(); break; }   // Installer, or Désinstaller and its saves
         if (current.matches('.text-field')) { M.openKeys(current); break; }
         current.click();
         settleSoon();

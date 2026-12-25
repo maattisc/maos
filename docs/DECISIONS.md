@@ -4,6 +4,13 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — Games are played from the home only
+
+**Decided** (UI 0.9.111): in the Bibliothèque, ok or a second tap on an
+installed game no longer plays it. ok goes to its panel (Désinstaller, its
+saves), as it goes to Installer for the others; the "Options" sign on the panel
+is gone. The Bibliothèque manages, the home plays.
+
 ## 2026-12-25 — The Kubb sleeps, for this household only
 
 **Decided** (Dock 0.6.1, UI 0.9.110; step 5 of `docs/PLAN-DEUX-CONSOLES.md`):

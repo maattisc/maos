@@ -6,7 +6,7 @@
 
 The server has two members, a retro game made for the test, a GameCube game and
 an app. "yes <name>" on the standard input: maOS Admin says yes to the TV that
-asks; "login": a link to maOS Admin. Prints "ready" once both answer. Test data only."""
+asks; "login": a link to maOS Admin; "restart": the Dock's shell starts again. Prints "ready" once both answer. Test data only."""
 import importlib.util
 import io
 import json
@@ -50,8 +50,14 @@ threading.Thread(target=httpd.serve_forever, daemon=True).start()
 (work / "link.key").write_text("a3" * 32)
 (work / "home").mkdir(exist_ok=True)
 env = dict(os.environ, HOME=str(work / "home"), XDG_DATA_HOME=str(work / "home/data"), XDG_CACHE_HOME=str(work / "home/cache"))
-dock = subprocess.Popen([sys.executable, str(ROOT / "dock/maos-dock.py"), "--key-file", str(work / "link.key"),
-                         "--link", f"127.0.0.1:{port + 1}", "--page", str(page)], env=env)
+
+
+def start():
+    return subprocess.Popen([sys.executable, str(ROOT / "dock/maos-dock.py"), "--key-file", str(work / "link.key"),
+                             "--link", f"127.0.0.1:{port + 1}", "--page", str(page)], env=env)
+
+
+dock = start()
 for _ in range(100):
     try:
         urllib.request.urlopen(f"http://127.0.0.1:{page}/state").close()
@@ -61,6 +67,11 @@ for _ in range(100):
 print("ready", flush=True)
 try:
     for line in sys.stdin:
+        if line.strip() == "restart":
+            dock.terminate()
+            dock.wait(20)
+            dock = start()
+            continue
         if line.strip() == "login":
             print(m.new_admin_link(f"http://127.0.0.1:{port}"), flush=True)
             continue

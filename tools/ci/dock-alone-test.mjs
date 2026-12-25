@@ -55,6 +55,11 @@ try {
   await page.evaluate(() => { window.states = []; const f = window.maosDockGame; window.maosDockGame = (j) => { window.states.push(JSON.parse(j)); f(j); }; });
   await page.evaluate(() => window.MaOS.playGame(window.maosKey, 'fceumm', 'essai.nes', window.maos.currentProfile().id, 'Essai'));
   check(await until(() => page.evaluate(() => window.states.some((s) => s.state === 'playing')), 30000), 'and played, its emulator downloaded and checked');
+  // The shell starts again under an open page (an update): the page follows.
+  const old = await page.evaluate(() => { window.before = true; return window.maosKey; });
+  harness.stdin.write('restart\n');
+  check(await until(() => page.evaluate((k) => !window.before && window.maosKey !== k && JSON.parse(window.MaOS.listControllers()).players.length === 0, old), 25000),
+    'the shell started again: the page loads again, its calls answered');
   check(errors.length === 0, 'no error in the page' + errors.map((e) => '\n     ' + e).join(''));
 } finally {
   await browser.close();

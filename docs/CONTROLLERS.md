@@ -75,10 +75,9 @@ keys.
 | Options / Start            | menu  | Paramètres (from the home); in the Bibliothèque, from a game to its panel and back |
 
 On the home and in the Bibliothèque the ring is the selection: moving onto
-a game selects it, ok plays it. In the Bibliothèque, ok on a game that is
-not installed goes to its Installer button, and menu (≡ "Options" on the
-panel) goes to the panel of any game; right (Circle, B), left or menu come
-back to that game. In Paramètres, moving onto a section shows
+a game selects it. On the home, ok plays it. In the Bibliothèque, ok (or menu)
+goes to its panel: Installer, or Désinstaller and its saves; nothing is played
+from there. Right (Circle, B), left or menu come back to that game. In Paramètres, moving onto a section shows
 it; on a slider, left and right change it. The lock screen takes ok as a
 tap. A touch on the screen puts the ring away until the controller is used
 again.

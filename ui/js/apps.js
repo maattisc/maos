@@ -43,7 +43,7 @@ window.MAOS_APPS = [
     name: 'Bibliothèque',
     category: 'Système',
     system: true,
-    open: 'library',                   // every game: install, play, saves, uninstall (library.js)
+    open: 'library',                   // every game: install, saves, uninstall (library.js)
     colors: ['#5ccbf2', '#2f8fe0'],
     icon: `<svg viewBox="0 0 40 40" fill="none">
       <rect x="2" y="4" width="9" height="32" rx="3" fill="white"/>
