@@ -94,7 +94,9 @@ carried in its package (below).
 of maOS's drawings (`smile`, `globe`); with neither `icon` nor a picture,
 the tile shows the name's first letter. `pad` gives the app the controller
 (`docs/CONTROLLERS.md`, "In apps"): `"menu"` or `"game"`; without it, the
-controller only does back and home there.
+controller only does back and home there. `"dock": true` (UI 0.9.101+) keeps
+the app for the TV (maOS on the Dock): the console alone lists it, says
+"jouable sur Dock" and does not open it.
 
 **An app carried in its package** (shell 0.4.68+, UI 0.9.85+): instead of
 `url`, `"start": "index.html"` names its first page in `web/`, and the
@@ -127,7 +129,7 @@ powershell -ExecutionPolicy Bypass -File tools/pack-app.ps1 -Name "MCU" -Web ..\
 Options: `-Id` (default: from the name), `-Colors` (two colours), `-Icon`
 (`smile`, `globe`, or a `.svg` / `.png` file), `-Cover` (a `.png`), `-Pad`
 (`menu` or `game`). `-Web` (a folder: the app carried in the package,
-instead of `-Url`) and `-Start` (its first page, default `index.html`).
+instead of `-Url`), `-Dock` (for the TV only) and `-Start` (its first page, default `index.html`).
 
 On the console (`AppPackages.java`, shell 0.4.42+): packages arrive in
 `files/apps`; when maOS lists its apps, each becomes the folder

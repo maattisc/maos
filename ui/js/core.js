@@ -573,7 +573,7 @@
       var colors = Array.isArray(a.colors) && a.colors.length === 2 ? a.colors : ['#8fa3bf', '#5b6f8f'];
       var icon = (APP_ICONS[a.icon] || letterIcon(a.name)).replace(/currentColor/g, colors[1]);
       var app = { id: slug(a.id || a.name), name: String(a.name), category: 'Application', open: 'url', url: a.url,
-        colors: colors, icon: icon, pad: a.pad === 'menu' || a.pad === 'game' ? a.pad : '' };
+        colors: colors, icon: icon, pad: a.pad === 'menu' || a.pad === 'game' ? a.pad : '', dock: a.dock === true };
       Object.keys(extra || {}).forEach(function (k) { app[k] = extra[k]; });
       return app;
     }
@@ -678,11 +678,13 @@
       var p = PLATFORMS[it.platform] || PLATFORMS.gb;
       app.category = p.name;
       app.open = 'game';
+      app.dock = p.dock;
       app.colors = p.colors;
       app.icon = CARTRIDGE.replace(/currentColor/g, p.colors[1]);
     } else {
       app.category = 'Application';
       app.open = 'url';
+      app.dock = it.dock === true;
       app.colors = Array.isArray(it.colors) && it.colors.length === 2 ? it.colors : ['#8fa3bf', '#5b6f8f'];
       app.icon = (APP_ICONS[it.icon] || letterIcon(app.name)).replace(/currentColor/g, app.colors[1]);
     }

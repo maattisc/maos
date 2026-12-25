@@ -16,6 +16,8 @@
 # -Pad: the controller in the app: menu (maOS's words: up, down, left, right,
 #       ok, back...) or game (every button of every controller, pressed and
 #       released). Default: none (back and home only).
+# -Dock: an app for the TV only (maOS on the Dock): the console alone says
+#        "jouable sur Dock" instead of opening it.
 # -Icon: a drawing of maOS (smile, globe), or your own picture (.svg or .png,
 #        drawn white on the tile's colours looks best); default: the first
 #        letter of the name.
@@ -28,6 +30,7 @@ param(
   [string]$Web,                                  # a folder: the app itself
   [string]$Start = 'index.html',                 # with -Web: its first page
   [ValidateSet('menu', 'game')][string]$Pad,     # the controller in the app
+  [switch]$Dock,                                 # for the TV only
   [string]$Id,                                   # lowercase, a-z 0-9 -; default: from the name
   [string]$Colors = '#8fa3bf,#5b6f8f',           # the tile's two colours
   [string]$Icon,
@@ -59,6 +62,7 @@ if ($pair.Count -ne 2 -or ($pair | Where-Object { $_ -notmatch '^#[0-9a-fA-F]{6}
 $info = [ordered]@{ format = 1; id = $Id; name = $Name }
 if ($Url) { $info.url = $Url } else { $info.start = $Start }
 if ($Pad) { $info.pad = $Pad }
+if ($Dock) { $info.dock = $true }
 $info.colors = $pair
 $files = @{}
 if ($Icon) {

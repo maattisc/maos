@@ -75,6 +75,11 @@
     if (app.open === 'library') { M.haptic(18); M.openLibrary(); return; }
     if (app.open === 'cast') { M.haptic(18); M.openCast(); return; }
     if (app.open === 'controllers') { M.haptic(18); M.openControllers(); return; }
+    if (app.dock && M.place !== 'dock') {   // a game or an app for the TV only
+      M.haptic(30);
+      M.showToast('<span><b>' + M.esc(app.name) + '</b> : jouable sur Dock</span>');
+      return;
+    }
     if (app.open === 'game') { launchGame(app); return; }
     if (app.open === 'url' && !app.carried && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi; not one carried in its package
     var r = fromEl.getBoundingClientRect();
@@ -120,11 +125,6 @@
   };
   function launchGame(app) {
     var b = M.bridge;
-    if (app.dock && M.place !== 'dock') {
-      M.haptic(30);
-      M.showToast('<span><b>' + M.esc(app.name) + '</b> : jouable sur Dock</span>');
-      return;
-    }
     if (!b || !b.launchGame) {
       M.showToast('<span>Les jeux se lancent sur la <b>console</b></span>');
       return;

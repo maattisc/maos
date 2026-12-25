@@ -4,6 +4,19 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — Apps for the TV only; the Dock reaches the Internet through the console
+
+**Decided** (UI 0.9.101, server 27): an app may say `"dock": true` in its
+package, as GameCube games are: played on the TV, "jouable sur Dock" on the
+console alone. And the Dock's connection to the console takes its route and
+its names (`ipv4.never-default no`, `ipv4.ignore-auto-dns no`).
+**Why:** Z3RO (maPlay), a game on one big screen and everybody's phone, lives
+on the Internet: docked, the Dock had no way out and showed nothing. The
+console was already sharing its Wi-Fi; the Dock refused it. Rule 4 stands:
+maOS, the retro games and the saves never need it.
+**Rejected:** passing the pages through the link (its live connections too:
+much code for what Android already does).
+
 ## 2026-12-25 — The TV gets the whole range of colours
 
 **Decided:** before the kiosk starts, `tools/dock/full-range.py` has the
