@@ -6,6 +6,11 @@ for its own (maosPad in the menus, maosAppPad and maosAppAxes in a game). So
 every controller does the same everywhere, wherever it is linked. The
 console's are the first players and the Dock's come after, until another
 order is chosen (the Manettes app on the TV); it is remembered.
+
+This is the only place that says who is player 1, 2, 3 or 4 on the TV: the
+Manettes app, the games and the apps all read it, and no game counts or opens
+controllers by itself. A controller is known by what it is (its address, its
+id on the console), never by its place in a list.
 """
 import array
 import fcntl
@@ -65,6 +70,24 @@ def battery(path):
         except (OSError, ValueError):
             continue
     return None, False
+
+
+def seated(seats, here, held):
+    """Who sits where, the same rule as the console's (Seats.java). Held (a game
+    is on): everyone keeps their seat, even away; a newcomer takes the first
+    one that nobody here has, so whoever holds a controller always plays."""
+    if not held:
+        return list(here)
+    seats = list(seats)
+    for i in here:
+        if i in seats:
+            continue
+        empty = next((n for n, s in enumerate(seats) if s not in here), None)
+        if empty is None:
+            seats.append(i)
+        else:
+            seats[empty] = i
+    return seats
 
 
 def numbered(where, names):
@@ -178,11 +201,12 @@ class Pads:
     def __init__(self, dock):
         self.dock = dock
         self.pads = {}                     # by event path, in the order they came
-        self.console = []                  # the console's, by name, in its order
+        self.console = {}                  # the console's, by id: {id: name}, in its order
         self.seats = []                    # the players, by id: player 1 first
         self.wanted = self.remembered()    # the order chosen, even of those away
         self.lock = threading.RLock()
         self.gaming = False
+        self.said_seats = None             # as last written in the journal
 
     def start(self):
         threading.Thread(target=self.loop, daemon=True).start()
@@ -203,51 +227,68 @@ class Pads:
         return [("dock " + p.address if p.address else i, path, p) for i, (path, p) in zip(by_name, pads, strict=True)]
 
     def here(self):
-        return numbered("console", self.console) + [i for i, _, _ in self.own()]
+        return ["console " + i for i in self.console] + [i for i, _, _ in self.own()]
+
+    def held(self):
+        """A game, or an app that took the controller, is on: nobody changes seats."""
+        game = self.dock.game
+        return bool(game and not game.done) or self.dock.app_pad == "game"
 
     def settle(self):
-        """Who sits where; during a game everyone keeps their place, a newcomer takes the next."""
+        """Who sits where, now."""
         with self.lock:
-            game, here = self.dock.game, self.here()
-            if game and not game.done:
-                self.seats += [i for i in here if i not in self.seats]
-            else:
-                rank = {i: n for n, i in enumerate(self.wanted)}
-                self.seats = sorted(here, key=lambda i: rank.get(i, len(rank)))
+            rank = {i: n for n, i in enumerate(self.wanted)}
+            here = sorted(self.here(), key=lambda i: rank.get(i, len(rank)))
+            self.seats = seated(self.seats, here, self.held())
+            said = [(i.split(" ")[0] if i in here else "away") for i in self.seats]
+        if said != self.said_seats:                      # for the journal: no name, no address
+            self.said_seats = said
+            print("players: " + (", ".join(f"{n} {w}" for n, w in enumerate(said, 1)) or "none"), flush=True)
 
-    def count(self, names):
-        """The console's controllers, as it lists them."""
-        self.console = [str(n) for n in names]
+    def count(self, pads):
+        """The console's controllers, as it lists them: [{"id", "name"}]."""
+        with self.lock:
+            self.console = {str(p["id"]): str(p.get("name") or "Manette") for p in pads if isinstance(p, dict) and p.get("id")}
         self.settle()
 
     def seat(self, i):
+        """0 to 3, or None: no player's (away, or a fifth one)."""
         with self.lock:
-            return min(3, self.seats.index(i)) if i in self.seats else 3
+            at = self.seats.index(i) if i in self.seats else 4
+        return at if at < 4 else None
 
     def from_console(self, name, args):
-        """One of the console's events, its player as seated here."""
-        if name not in ("maosAppPad", "maosAppAxes") or not args or not isinstance(args[0], int):
+        """One of the console's events, its controller's id as the player seated
+        here; None: nobody's. A button from one not listed yet proves it is there."""
+        if name not in ("maosAppPad", "maosAppAxes"):
             return args
-        ids = numbered("console", self.console)
-        return [self.seat(ids[args[0]]), *args[1:]] if 0 <= args[0] < len(ids) else args
+        if not args or not isinstance(args[0], str) or not args[0]:
+            return None
+        if args[0] not in self.console:
+            with self.lock:
+                self.console = {**self.console, args[0]: "Manette"}
+            self.settle()
+            self.dock.count_pads()                       # its name
+        at = self.seat("console " + args[0])
+        return None if at is None else [at, *args[1:]]
 
     def players(self):
         """Everyone, player 1 first: [{"id", "name", "where", "player", "battery"?, "charging"?}]."""
         self.settle()
-        out = [{"id": i, "name": n, "where": "console"} for i, n in zip(numbered("console", self.console), self.console, strict=False)]
+        out = [{"id": "console " + i, "name": n, "where": "console"} for i, n in self.console.items()]
         for i, path, p in self.own():
             level, charging = battery(path)
             out.append({"id": i, "name": p.name, "where": "dock", **({} if level is None else {"battery": level, "charging": charging})})
         for o in out:
-            o["player"] = self.seat(o["id"]) + 1
+            at = self.seat(o["id"])
+            o["player"] = 0 if at is None else at + 1     # 0: a fifth one, nobody's
         with self.lock:
             return sorted((o for o in out if o["id"] in self.seats), key=lambda o: self.seats.index(o["id"]))
 
     def move(self, i):
         """One place up: it changes places with the player before. Not during a game."""
-        game = self.dock.game
         with self.lock:
-            if game and not game.done or i not in self.seats[1:]:
+            if self.held() or i not in self.seats[1:]:
                 return False
             at = self.seats.index(i)
             order = list(self.seats)
@@ -322,7 +363,7 @@ class Pads:
         self.dock.to_pages("maosControllerEvent", [json.dumps({"state": state, "name": name})])
 
     def player(self, p):
-        return next((self.seat(i) for i, _, q in self.own() if q is p), 3)
+        return next((self.seat(i) for i, _, q in self.own() if q is p), None)
 
     def said(self, p, pressed):
         self.gaming = self.dock.in_game()
@@ -331,6 +372,8 @@ class Pads:
             return
         if self.gaming:
             player, held = self.player(p), p.held()
+            if player is None:
+                return
             if p.axes != p.sent:
                 p.sent = p.axes
                 self.dock.console_event("maosAppAxes", [player, *p.axes])

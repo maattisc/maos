@@ -200,8 +200,12 @@
   // How many controllers are there (players): told when the app says it is
   // ready, and whenever one comes or goes.
   M.tellAppPads = function () {
-    var count = 0;
-    try { count = JSON.parse(M.bridge.listControllers()).connected.length; } catch (e) { count = 0; }
+    var count = 0;                       // up to the last player: one away keeps their number
+    try {
+      var s = JSON.parse(M.bridge.listControllers());
+      count = s.connected.length;
+      (s.players || s.pads || []).forEach(function (p) { count = Math.max(count, p.player || 0); });
+    } catch (e) { count = 0; }
     M.toApp({ maos: 'pads', count: Math.min(count, 4), mode: M.openAppPad() });
   };
 

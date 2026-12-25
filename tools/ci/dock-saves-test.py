@@ -82,7 +82,7 @@ class SavesTest(unittest.TestCase):
         (dolphin.USER / "last").write_text(last)
         f = dolphin.USER / "write"
         f.write_bytes(wrote) if wrote else f.unlink(missing_ok=True)
-        g = dolphin.Dolphin(self.dock, console or self.console, "game.rvz", "p-lola", "Game", 2)
+        g = dolphin.Dolphin(self.dock, console or self.console, "game.rvz", "p-lola", "Game")
         t = threading.Thread(target=g.run, daemon=True)
         t.start()
         if wait:
@@ -155,7 +155,7 @@ class SavesTest(unittest.TestCase):
         self.assertEqual(self.console.saves[WHAT], b"not a zip")
 
     def test_the_copy_goes_on_from_where_it_stopped(self):
-        g = dolphin.Dolphin(self.dock, self.console, "game.rvz", "p-lola", "Game", 1)
+        g = dolphin.Dolphin(self.dock, self.console, "game.rvz", "p-lola", "Game")
         real = self.console.piece
 
         def piece(*a):

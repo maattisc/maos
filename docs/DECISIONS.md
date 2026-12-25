@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — One list of players, for every game
+
+**Decided** (shell 0.4.90, UI 0.9.105, Dock 0.5.10): maOS alone says who is
+player 1 to 4 (`docs/CONTROLLERS.md`, "Players"); games are always given four
+controllers and neither count nor open any; a controller is known by what it
+is, and one that is nobody's is ignored.
+**Why:** each part had its own idea of it. A GameCube game counted the
+controllers once, at its start: a late one did nothing. The console named its
+own by their place in a list, and when the Dock had lost that list they all
+became player 1, beside the one already there. The retro player also opened the
+Dock's controllers itself, all as player 1.
+**Not** a fix per game (the owner): every engine goes through the same scenes
+in the tests, and the next one will too.
+
 ## 2026-12-25 — The Dock's PC starts with the least it needs
 
 **Decided**: `tools/dock/fast-boot.sh`, part of the installation: no start-up

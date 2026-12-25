@@ -272,8 +272,8 @@ libretro frontend in Python 3 (standard library) with the system's SDL2
   reaches the game.
 - **Saves** are written whole or not at all (a `.new` file, then renamed),
   at the end, and every 30 s while the game's own save changes.
-- A controller plugged into the Dock, or its keyboard, plays as player 1;
-  its Home button (Escape on a keyboard) asks for the pause menu.
+- The Dock's keyboard plays as player 1 (Escape: the pause menu). Controllers
+  come by the shell only (`docs/CONTROLLERS.md`, "Players").
 - Shipped in the APK with the rest of `dock/`, so the console brings it.
 - **Tested in CI** (`tools/ci/play-test.py`, no screen): the pinned fceumm
   for x86-64 (its SHA-256 checked) with a tiny game made for the test

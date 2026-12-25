@@ -74,6 +74,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
         CrashLog.install(this, "game");
         running = true;
         generation++;                          // a game ending just before keeps the process for this one
+        Pads.hold(true);                       // everyone keeps their seat until it ends
+        ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(padListener, null);
         Games.home = getExternalFilesDir(null);   // its own process: maOS's folder is set here too
         lifecycle.setCurrentState(Lifecycle.State.CREATED);
         root = new FrameLayout(this);
@@ -429,15 +431,38 @@ public class GameActivity extends Activity implements LifecycleOwner {
             return true;
         }
         usingController();
-        if (e.getRepeatCount() == 0) retro.sendKeyEvent(e.getAction(), Pads.retroKey(key), Pads.port(e.getDeviceId()));
+        int port = Pads.port(e.getDeviceId());
+        if (e.getRepeatCount() == 0 && port >= 0) {
+            java.util.Set<Integer> keys = pushed.computeIfAbsent(e.getDeviceId(), k -> new java.util.HashSet<>());
+            if (down) keys.add(Pads.retroKey(key)); else keys.remove(Pads.retroKey(key));
+            retro.sendKeyEvent(e.getAction(), Pads.retroKey(key), port);
+        }
         return true;
     }
+
+    // Per controller, what the game was told is down: let go when it leaves.
+    private final java.util.Map<Integer, java.util.Set<Integer>> pushed = new java.util.HashMap<>();
+    private final android.hardware.input.InputManager.InputDeviceListener padListener =
+            new android.hardware.input.InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int id) { }
+        @Override public void onInputDeviceChanged(int id) { }
+        @Override public void onInputDeviceRemoved(int id) {
+            java.util.Set<Integer> keys = pushed.remove(id);
+            int port = Pads.port(id);
+            if (retro == null || port < 0) return;
+            if (keys != null) for (int k : keys) retro.sendKeyEvent(KeyEvent.ACTION_UP, k, port);
+            for (int source : new int[] { GLRetroView.MOTION_SOURCE_DPAD, GLRetroView.MOTION_SOURCE_ANALOG_LEFT, GLRetroView.MOTION_SOURCE_ANALOG_RIGHT }) {
+                retro.sendMotionEvent(source, 0, 0, port);
+            }
+        }
+    };
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if (retro == null || !Pads.isPad(e.getSource()) || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
         if (pauseMenu != null) { menuNav.motion(e); return true; }
         int port = Pads.port(e.getDeviceId());
+        if (port < 0) return true;
         int[] d = Pads.direction(e);                    // the cross, or the left stick as a cross (8-bit games have no stick)
         if (d[0] != 0 || d[1] != 0) usingController();
         retro.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, d[0], d[1], port);
@@ -494,6 +519,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
     @Override
     protected void onDestroy() {
         lifecycle.setCurrentState(Lifecycle.State.DESTROYED);
+        ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(padListener);
         super.onDestroy();
         // The game's process ends with the game: a libretro core loaded a second
         // time in the same process keeps state from the first (melonDS: the

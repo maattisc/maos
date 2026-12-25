@@ -51,7 +51,7 @@ ANSWERS = {
     "getChargeLimit": -1,
     "listGames": "[]",
     "listApps": "[]",
-    "listControllers": "[]",
+    "listControllers": json.dumps({"connected": ["Manette"], "pads": [{"id": "g8", "name": "Manette", "player": 1}]}),
     "listLockedPacks": "[]",
     "listSaves": "[]",
 }

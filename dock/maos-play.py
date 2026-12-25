@@ -20,9 +20,10 @@ The Dock's shell (maos-dock.py) starts it and talks to it, one line each:
         quit                              the SRAM saved, then gone
   out:  ready <width>x<height> <fps>
         saved | state-saved | state-loaded | state-missing
-        pause                             asked from a controller plugged into the Dock
+        pause                             asked from the keyboard (Escape)
         quit
-A controller plugged into the Dock, or its keyboard, also plays (player 0).
+The Dock's keyboard also plays (player 0). Controllers never reach it by
+themselves: who is which player is maOS's to say (pads.py).
 """
 import argparse
 import ctypes
@@ -101,24 +102,18 @@ STATE = CFUNCTYPE(c_int16, c_uint, c_uint, c_uint, c_uint)
 
 # --------------------------------------------------------------------- SDL ----
 
-SDL_INIT_VIDEO, SDL_INIT_AUDIO, SDL_INIT_GAMECONTROLLER = 0x20, 0x10, 0x2000
+SDL_INIT_VIDEO, SDL_INIT_AUDIO = 0x20, 0x10
 SDL_WINDOW_FULLSCREEN_DESKTOP = 0x1001
 SDL_WINDOWPOS_CENTERED = 0x2FFF0000
 SDL_TEXTUREACCESS_STREAMING = 1
 SDL_QUIT, SDL_KEYDOWN, SDL_KEYUP = 0x100, 0x300, 0x301
-SDL_CONTROLLERAXISMOTION, SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLERBUTTONUP = 0x650, 0x651, 0x652
-SDL_CONTROLLERDEVICEADDED = 0x653
 AUDIO_S16 = 0x8010
 # libretro's pixel formats as SDL's: 0RGB1555, XRGB8888, RGB565.
 PIXELS = {0: (0x15131002, 2), 1: (0x16161804, 4), 2: (0x15151002, 2)}
-# A controller plugged into the Dock: SDL's buttons (south first) to ours.
-PAD = {0: "south", 1: "east", 2: "west", 3: "north", 4: "select", 6: "start", 7: "l3", 8: "r3",
-       9: "l1", 10: "r1", 11: "up", 12: "down", 13: "left", 14: "right"}
 KEYS = {ord("z"): "south", ord("x"): "east", ord("a"): "west", ord("s"): "north", ord("q"): "l1", ord("w"): "r1",
         13: "start", 0x400000E5: "select", 0x4000004F: "right", 0x40000050: "left", 0x40000051: "down",
         0x40000052: "up"}
 KEY_PAUSE = 27                       # Escape
-PAD_PAUSE = 5                        # the controller's Home / Guide button
 
 
 class Rect(Structure):
@@ -155,9 +150,6 @@ def load_sdl():
     sdl.SDL_GetQueuedAudioSize.argtypes = [c_uint32]
     sdl.SDL_ClearQueuedAudio.argtypes = [c_uint32]
     sdl.SDL_PauseAudioDevice.argtypes = [c_uint32, c_int]
-    sdl.SDL_GameControllerOpen.restype = c_void_p
-    sdl.SDL_GameControllerOpen.argtypes = [c_int]
-    sdl.SDL_IsGameController.argtypes = [c_int]
     sdl.SDL_GetError.restype = c_char_p
     sdl.SDL_ShowCursor.argtypes = [c_int]
     return sdl
@@ -366,7 +358,7 @@ class Player:
     def run(self):
         a = self.a
         self.sdl = sdl = load_sdl()
-        if sdl.SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0:
+        if sdl.SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0:
             sys.exit("SDL: " + sdl.SDL_GetError().decode())
         self.core.retro_init()
         info = SystemInfo()
@@ -529,20 +521,6 @@ class Player:
                 say("pause")
             elif sym in KEYS and not self.paused:
                 self.press(0, KEYS[sym], kind == SDL_KEYDOWN)
-        elif kind == SDL_CONTROLLERDEVICEADDED:
-            index = int.from_bytes(bytes(e[8:12]), "little", signed=True)
-            if self.sdl.SDL_IsGameController(index):
-                self.sdl.SDL_GameControllerOpen(index)
-        elif kind in (SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLERBUTTONUP):
-            button = e[12]
-            if button == PAD_PAUSE and kind == SDL_CONTROLLERBUTTONDOWN:
-                say("pause")
-            elif button in PAD and not self.paused:
-                self.press(0, PAD[button], kind == SDL_CONTROLLERBUTTONDOWN)
-        elif kind == SDL_CONTROLLERAXISMOTION:
-            axis, value = e[12], int.from_bytes(bytes(e[16:18]), "little", signed=True)
-            if axis in (4, 5) and not self.paused:                    # the triggers
-                self.press(0, "l2" if axis == 4 else "r2", value > 16000)
 
 
 def write(path, body):

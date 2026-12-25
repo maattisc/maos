@@ -24,7 +24,7 @@
       (p.battery === undefined ? '' : ' · ' + (p.charging ? 'En charge ' : 'Batterie ') + p.battery + ' %');
     return '<div class="row"><span class="save-info">' + M.esc(padName(p.name)) + '<small>' + about + '</small></span>' +
       (i ? '<button class="pill-btn row-btn" data-action="up" data-player="' + M.esc(p.id) + '">Passer joueur ' + i + '</button>' : '') +
-      '<span class="row-value">Joueur ' + p.player + '</span></div>';
+      (p.player ? '<span class="row-value">Joueur ' + p.player + '</span>' : '') + '</div>';
   }
 
   function render() {
@@ -35,6 +35,7 @@
       '<h2 class="section-title section-gap">Bluetooth du Dock</h2>' +
       (paired.map(function (p) {
         return '<div class="row"><span>' + M.esc(padName(p.name)) + '</span>' +
+          (p.connected && p.ready === false ? '<span class="row-value">Connexion…</span>' : '') +
           (p.connected && bridge.disconnectController
             ? '<button class="pill-btn row-btn" data-action="disconnect" data-address="' + M.esc(p.address) + '" data-name="' + M.esc(padName(p.name)) + '">Déconnecter</button>' : '') +
           '<button class="pill-btn row-btn" data-action="forget" data-address="' + M.esc(p.address) + '">Oublier</button></div>';

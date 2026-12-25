@@ -8,6 +8,8 @@ import android.view.MotionEvent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Physical controllers (docs/CONTROLLERS.md): a DualShock 4 over Bluetooth,
@@ -45,11 +47,40 @@ final class Pads {
         return out;
     }
 
-    /** Player number (0 = player 1) of a controller: in the order they are listed. */
+    private static final Seats SEATS = new Seats();
+    private static final Map<Integer, String> IDS = new ConcurrentHashMap<>();   // those gone too: their buttons are let go
+    private static volatile boolean held;
+
+    /** What a controller is, the same each time it comes back (Android's
+     *  descriptor: its serial number or address, hashed); null: unknown. */
+    static String id(int deviceId) {
+        InputDevice d = InputDevice.getDevice(deviceId);
+        if (d == null) return IDS.get(deviceId);
+        String s = d.getDescriptor();
+        if (s == null || s.isEmpty()) s = d.getName();
+        if (s.length() > 16) s = s.substring(0, 16);
+        IDS.put(deviceId, s);
+        return s;
+    }
+
+    /** A game (or an app that took the controllers) starts or ends: seats are kept meanwhile. */
+    static void hold(boolean on) {
+        settle();
+        held = on;
+        settle();
+    }
+
+    private static void settle() {
+        List<String> here = new ArrayList<>();
+        for (InputDevice d : controllers()) here.add(id(d.getId()));
+        SEATS.settle(here, held);
+    }
+
+    /** Player number (0 = player 1) of a controller (Seats), or -1: no player's. */
     static int port(int deviceId) {
-        List<InputDevice> all = controllers();
-        for (int i = 0; i < all.size(); i++) if (all.get(i).getId() == deviceId) return Math.min(i, 3);
-        return 0;
+        settle();
+        String id = id(deviceId);
+        return id == null ? -1 : SEATS.of(id);
     }
 
     /**

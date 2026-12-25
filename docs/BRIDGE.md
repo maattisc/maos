@@ -161,7 +161,7 @@ a call from the interface to a method that is not here.
 | Event | Arguments | Kind | When |
 |---|---|---|---|
 | `maosPad` | `word` (`up`, `ok`, `back`, `home`…) | buttons | The controller, in menus (`docs/CONTROLLERS.md`) |
-| `maosAppPad` | `player, button, pressed` | buttons | The controller, in an app or game that took it |
+| `maosAppPad` | `player, button, pressed` | buttons | The controller, in an app or game that took it. Over the link to the Dock, the first is the controller's id (`listControllers`, `pads`), not a player |
 | `maosAppAxes` | `player, lx, ly, rx, ry, l2, r2` | buttons | The sticks (-100 to 100, right and down positive) and triggers (0 to 100), to the Dock only, for its games (shell 0.4.86+) |
 | `maosBack` | | buttons | Android's back button |
 | `maosScreenOff` | | screen | The screen went off (the lock screen comes) |
