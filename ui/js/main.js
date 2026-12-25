@@ -181,7 +181,7 @@
       $('dockgame-saved').hidden = !g.state_saved;
       if (g.state_saved) savedTimer = setTimeout(function () { $('dockgame-saved').hidden = true; }, 2000);
       document.body.classList.add('pad-mode');         // the TV is played with the controller
-      M.padSettle(g.state_saved ? $('dockgame-menu').querySelector('.dockgame-btn') : null);
+      M.padSettle($('dockgame-menu').querySelector('.dockgame-btn'));
     }
     if (g.state === 'ended' && g.error) M.showToast('<span>' + M.esc(g.error) + '</span>');
   };
