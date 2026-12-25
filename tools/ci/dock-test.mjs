@@ -126,7 +126,7 @@ if (JAVA) {
   // An app carried in its package, on the console (AppPackages): a page, and a file bigger than a chunk.
   const web = join(games, 'apps/test-app/web');
   mkdirSync(web, { recursive: true });
-  writeFileSync(join(games, 'apps/test-app/app.json'), JSON.stringify({ format: 1, id: 'test-app', name: 'Appli test', start: 'index.html', pad: 'game' }));
+  writeFileSync(join(games, 'apps/test-app/app.json'), JSON.stringify({ format: 1, id: 'test-app', name: 'Appli test', start: 'index.html', pad: 'game', profiles: true }));
   writeFileSync(join(web, 'index.html'), '<!doctype html><title>app</title><body>Bonjour de l\'appli<script>'
     + 'window.got = []; addEventListener("message", (e) => window.got.push(e.data));'
     + 'parent.postMessage({ maos: "ready" }, "*");</script>');
@@ -326,6 +326,8 @@ try {
     await until(async () => frame.evaluate(() => window.got.some((m) => m.maos === 'pad')), 5000, 'the button in the app');
     check(await frame.evaluate(() => window.got.some((m) => m.maos === 'pad' && m.button === 'south' && m.pressed)), "the console's controller reaches the app");
     check(await frame.evaluate(() => window.got.some((m) => m.maos === 'pads')), 'the app is told how many controllers there are');
+    const told = await frame.evaluate(() => window.got.filter((m) => m.maos === 'players').pop());
+    check(told && told.players.length > 0 && told.players.every((p) => p.name && /^#[0-9a-f]{6}$/.test(p.color) && Object.keys(p).length === 2), "an app that asks is told the console's players, names and colours only");
     const big = await frame.evaluate(() => fetch('big.bin').then((r) => r.arrayBuffer()).then((b) => b.byteLength));
     check(big === 3 * 1024 * 1024 + 17, "an app's file bigger than a chunk comes whole");
     const apart = await frame.evaluate(async (port) => {

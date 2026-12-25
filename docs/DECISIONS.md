@@ -4,6 +4,14 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — An app may know the console's players
+
+**Decided** (UI 0.9.102): `"profiles": true` in an app's package gives it the
+profiles' names and colours. **Why:** the owner: a game of Z3RO is joined as
+one of the console's players, not under a name typed on each phone.
+**Limits:** only an app that asks, only names and colours: Z3RO is on the
+Internet, the family's pictures stay at home.
+
 ## 2026-12-25 — Apps for the TV only; the Dock reaches the Internet through the console
 
 **Decided** (UI 0.9.101, server 27): an app may say `"dock": true` in its
