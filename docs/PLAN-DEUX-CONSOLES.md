@@ -150,7 +150,7 @@ la partie continue ensuite sur le Redmi.
   coupure de courant.
 - Pas de première installation guidée : maOS ne sert que ce foyer (décidé le 2026-12-25).
 
-**Fini quand :** une semaine d'usage familial sans intervention d'un PC.
+**Fini quand :** la veille, le réveil et l'arrêt marchent devant la télé.
 
 ## Étape 6 : l'app « Manette » du Redmi
 
@@ -166,7 +166,7 @@ la partie continue ensuite sur le Redmi.
 
 ## Étape 7 : retirer l'ancien
 
-*Seulement après deux semaines sans utiliser l'ancien mode.*
+*Dès que l'app « Manette » marche : pas de délai (décidé le 2026-12-25).*
 
 - La liaison entre les deux, le Wi-Fi créé par la portable, « Diffusion »,
   l'envoi des jeux et de l'interface au Kubb.

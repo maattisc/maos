@@ -135,6 +135,8 @@ a call from the interface to a method that is not here.
 | `pairController` | `key, address` → bool | screen | Pairs one |
 | `disconnectController` | `key, address` → bool | dock | Turns off a controller paired with the Dock, still paired (Dock 0.5.9+) |
 | `forgetController` | `key, address` → bool | screen | Forgets one |
+| `startRemotePad` | `key` → bool | hand | This console becomes a Bluetooth controller of the other one (shell 0.4.94+); its state as `maosRemotePad` |
+| `stopRemotePad` | `key` → bool | hand | It is a console again |
 | `movePlayer` | `key, id` → bool | dock | A controller changes places with the player before it (not during a game) |
 
 ### Diffusion (Miracast)
@@ -178,6 +180,7 @@ a call from the interface to a method that is not here.
 | `maosDownloadEvent` | JSON | console | A download's progress |
 | `maosLibraryEvent` | JSON | console | The server's games and apps |
 | `maosControllerEvent` | JSON | console | Controllers connected, paired, found |
+| `maosRemotePad` | `state` (`pairing`, `connecting`, `connected`, `error`, `off`) | hand | The Manette app: how the link is; `off`: left with Home held |
 | `maosCodeEvent` | JSON | console | A pack code's answer |
 | `maosRootState` | `state` | console | Root's state, checked at start |
 | `maosRootEvent` | `type, text` | hand | Answers of slow root actions: Diffusion's list and connection |

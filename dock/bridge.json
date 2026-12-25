@@ -293,7 +293,15 @@
    "kind": "screen",
    "key": true
   },
+  "startRemotePad": {
+   "kind": "hand",
+   "key": true
+  },
   "stopCast": {
+   "kind": "hand",
+   "key": true
+  },
+  "stopRemotePad": {
    "kind": "hand",
    "key": true
   },
@@ -315,6 +323,7 @@
   "maosLibraryEvent": "console",
   "maosMaintenanceEnded": "hand",
   "maosPad": "buttons",
+  "maosRemotePad": "hand",
   "maosRootEvent": "hand",
   "maosRootState": "console",
   "maosSaveChoice": "console",

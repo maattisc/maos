@@ -74,6 +74,7 @@
     M.origin = fromEl;                  // its page or view grows from this tile (M.morph)
     if (app.open === 'library') { M.haptic(18); M.openLibrary(); return; }
     if (app.open === 'cast') { M.haptic(18); M.openCast(); return; }
+    if (app.open === 'remote') { M.haptic(18); M.openRemote(); return; }
     if (app.open === 'controllers') { M.haptic(18); M.openControllers(); return; }
     if (app.dock && M.place !== 'dock') {   // a game or an app for the TV only
       M.haptic(30);
