@@ -45,6 +45,9 @@ import org.json.JSONObject;
  * Restore (on demand, admin): every save the server has and the console
  * does not is downloaded; nothing on the console is ever overwritten.
  *
+ * A profile linked to a member of the family also has its games' own saves in
+ * step with the other consoles (FamilySaves). The copy above stays, as before.
+ *
  * The family (docs/MEMBERS.md): the server's members, their unlocks and
  * their avatars (faces, kept in the server's vault) are copied to the
  * console with each backup or when asked (familyAsync): files/members/,
@@ -65,9 +68,20 @@ final class Backup {
     private volatile boolean busy;
     private volatile String error = "";
 
-    Backup(Context ctx, Listener listener) {
+    private final FamilySaves family;
+
+    /** mayTake: false while a game on the TV may be using the saves. */
+    Backup(Context ctx, Listener listener, java.util.function.BooleanSupplier mayTake) {
         this.ctx = ctx.getApplicationContext();
         this.listener = listener;
+        File home = ctx.getExternalFilesDir(null);         // Games.home is set later
+        this.family = new FamilySaves(home != null ? home : Games.maosDir(), Games.maosDir(), (method, path, body, headers) -> {
+            try {
+                return call(method, path, body, headers);
+            } catch (HttpError e) {
+                throw new FamilySaves.Refused(e.code);
+            }
+        }, mayTake);
     }
 
     private SharedPreferences prefs() {
@@ -257,9 +271,11 @@ final class Backup {
     /** A save deleted on the console: deleted on the server too (kept aside there). */
     void deleteAsync(String profile, String path) {
         if (!linked() || !Games.safeName(profile) || !Games.safeName(path)) return;
+        family.deleted(profile, path);
         worker.execute(() -> run("delete", () -> {
             call("DELETE", "/v1/saves/" + enc(profile) + "/" + enc(path), null, 0);
             call("DELETE", "/v1/saves/" + enc(profile) + "/" + enc(path + ".png"), null, 0);
+            familySaves();
             return null;
         }));
     }
@@ -282,8 +298,94 @@ final class Backup {
         emit(profiles);
     }
 
+    /** The profiles linked to a member: profile -> member. */
+    private Map<String, String> members() {
+        Map<String, String> out = new HashMap<>();
+        try {
+            JSONArray all = new JSONArray(prefs().getString("serverProfiles", "[]"));
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject p = all.getJSONObject(i);
+                String id = p.optString("id"), member = p.optString("member");
+                if (Games.safeName(id) && member.matches("[a-z0-9][a-z0-9-]{0,63}")) out.put(id, member);
+            }
+        } catch (Exception e) { /* no profile yet */ }
+        return out;
+    }
+
+    /** The members' saves, in step with the other consoles. One deleted elsewhere
+     *  leaves this console's own folder on the server too (kept aside there). */
+    private void familySaves() throws Exception {
+        for (String path : family.sync(members())) {
+            Log.i("maOS", "family: " + path + ": deleted elsewhere, deleted here");
+            String[] p = path.split("/");
+            call("DELETE", "/v1/saves/" + enc(p[0]) + "/" + enc(p[1]), null, 0);
+        }
+    }
+
+    /** A game is about to start (off the UI thread): the profile's save is made
+     *  the newest, in 2.5 s at most. When two consoles moved on, what to choose
+     *  from: {"rom", "from", "versions": [{"id", "console", "here", "current",
+     *  "size", "time"}]}; else null. */
+    String beforeGame(String profile, String rom) {
+        String member = linked() ? members().get(profile) : null;
+        if (member == null) return null;
+        java.util.concurrent.FutureTask<JSONObject> asked = new java.util.concurrent.FutureTask<>(() -> family.before(profile, member, base(rom)));
+        new Thread(asked, "maos-family-save").start();
+        try {
+            JSONObject save = asked.get(2500, java.util.concurrent.TimeUnit.MILLISECONDS);
+            if (save == null) return null;
+            JSONObject head = save.getJSONObject("head");
+            JSONArray versions = new JSONArray().put(version(head, true));
+            for (int i = 0; i < save.getJSONArray("conflicts").length(); i++) {
+                versions.put(version(save.getJSONArray("conflicts").getJSONObject(i), false));
+            }
+            return new JSONObject().put("rom", rom).put("from", head.getString("id")).put("versions", versions).toString();
+        } catch (Exception e) {                            // no network: it plays with the save it has
+            Log.i("maOS", "family: before the game: " + e);
+            return null;
+        }
+    }
+
+    private JSONObject version(JSONObject v, boolean current) throws Exception {
+        return new JSONObject().put("id", v.getString("id")).put("console", v.optString("console"))
+                .put("here", v.optString("console").equals(prefs().getString("serverConsole", ""))).put("current", current)
+                .put("size", v.getLong("size")).put("time", v.getLong("mtime"));
+    }
+
+    /** The version chosen; then told as {"rom", "chosen": true} or {"rom", "error"}. */
+    void chooseAsync(String profile, String rom, String version, String from, Listener told) {
+        String member = linked() ? members().get(profile) : null;
+        new Thread(() -> {
+            try {
+                JSONObject answer = new JSONObject().put("rom", rom);
+                try {
+                    if (member == null) throw new java.io.IOException("no member");
+                    family.choose(profile, member, base(rom), version, from);
+                    answer.put("chosen", true);
+                } catch (FamilySaves.Refused e) {          // it moved on meanwhile: asked again as it is now
+                    answer.put("chosen", true);
+                } catch (Exception e) {
+                    Log.w("maOS", "family: choice: " + e);
+                    answer.put("error", "network");
+                }
+                told.onEvent(answer.toString());
+            } catch (Exception ignored) { /* nothing to tell */ }
+        }, "maos-family-choice").start();
+    }
+
+    private static String base(String rom) {
+        return rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
+    }
+
     private JSONArray backup() throws Exception {
         hello();
+        Exception failed = null;
+        try {
+            familySaves();
+        } catch (Exception e) {                            // the copy of old still goes
+            Log.w("maOS", "server family saves: " + e);
+            failed = e;
+        }
         Map<String, long[]> gone = new HashMap<>();
         Map<String, long[]> remote = remoteFiles(gone);
         File root = new File(Games.gamesDir(), "saves");
@@ -301,6 +403,7 @@ final class Backup {
                     long[] g = r == null ? gone.get(rel) : null;
                     if (g != null && same(g, f)) {        // deleted in maOS Admin, not played since
                         Log.i("maOS", "server backup: a save deleted there, deleted here: " + f.delete());
+                        family.deleted(p.getName(), f.getName());
                         continue;
                     }
                     // Same size, same time (to the second: some file systems round it): already there.
@@ -332,6 +435,7 @@ final class Backup {
         } catch (Exception e) {                           // never a failed backup for it (an older server: 404)
             Log.w("maOS", "server family: " + e);
         }
+        if (failed != null) throw failed;
         return null;
     }
 
@@ -520,6 +624,12 @@ final class Backup {
     }
 
     private byte[] call(String method, String path, byte[] body, long mtime) throws Exception {
+        Map<String, String> headers = new HashMap<>();
+        if (mtime > 0) headers.put("X-Mtime", Long.toString(mtime));
+        return call(method, path, body, headers);
+    }
+
+    private byte[] call(String method, String path, byte[] body, Map<String, String> headers) throws java.io.IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url() + path).openConnection();
         try {
             c.setConnectTimeout(15000);
@@ -527,7 +637,7 @@ final class Backup {
             c.setRequestMethod(method);
             c.setRequestProperty("Authorization", "Bearer " + key());
             if (!device().isEmpty()) c.setRequestProperty("X-Maos-Device", device());   // which phone (see device())
-            if (mtime > 0) c.setRequestProperty("X-Mtime", Long.toString(mtime));
+            for (Map.Entry<String, String> h : headers.entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
             if (body != null) {
                 c.setDoOutput(true);
                 c.setFixedLengthStreamingMode(body.length);
