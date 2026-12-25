@@ -573,7 +573,7 @@
       var colors = Array.isArray(a.colors) && a.colors.length === 2 ? a.colors : ['#8fa3bf', '#5b6f8f'];
       var icon = (APP_ICONS[a.icon] || letterIcon(a.name)).replace(/currentColor/g, colors[1]);
       var app = { id: slug(a.id || a.name), name: String(a.name), category: 'Application', open: 'url', url: a.url,
-        colors: colors, icon: icon, pad: a.pad === 'menu' || a.pad === 'game' ? a.pad : '', dock: a.dock === true };
+        colors: colors, icon: icon, pad: a.pad === 'menu' || a.pad === 'game' ? a.pad : '', dock: a.dock === true, profiles: a.profiles === true };
       Object.keys(extra || {}).forEach(function (k) { app[k] = extra[k]; });
       return app;
     }

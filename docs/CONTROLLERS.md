@@ -133,7 +133,10 @@ messages (`postMessage`) in its frame; the app checks they come from
 Both kinds: the app sends `{ maos: 'ready' }` once its page is loaded,
 and maOS answers `{ maos: 'pads', count, mode }`: how many controllers
 are connected (up to 4), and again whenever one comes or goes. `{ maos:
-'close' }` closes the app (its own "Quitter").
+'close' }` closes the app (its own "Quitter"). An app whose package says
+`"profiles": true` is also told `{ maos: 'players', players: [{ name, color
+}] }`, then and at every change: the console's profiles, the admin's too,
+never a picture nor a save (UI 0.9.102+).
 
 ```js
 addEventListener('message', (e) => {

@@ -194,11 +194,25 @@
     M.toApp({ maos: 'pads', count: Math.min(count, 4), mode: M.openAppPad() });
   };
 
+  // The console's players, for an app that asks ("profiles" in its package):
+  // their names and colours, nothing else (no picture, no save). Told when the
+  // app says it is ready, and whenever they change.
+  M.tellAppPlayers = function () {
+    if (!appOpen || !openedApp || !openedApp.profiles || appFrame.hidden || !appFrame.contentWindow) return;
+    var origin;
+    try { origin = new URL(openedApp.url).origin; } catch (e) { return; }
+    appFrame.contentWindow.postMessage({ maos: 'players', players: M.profiles().map(function (p) {
+      return { name: p.name, color: (M.PROFILE_COLORS[p.color] || M.PROFILE_COLORS.blue)[1] };
+    }) }, origin);
+  };
+  M.onProfileChange(function () { M.tellAppPlayers(); });
+
   // From the open app: { maos: 'close' } (its own "Quitter") closes it;
-  // { maos: 'ready' } (its page loaded) is answered with the controllers.
+  // { maos: 'ready' } (its page loaded) is answered with the controllers, and
+  // the players if it asks for them.
   window.addEventListener('message', function (e) {
     if (!appOpen || e.source !== appFrame.contentWindow || !e.data) return;
     if (e.data.maos === 'close') M.closeApp();
-    else if (e.data.maos === 'ready') M.tellAppPads();
+    else if (e.data.maos === 'ready') { M.tellAppPads(); M.tellAppPlayers(); }
   });
 })();
