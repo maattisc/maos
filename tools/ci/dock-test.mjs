@@ -85,7 +85,7 @@ function logged(file) {
 if (JAVA) {
   const old = join(work, 'old-dock');
   mkdirSync(old);
-  const SHELL = ['maos-dock.py', 'maos-play.py', 'bridge.js', 'bridge.json', 'maos-dock.service'];
+  const SHELL = readdirSync(join(root, 'dock')).filter((f) => /^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$/.test(f));   // as the Dock accepts them
   for (const f of SHELL) copyFileSync(join(root, 'dock', f), join(old, f));
   writeFileSync(join(old, 'maos-dock.py'), readFileSync(join(old, 'maos-dock.py'), 'utf8').replace(/^VERSION = "[0-9.]+"/m, 'VERSION = "0.0.1"'));
   const args = [join(old, 'maos-dock.py'), '--key-file', keyFile, '--link', `127.0.0.1:${LINK + 10}`, '--page', String(PAGE + 10)];

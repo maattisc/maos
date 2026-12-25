@@ -52,18 +52,21 @@ def call(method, url, body=None, headers=None):
 
 
 def package(pid="tetris", name="Tetris", kind="game", rom="t.gb", extra=None, cover=False):
+    def put(z, file, data):
+        z.writestr(zipfile.ZipInfo(file), data)      # its own fixed date: the same package, the same bytes
+
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         info = {"id": pid, "name": name}
         if kind == "game":
             info.update({"rom": rom, "platform": "gb", "year": "1989"})
-            z.writestr(rom, b"x" * 64)
+            put(z, rom, b"x" * 64)
         else:
             info["url"] = "https://example.org/"
         info.update(extra or {})
-        z.writestr("game.json" if kind == "game" else "app.json", json.dumps(info))
+        put(z, "game.json" if kind == "game" else "app.json", json.dumps(info))
         if cover:
-            z.writestr("cover.png", m.maos_icon(8, False))
+            put(z, "cover.png", m.maos_icon(8, False))
     return b.getvalue()
 
 
