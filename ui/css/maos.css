@@ -1343,3 +1343,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .page, .app-view, .lock { left: var(--cutout-left); }
 .page, .app-view { box-shadow: calc(-1 * var(--cutout-left)) 0 0 var(--bg); }   /* the page's colour under the camera too */
 .page-bar { margin-left: calc(-1 * var(--cutout-left)); padding-left: calc(var(--m) + var(--cutout-left)); }   /* its line under the camera too */
+
+/* The TV asks to be linked (settings.js, renderLink): its QR code and its letters. */
+.link-ask { display: flex; align-items: center; justify-content: center; margin: var(--s4) 0; }
+.link-qr { width: 44vh; height: 44vh; border-radius: 2vh; image-rendering: pixelated; }
+.link-code { margin-left: 8vh; font-size: 10vh; font-weight: 600; letter-spacing: 0.12em; }

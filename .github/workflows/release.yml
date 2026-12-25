@@ -4,6 +4,9 @@
 #
 #   The interface: ui/version.json (and ui/version.js) -> release "v<version>",
 #   asset maos-ui-<version>.zip (as release.ps1).
+#   The Dock's shell: VERSION in dock/maos-dock.py -> release "dock-v<version>",
+#   asset maos-dock-<version>.zip (dock/, and the list of the emulators), which
+#   the Dock installs by itself (dock/updates.py).
 #   The Android shell: android/AndroidManifest.xml's versionName -> release
 #   "shell-v<version>", asset maos-shell-<version>.apk, signed with the maOS
 #   key (as build.ps1 -Publish). Needs two repository secrets, set once from
@@ -64,6 +67,30 @@ jobs:
       - name: Keep the 5 newest
         if: steps.v.outputs.new == 'true'
         run: sh .github/prune-releases.sh v
+
+  dock:
+    name: Dock's shell
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+      - name: Publish, if it is a new version
+        run: |
+          v=$(sed -n 's/^VERSION = "\([0-9.]*\)".*/\1/p' dock/maos-dock.py)
+          [ -n "$v" ] || { echo "::error::no version in dock/maos-dock.py"; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/dock-v$v" >/dev/null 2>&1; then
+            echo "dock-v$v is already published."; exit 0
+          fi
+          cp tools/cores/cores.json dock/
+          (cd dock && zip -q "$RUNNER_TEMP/maos-dock-$v.zip" *.py *.js *.json *.service)
+          gh release create "dock-v$v" "$RUNNER_TEMP/maos-dock-$v.zip" --target "$SHA" --latest=false \
+            --title "maOS Dock $v" --notes "The Dock's shell: Docks install it by themselves."
+          sh .github/prune-releases.sh dock-v
 
   shell:
     name: Android shell

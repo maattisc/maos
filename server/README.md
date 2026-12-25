@@ -161,8 +161,9 @@ sudo maos-server admin-web <id>    # sign one device out (also from the page)
 sudo maos-server admin-web off     # the page off, every device signed out
 ```
 
-The page is off until the first `admin-link`. A console cannot be linked
-from it: that stays by cable (its key never shows on a screen). Sessions are
+The page is off until the first `admin-link`. A console is
+linked from it: a console with a camera reads the page's QR code, a TV shows its
+own, which opens the page (its key never shows on a screen). Sessions are
 stored hashed in `admin.json`; after 10 refused tries, an address waits 10
 minutes.
 

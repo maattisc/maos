@@ -5,6 +5,11 @@ Status: agreed with the owner (2026-12-24), nothing built. Decision entry:
 on the TV" (`docs/DOCK.md`, scrcpy), which stays as the fallback until this
 is done.
 
+**Since Dock 0.6.0 the Dock is also a console of its own** when no portable is
+on it (`docs/DECISIONS.md`, "The Dock is a console of its own"). What follows is
+about the portable shown on the TV (Diffusion): there, the Dock still keeps
+nothing of the portable's.
+
 ## In one sentence
 
 Put down near a TV, the console lends its screen to the Dock: the Dock runs

@@ -132,8 +132,10 @@ if (JAVA) {
     + 'parent.postMessage({ maos: "ready" }, "*");</script>');
   writeFileSync(join(web, 'big.bin'), Buffer.alloc(3 * 1024 * 1024 + 17, 7));
 }
+mkdirSync(join(work, 'home/dock'), { recursive: true });
+writeFileSync(join(work, 'home/dock/dock-only'), '');      // the screen that waits for the console (alone: dock-alone-test.mjs)
 const dock = start(['dock/maos-dock.py', '--key-file', keyFile, '--link', `127.0.0.1:${LINK}`, '--page', String(PAGE)], 'dock',
-  { XDG_RUNTIME_DIR: run, XDG_CACHE_HOME: cache, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy', MAOS_PLAY_ARGS: '--window' });
+  { HOME: join(work, 'home'), XDG_RUNTIME_DIR: run, XDG_CACHE_HOME: cache, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy', MAOS_PLAY_ARGS: '--window' });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });

@@ -19,6 +19,8 @@
   // it, docs/DOCKED.md). Shells before 0.4.76 have no getPlace: in hand.
   M.place = M.bridge && M.bridge.getPlace ? String(M.bridge.getPlace()) : 'hand';
   document.documentElement.dataset.place = M.place;   // the rings' width (maos.css, --px)
+  // On the Dock with no console on it: the Dock is the console (Dock 0.6.0+).
+  M.alone = M.place === 'dock' && !!(M.bridge.isAlone && M.bridge.isAlone());
   // The console's own files (covers, app icons, the family's pictures): its
   // folder in hand; on the Dock, asked of the console by the Dock's shell.
   M.FILES = M.place === 'dock' ? location.origin + '/files/'
@@ -639,7 +641,7 @@
 
   var builtIn = (window.MAOS_APPS || []).filter(function (a) {
     if (a.open === 'controllers') return M.place === 'dock' && !!M.bridge.movePlayer;   // Dock 0.5.8+
-    if (a.open === 'cast') return M.place === 'dock' || M.hasModule('cast');   // on the TV: "Arrêter" (cast.js)
+    if (a.open === 'cast') return M.alone ? false : M.place === 'dock' || M.hasModule('cast');   // on the TV: "Arrêter" (cast.js)
     if (a.download) return M.hasModule('freeGames') && M.hasModule('retro');
     if (a.open === 'game') return M.hasModule('retro');
     return true;

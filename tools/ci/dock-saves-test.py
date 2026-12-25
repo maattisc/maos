@@ -38,6 +38,8 @@ WHAT = ("srm", "dolphin", "game.rvz", "p-lola")
 
 
 class Console:
+    local = False
+
     def __init__(self, disc=b""):
         self.disc, self.saves, self.here, self.broken, self.reads = disc, {}, True, False, []
 

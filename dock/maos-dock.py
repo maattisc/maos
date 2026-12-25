@@ -16,9 +16,13 @@ dock/bridge.json):
 - the hand's (Miracast, brightness, power...) get a still answer;
 - the console's events (and the controller's) are passed to the page.
 
-The Dock keeps nothing of the family: the interface, the console's storage
-and its files (covers, pictures) stay in memory, and are gone when the
-console leaves. It never talks to the server.
+The Dock keeps nothing of the console that comes: its interface, storage and
+files (covers, pictures) stay in memory, and are gone when it leaves.
+
+While none is there, the Dock is a console itself (local.py, step 4 of
+docs/PLAN-DEUX-CONSOLES.md): its own profiles, games and saves, in step with
+the family's server. ~/dock/dock-only (an empty file) puts it back as before:
+a screen that waits for the console.
 
 The link: one JSON object per line, both ways.
   Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.12"}
@@ -72,11 +76,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import bluetooth                          # these, beside this file
 import dolphin
+import local
 import pads
 import saves
+import updates
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.12"          # this shell, shown next to the interface's version
+VERSION = "0.6.0"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -131,6 +137,7 @@ def proof(key, who, n1, n2):
 
 class Console:
     """The console on the link, once it proved it holds the key."""
+    local = False
 
     def __init__(self, dock, sock, reader):
         self.dock, self.sock, self.reader = dock, sock, reader
@@ -263,7 +270,7 @@ class Console:
 
 
 class Dock:
-    def __init__(self, key):
+    def __init__(self, key, alone=False):
         self.key = key
         self.page_key = secrets.token_hex(16)    # the maOS page's only (window.maosKey)
         self.console = None
@@ -280,6 +287,37 @@ class Dock:
         self.pads = pads.Pads(self)              # the controllers linked to the Dock itself
         self.bluetooth = bluetooth.Bluetooth(lambda state: self.to_pages("maosControllerEvent", [json.dumps({"state": state})]))
         self.lock = threading.Lock()
+        self.local = self.updates = None
+        if alone:                                # a console itself, while no other is here
+            self.updates = updates.Updates(local.HOME, VERSION, lambda name, value: self.from_local(name, [json.dumps(value)]),
+                                           self.in_use, lambda: os._exit(RESTART), self.reload_local)
+            self.local = local.Local(self.from_local, self.reload_local, self.updates)
+            self.app_open = False
+            self.at_home()
+
+    # ------------------------------------------------------ Its own console ----
+    def at_home(self):
+        """No console here: the Dock's own."""
+        self.console, self.ui_dir, self.ui_tmp, self.ui_version = self.local, None, None, ""
+        if self.updates:
+            self.ui_dir, self.ui_version = self.updates.ui_dir(), self.updates.ui_version()
+        self.files, self.files_size = {}, 0
+        self.app_pad = ""
+
+    def from_local(self, name, args):
+        if self.console is self.local:
+            self.to_pages(name, args)
+
+    def reload_local(self):
+        with self.lock:
+            if self.console is not self.local:
+                return
+            self.at_home()
+        self.to_pages("__reload", [])
+
+    def in_use(self):
+        """Something its restart would cut short."""
+        return bool(self.game and not self.game.done) or self.console is not self.local or self.app_open or bool(self.local.server.running)
 
     # ---------------------------------------------------------- The link ----
     def serve_link(self, host, port):
@@ -304,6 +342,8 @@ class Dock:
                 raise ValueError("wrong key")
             if hello.get("update") is True and self.game and not self.game.done:
                 raise ValueError("a game is on: its update waits")
+            if self.game and not self.game.done and self.game.console.local:
+                raise ValueError("a game of the Dock's own is on")
             if hello.get("update") is True:
                 return self.update(sock, reader, proof(self.key, "dock", n1, n2), peer)
             if hello.get("v") != LINK_VERSION:
@@ -319,7 +359,7 @@ class Dock:
         console = Console(self, sock, reader)
         with self.lock:
             old, self.console = self.console, console
-        if old:
+        if old and not old.local:
             old.sock.close()
         print(f"link: the console is here ({peer[0]})", flush=True)
         console.run()
@@ -384,8 +424,8 @@ class Dock:
         with self.lock:
             if self.console is not console:
                 return
-            self.console, old, self.ui_tmp, self.ui_dir, self.files = None, self.ui_tmp, None, None, {}
-            self.files_size = 0
+            old = self.ui_tmp
+            self.at_home()
         if old:
             shutil.rmtree(old, ignore_errors=True)
         print("link: the console left", flush=True)
@@ -397,10 +437,20 @@ class Dock:
             game.stop()                          # its saves can only go back to the console
         self.to_pages("__reload", [])
 
+    def own(self):
+        """The Dock's own console starts."""
+        try:
+            dolphin.recover(None, self.local)    # a game of its own cut short
+        except (OSError, ValueError) as e:
+            print(f"game: dolphin: {e}", flush=True)
+        self.local.start()
+        self.updates.start()
+        threading.Timer(20, self.updates.started).start()
+
     def discs(self, console):
         """The GameCube's saves and copies, in step with the console."""
         try:
-            dolphin.recover(None)
+            dolphin.recover(None, self.local)
             saves.settle(console)
             games = json.loads(console.call("listGames", []) or "null")
             if isinstance(games, list):
@@ -486,9 +536,23 @@ class Dock:
         return "Dock " + VERSION
 
     def screen_ready(self):
-        return None
+        if self.updates and self.console is self.local:
+            self.updates.ready()
+
+    def screen_isAlone(self):
+        """The Dock is the console here, none came: its own settings show."""
+        return self.console is not None and self.console.local
+
+    def screen_linkServer(self, address):
+        """The family's server, its address typed on the TV; the rest comes as maosServerEvent."""
+        if self.console is None or not self.console.local or not isinstance(address, str):
+            return False
+        self.local.server.link(address)
+        return True
 
     def screen_restartUi(self):
+        if self.console is self.local and self.local:
+            return self.reload_local()
         self.to_pages("__reload", [])
 
     def screen_getVolume(self):
@@ -511,7 +575,7 @@ class Dock:
         return True
 
     def screen_setAppOpen(self, is_open):
-        return None
+        self.app_open = bool(is_open)
 
     def screen_listControllers(self):
         """Everyone connected, in the order of the players; pairing is the Dock's."""
@@ -566,8 +630,22 @@ class Dock:
                 self.game = dolphin.Dolphin(self, console, rom, profile, name)
             else:
                 self.game = Game(self, console, core, rom, profile, name)
-        threading.Thread(target=self.game.run, daemon=True).start()
+        threading.Thread(target=self.play, args=(self.game,), daemon=True).start()
         return "ok"
+
+    def play(self, game):
+        """The game, from its save made the newest to its last one sent."""
+        console = game.console
+        if not console.local:
+            return game.run()
+        choice = console.before_game(game.profile, game.rom)
+        if choice:                               # two consoles moved on: the page asks which one
+            game.done = True
+            return self.to_pages("maosSaveChoice", [json.dumps(choice)])
+        try:
+            game.run()
+        finally:
+            console.after_game()
 
     def screen_gameMenu(self, action):
         game = self.game
@@ -652,7 +730,8 @@ class Game:
             if got is None:
                 return self.tell("ended", error="Ce jeu n'est pas sur la console")
             (tmp / self.rom).write_bytes(got[0])
-            saves.settle(self.console)
+            if not self.console.local:
+                saves.settle(self.console)
             for kind in ("srm", "state"):
                 save = self.console.read(kind, self.core, self.rom, self.profile)
                 if save is not None:
@@ -774,7 +853,7 @@ color:#6b7080;font:500 4.1vh Inter,Roboto,system-ui,sans-serif}
 <circle cx="8" cy="20" r="6"/><circle cx="32" cy="20" r="6"/><circle cx="20" cy="32" r="6"/></svg>
 <span>ma<b>OS</b></span></div><p>En attente de la console</p>
 <script>setInterval(function(){fetch('/state').then(function(r){return r.json()})
-.then(function(s){if(s.console)location.reload()}).catch(function(){})},2000)</script>"""
+.then(function(s){if(s.ready)location.reload()}).catch(function(){})},2000)</script>"""
 
 
 def handler(dock, port):
@@ -817,7 +896,7 @@ def handler(dock, port):
                 got = console.app_file(app, rel)
                 if got is None:
                     return self.reply(404, b"")
-                if len(got[1]) <= CHUNK * 2 and dock.files_size + len(got[1]) <= APP_CACHE:
+                if not console.local and len(got[1]) <= CHUNK * 2 and dock.files_size + len(got[1]) <= APP_CACHE:
                     dock.files[key] = got
                     dock.files_size += len(got[1])
             ctype = got[0]
@@ -860,7 +939,8 @@ def handler(dock, port):
             path = self.path.split("?", 1)[0]
             if path == "/state":
                 console = dock.console
-                state = {"console": dock.ui_dir is not None, "version": VERSION,
+                state = {"console": console is not None and not console.local and dock.ui_dir is not None,
+                         "ready": dock.ui_dir is not None, "version": VERSION, "interface": dock.ui_version,
                          "calls": console.timing() if console else None}
                 return self.reply(200, json.dumps(state).encode(), "application/json")
             if path == "/dock/bridge.js":
@@ -885,6 +965,8 @@ def handler(dock, port):
                 return self.reply(404, b"")
             body = f.read_bytes()
             if rel == "index.html":
+                if dock.updates and dock.console is dock.local:
+                    dock.updates.shown()
                 # The bridge before the interface's own scripts, with the page's key.
                 shim = ('<script>window.maosKey = %s;</script><script src="/dock/bridge.js"></script>'
                         % json.dumps(dock.page_key)).encode()
@@ -903,7 +985,8 @@ def handler(dock, port):
                 got = console.file(rel)
                 if got is None:
                     return self.reply(404, b"")
-                dock.files[rel] = got
+                if not console.local:            # its own are on its disk, and may change
+                    dock.files[rel] = got
             self.reply(200, got[1], got[0])
 
         def events(self):
@@ -941,13 +1024,15 @@ def main():
     key = bytes.fromhex(pathlib.Path(a.key_file).read_text().strip())
     if len(key) < 16:
         sys.exit("the key must be 16 bytes at least")
-    dock = Dock(key)
+    dock = Dock(key, alone=not os.path.exists(os.path.expanduser("~/dock/dock-only")))
     host, port = a.link.rsplit(":", 1)
     threading.Thread(target=dock.serve_link, args=(host, int(port)), daemon=True).start()
     srv = ThreadingHTTPServer(("127.0.0.1", a.page), handler(dock, a.page))
     srv.daemon_threads = True
     dock.pads.start()
     print(f"page: http://127.0.0.1:{a.page}/", flush=True)
+    if dock.local:
+        dock.own()
     srv.serve_forever()
 
 

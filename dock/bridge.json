@@ -133,6 +133,10 @@
    "kind": "console",
    "key": true
   },
+  "isAlone": {
+   "kind": "dock",
+   "key": false
+  },
   "isDocked": {
    "kind": "hand",
    "key": false
@@ -163,6 +167,10 @@
   },
   "leaveDock": {
    "kind": "console",
+   "key": true
+  },
+  "linkServer": {
+   "kind": "dock",
    "key": true
   },
   "listApps": {

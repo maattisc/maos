@@ -151,7 +151,7 @@
       // around it. "Vérifier" looks for both.
       return '<div class="row"><span>Interface</span><span class="row-value">' + M.VERSION + '</span></div>' +
         (bridge && bridge.getShellVersion
-          ? '<div class="row"><span>Base Android</span><span class="row-value">' + M.esc(bridge.getShellVersion()) + '</span></div>'
+          ? '<div class="row"><span>' + (M.place === 'dock' ? 'Système' : 'Base Android') + '</span><span class="row-value">' + M.esc(bridge.getShellVersion()) + '</span></div>'
           : '') +
         (bridge && bridge.checkForUpdate
           // An action is a button, not a grey value (design rules: docs/DECISIONS.md, "Design pass").
@@ -208,8 +208,25 @@
     return '<div class="row"><span>' + label + '</span>' +
       '<button class="pill-btn row-btn" data-action="server-scan">Scanner</button></div>';
   }
+  // The Dock's own console (Dock 0.6.0+) has no camera: the server's address
+  // is typed once, then the TV shows a QR code that opens maOS Admin.
+  var linking = null;                  // {address} asked, then {code, svg}
+  function renderLink() {
+    if (linking && linking.code) {
+      return '<div class="link-ask">' +
+        (linking.svg ? '<img class="link-qr" alt="QR code" src="data:image/svg+xml;base64,' + btoa(linking.svg) + '">'
+          : '<p>' + M.esc(linking.url) + '</p>') +
+        '<div class="link-code">' + M.esc(linking.code) + '</div></div>' +
+        '<button class="pill-btn" data-action="server-link-cancel">Annuler</button>';
+    }
+    return '<label class="field-label" for="server-address">Adresse du serveur</label>' +
+      '<div class="field-with-btn"><input class="text-field" id="server-address" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" value="' +
+        M.esc(M.getGlobal('serverAddress', '')) + '">' +
+      '<button class="pill-btn row-btn" data-action="server-link"' + (linking ? ' disabled' : '') + '>' + (linking ? 'En cours…' : 'Relier') + '</button></div>';
+  }
   function renderServer() {
     var s = serverState();
+    if (M.alone && (linking || !s.linked)) return renderLink();
     if (!s.linked) {
       return '<div class="row"><span>Aucun serveur</span></div>' + scanRow('Relier avec un QR code');
     }
@@ -223,20 +240,27 @@
         '<button class="pill-btn row-btn" data-action="server-backup"' + (s.busy ? ' disabled' : '') + '>Sauvegarder</button></div>' +
       '<div class="row"><span>Récupérer les sauvegardes</span>' +
         '<button class="pill-btn row-btn" data-action="server-restore"' + (s.busy ? ' disabled' : '') + '>Récupérer</button></div>' +
-      scanRow('Changer de serveur');
+      (M.alone ? '' : scanRow('Changer de serveur'));
   }
   // From the shell (Backup.java): a backup or restore started or ended.
   window.maosServerEvent = function (json) {
     var e;
     try { e = JSON.parse(json); } catch (err) { return; }
     // Linked by the server's QR code (Backup.pairAsync).
-    if (e.paired) {
+    if (e.ask) {                       // the server answered: its QR code on the TV
+      if (!linking) return;
+      linking = e.ask;
+    } else if (e.paired) {
+      linking = null;
       M.sfx.installed();
       M.showToast('<span>Console reliée au <b>serveur</b></span>');
     } else if (e.pairError) {
+      linking = null;
       M.haptic(30);
       M.showToast('<span>' + ({
         expired: 'Code <b>expiré</b> ou déjà utilisé',
+        address: 'Adresse <b>incorrecte</b>',
+        old: 'Ce serveur doit être <b>mis à jour</b>',
         wait: 'Trop d\'essais : réessayer dans <b>10 minutes</b>'
       }[e.pairError] || 'Impossible de joindre le <b>serveur</b>') + '</span>');
     }
@@ -462,6 +486,20 @@
       M.sfx.select();
       M.haptic(10);
       bridge.backupNow(window.maosKey);
+    },
+    'server-link': function () {
+      var address = $('server-address').value.trim();
+      if (!address || !bridge.linkServer(window.maosKey, address)) return;
+      M.setGlobal('serverAddress', address);
+      linking = { address: address };
+      document.activeElement && document.activeElement.blur();
+      M.sfx.select();
+      showSection('server');
+    },
+    'server-link-cancel': function () {
+      linking = null;
+      M.sfx.back();
+      showSection('server');
     },
     'server-scan': function () {
       M.sfx.select();
