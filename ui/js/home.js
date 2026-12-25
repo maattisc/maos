@@ -64,14 +64,26 @@
   });
 
   // ----------------------------------------------------- Logos far behind ----
-  // [across (%), size (vh), seconds to rise, already risen (0-1), aside (vh), turn (deg)]
-  var DRIFT = [[4, 17, 70, 0.62, 9, 50], [16, 6, 118, 0.2, -5, -40], [27, 10, 92, 0.85, 6, 70], [38, 23, 60, 0.12, -10, -35],
-    [49, 5, 126, 0.5, 4, 60], [57, 12, 86, 0.33, 8, -60], [67, 7, 110, 0.74, -6, 45], [75, 19, 66, 0.45, 7, 40],
-    [87, 9, 98, 0.05, -7, -70], [94, 14, 78, 0.9, -9, 55]];
-  $('drift').innerHTML = DRIFT.map(function (d, i) {
-    return '<svg class="maos-logo" viewBox="0 0 40 40" style="left:' + d[0] + '%;width:' + d[1] + 'vh;height:' + d[1] + 'vh;opacity:' + (0.03 + d[1] * 0.0018).toFixed(3) +
-      ';animation-duration:' + d[2] + 's;animation-delay:-' + Math.round(d[2] * d[3]) + 's;--aside:' + d[4] + 'vh;--from:' + (i * 37 % 90 - 45) + 'deg;--to:' + (i * 37 % 90 - 45 + d[5]) + 'deg">' +
-      '<circle class="maos-logo-a" cx="20" cy="8" r="6"/><circle cx="8" cy="20" r="6"/><circle cx="32" cy="20" r="6"/><circle cx="20" cy="32" r="6"/></svg>';
+  // [depth, across (%), size (vh), seconds to rise, already risen (0-1), sway (vh), seconds to sway, turn (deg)]
+  var DRIFT = [
+    ['far', 9, 4.5, 170, 0.18, 2, 19, 40], ['far', 23, 3.5, 190, 0.66, 1.5, 23, -50], ['far', 37, 5, 160, 0.42, 2, 17, 35], ['far', 52, 4, 180, 0.88, 1.5, 21, -40],
+    ['far', 66, 5.5, 155, 0.27, 2, 18, 45], ['far', 79, 3.5, 195, 0.55, 1.5, 24, -35], ['far', 93, 4.5, 172, 0.78, 2, 20, 50],
+    ['mid', 4, 10, 112, 0.7, 4, 15, -45], ['mid', 30, 12, 100, 0.12, 5, 14, 55], ['mid', 47, 9, 118, 0.6, 4, 16, -60], ['mid', 71, 13, 96, 0.84, 5, 13, 40], ['mid', 88, 10, 108, 0.36, 4, 15, -50],
+    ['near', 15, 30, 74, 0.45, 8, 18, 30], ['near', 58, 36, 68, 0.05, 9, 20, -28], ['near', 82, 27, 80, 0.62, 7, 17, 34]];
+  var STOPS = { far: [0.3, 0.8], mid: [0.9, 1], near: [0.05, 1] };      // where each dot starts to fade, and is gone (of its radius)
+  var LIGHT = { far: 0.13, mid: 0.075, near: 0.09 };
+  function dot(depth, cls, color) {
+    return '<radialGradient id="drift-' + depth + cls + '"><stop offset="' + STOPS[depth][0] + '" stop-color="' + color + '"/>' +
+      '<stop offset="' + STOPS[depth][1] + '" stop-color="' + color + '" stop-opacity="0"/></radialGradient>';
+  }
+  $('drift').innerHTML = '<svg width="0" height="0" style="position:absolute"><defs>' + Object.keys(STOPS).map(function (k) {
+    return dot(k, 'a', '#1fa8e0') + dot(k, 'b', '#3c4a6b');
+  }).join('') + '</defs></svg>' + DRIFT.map(function (d, i) {
+    var k = d[0], r = k === 'mid' ? 6.2 : 8, b = ' r="' + r + '" fill="url(#drift-' + k + 'b)"/>', from = i * 47 % 90 - 45;
+    return '<div class="drift-rise" style="left:' + d[1] + '%;width:' + d[2] + 'vh;height:' + d[2] + 'vh;opacity:' + LIGHT[k] +
+      ';animation-duration:' + d[3] + 's;animation-delay:-' + Math.round(d[3] * d[4]) + 's">' +
+      '<svg class="maos-logo" viewBox="0 0 40 40" style="--sway:' + d[5] + 'vh;--from:' + from + 'deg;--to:' + (from + d[7]) + 'deg;animation-duration:' + d[6] + 's;animation-delay:-' + (i * 5 % d[6]) + 's">' +
+      '<circle cx="20" cy="8" r="' + r + '" fill="url(#drift-' + k + 'a)" style="opacity:1"/><circle cx="8" cy="20"' + b + '<circle cx="32" cy="20"' + b + '<circle cx="20" cy="32"' + b + '</svg></div>';
   }).join('');
 
   // ------------------------------------------------------------ App view ----
