@@ -117,7 +117,7 @@ to unlock.
 opens), the shell copies the family to `files/members/` (`family.json`,
 `avatars/`), so a linked profile shows its member's picture even without
 Wi-Fi. A console that leaves its server forgets them. In the profile
-editor, the admin links the profile to a member (Membre de la famille); a
+editor, the admin links a profile, their own too, to a member (Membre de la famille); a
 linked profile then picks the picture its member wears (Avatar: their
 photo, the avatars unlocked for them, or the initial), for every console.
 The profiles sent to the server carry their member, so maOS Admin shows

@@ -117,15 +117,20 @@
   // After a restore from the server: its players that this console does not
   // have come back (their saves are under their id). Returns how many.
   M.addServerProfiles = function (list) {
-    var added = 0;
+    var added = 0, linked = false;
     (list || []).forEach(function (p) {
+      if (p && p.admin) {                            // always here: only its member comes back
+        var mine = profiles.filter(function (x) { return x.admin; })[0];
+        if (mine && !mine.member && typeof p.member === 'string') { mine.member = p.member; linked = true; }
+        return;
+      }
       if (!p || p.admin || typeof p.id !== 'string' || typeof p.name !== 'string' || M.profileById(p.id)) return;
       var back = { id: p.id, name: p.name, color: M.PROFILE_COLORS[p.color] ? p.color : 'blue' };
       if (typeof p.member === 'string') back.member = p.member;
       profiles.push(back);
       added++;
     });
-    if (added) { saveProfiles(); profileChanged(); }
+    if (added || linked) { saveProfiles(); profileChanged(); }
     return added;
   };
 
