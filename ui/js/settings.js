@@ -151,7 +151,7 @@
       var paired = c.paired || [];
       var found = c.found || [];
       return (connected.length
-          ? connected.map(function (n) { return '<div class="row"><span>' + M.esc(padName(n)) + '</span><span class="row-value">Connectée</span></div>'; }).join('')
+          ? connected.map(function (n, i) { return '<div class="row"><span>' + M.esc(padName(n)) + '</span><span class="row-value">Joueur ' + Math.min(i + 1, 4) + '</span></div>'; }).join('')
           : '<div class="row"><span class="row-value">Aucune manette connectée</span></div>') +
         '<h2 class="section-title section-gap">Bluetooth</h2>' +
         (paired.length

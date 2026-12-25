@@ -172,15 +172,16 @@
     var frame = $('dockgame-frame');
     if (paused && g.frame) frame.src = g.frame; else if (!paused) frame.removeAttribute('src');
     frame.hidden = !(paused && g.frame);
-    if (g.state === 'loading') $('dockgame-text').textContent = 'Préparation du jeu…' + (g.progress ? ' ' + g.progress + ' %' : '');
+    if (g.state === 'loading') $('dockgame-text').textContent = (g.copy ? 'Premier lancement : copie sur le Dock…' : 'Préparation du jeu…') + (g.progress ? ' ' + g.progress + ' %' : '');
     if (paused) {
       $('dockgame-reload').hidden = !g.has_state;
+      $('dockgame-menu').querySelector('[data-game="save"]').hidden = g.can_save === false;   // it saves by itself (GameCube)
       // As on the console: a short notice, and the menu again from its first choice.
       clearTimeout(savedTimer);
       $('dockgame-saved').hidden = !g.state_saved;
       if (g.state_saved) savedTimer = setTimeout(function () { $('dockgame-saved').hidden = true; }, 2000);
       document.body.classList.add('pad-mode');         // the TV is played with the controller
-      M.padSettle(g.state_saved ? $('dockgame-menu').querySelector('.dockgame-btn') : null);
+      M.padSettle($('dockgame-menu').querySelector('.dockgame-btn'));
     }
     if (g.state === 'ended' && g.error) M.showToast('<span>' + M.esc(g.error) + '</span>');
   };
@@ -292,6 +293,7 @@
   // Android back button (sent by the shell): close what's on top, never leave maOS.
   window.maosBack = function () {
     if (!$('dockgame').hidden) { if (!$('dockgame-menu').hidden) gameMenu('resume'); return; }   // the TV's game
+    if (M.isKeysOpen()) { M.closeKeys(); return; }
     if (M.isUnlockPadOpen()) { M.profilesBack(); return; }   // admin code over the lock: give up
     if (!sleepEl.hidden) { sleepTap(); return; }   // counts as a tap on the lock screen
     if (M.isAppOpen()) { M.closeApp(); return; }

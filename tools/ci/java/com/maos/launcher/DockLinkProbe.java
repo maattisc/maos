@@ -116,10 +116,10 @@ public final class DockLinkProbe {
             // The Dock's shell of this repository, as the APK carries it (assets/dock).
             public byte[] dockShellZip() throws IOException {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
-                try (ZipOutputStream z = new ZipOutputStream(out)) {
-                    for (String n : new String[] { "maos-dock.py", "maos-play.py", "bridge.js", "bridge.json", "maos-dock.service" }) {
-                        z.putNextEntry(new ZipEntry(n));
-                        z.write(Files.readAllBytes(root.resolve("dock").resolve(n)));
+                try (ZipOutputStream z = new ZipOutputStream(out); java.util.stream.Stream<Path> files = Files.list(root.resolve("dock"))) {
+                    for (Path f : (Iterable<Path>) files.filter(p -> p.getFileName().toString().matches("[a-z0-9][a-z0-9.-]*\\.(py|js|json|service)")).sorted()::iterator) {
+                        z.putNextEntry(new ZipEntry(f.getFileName().toString()));
+                        z.write(Files.readAllBytes(f));
                         z.closeEntry();
                     }
                 }

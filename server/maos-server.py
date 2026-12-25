@@ -99,7 +99,7 @@ VERSION = 26                       # maos-server update and the web page compare
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
-MAX_PACKAGE = 512 * 1024 * 1024    # a DS game is up to 512 MB (a Mega Drive game: 4 MB)
+MAX_PACKAGE = 1536 * 1024 * 1024   # a GameCube disc is up to 1.4 GB (a DS game: 512 MB)
 PACKAGE = re.compile(r"^([a-z0-9][a-z0-9-]{0,63})\.(mgame|mapp)$")
 CONSOLE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 # Same rule as the console's own file names (Games.safeName).
@@ -363,10 +363,12 @@ PLATFORMS = {
     ".sms": ("sms", "Sega - Master System - Mark III"),
     ".gg": ("gg", "Sega - Game Gear"),
     ".nds": ("nds", "Nintendo - Nintendo DS"),
+    ".rvz": ("gc", "Nintendo - GameCube"),           # a disc, compressed (Dolphin's format)
+    ".iso": ("gc", "Nintendo - GameCube"),
 }
 DATABASE = os.environ.get("MAOS_DATABASE", "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat")
 THUMBNAILS = os.environ.get("MAOS_THUMBNAILS", "https://raw.githubusercontent.com/libretro-thumbnails")
-MAX_ROM = 512 * 1024 * 1024
+MAX_ROM = MAX_PACKAGE
 
 
 def fetch(url, timeout=30):
@@ -431,6 +433,31 @@ def dat_field(block, field):
     return None if not m else (m.group(1) if m.group(1) is not None else m.group(2))
 
 
+DISC_REGIONS = {"E": "USA", "J": "Japan", "P": "Europe", "F": "France", "D": "Germany", "S": "Spain", "I": "Italy", "K": "Korea"}
+
+
+def disc_id(head, ext):
+    """A GameCube disc's own number ("GM4P"), from the start of its file; None: not one."""
+    if ext == ".rvz":
+        if head[:4] != b"RVZ\x01":
+            return None
+        head = head[0x58:]                               # the disc's first 128 bytes, kept as they are
+    if head[0x1C:0x20] != b"\xc2\x33\x9f\x3d" or not re.match(rb"[A-Z0-9]{4}", head[:4]):
+        return None
+    return head[:4].decode("ascii")
+
+
+def disc_title(text, number):
+    """The disc's exact title in the Redump list, by its number: that of its region first."""
+    names = []
+    for m in re.finditer(r'(?m)^\tserial "[^"]*-%s-[^"]*"' % re.escape(number), text):
+        name = dat_field(text[text.rfind("game (", 0, m.start()):m.start()], "name")
+        if name and name not in names:
+            names.append(name)
+    region = "(" + DISC_REGIONS.get(number[3], "?")
+    return next((n for n in names if region in n), names[0] if names else None)
+
+
 def crc32_of(src, skip=0):
     """CRC32 of a game's bytes, or of a file read in chunks (never whole in memory), from byte skip."""
     if isinstance(src, (bytes, bytearray)):
@@ -447,7 +474,7 @@ def wrap_rom(src, filename, pid=None, name=None, title=None, cover=None, log=pri
     """A bare game (or a zip holding one) as a .mgame: (file name, package, game.json).
     src: the game's bytes or a file's path; out: a path to write the package to
     (then package is None), else the package is returned as bytes. With paths,
-    the game is streamed: a 512 MB DS game never sits in memory."""
+    the game is streamed: a GameCube disc never sits in memory."""
     import io
     from urllib.parse import quote
     unpacked = None
@@ -480,12 +507,12 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
         raise ValueError("%s: not a game file maOS knows (%s)" % (filename, " ".join(sorted(PLATFORMS))))
     size = len(src) if isinstance(src, (bytes, bytearray)) else os.path.getsize(src)
     if isinstance(src, (bytes, bytearray)):
-        head = bytes(src[:16])
+        head = bytes(src[:256])
     else:
         with open(src, "rb") as f:
-            head = f.read(16)
+            head = f.read(256)
     if not size or size > MAX_ROM:
-        raise ValueError("empty, or too big (512 MB at most)")
+        raise ValueError("empty, or too big (1.5 GB at most)")
     platform, system = PLATFORMS[ext]
     if ext in (".gen", ".bin"):
         ext = ".md"
@@ -493,13 +520,19 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
     if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
         raise ValueError("the id must be lowercase letters, digits and dashes (got '%s')" % pid)
 
-    crcs = [crc32_of(src)]
+    disc = disc_id(head, ext) if platform == "gc" else None
+    if platform == "gc" and not disc:
+        raise ValueError("%s: not a GameCube disc" % filename)
+    crcs = [] if disc else [crc32_of(src)]
     if ext == ".nes" and size > 16 and head[:3] == b"NES":       # the 16-byte header the database may leave out
         crcs.append(crc32_of(src, 16))
     if ext in (".sfc", ".smc") and size % 1024 == 512:           # a copier's 512-byte header, likewise
         crcs.append(crc32_of(src, 512))
-    log("Looking for the game (CRC32 %s)" % " / ".join(crcs))
-    db_title = dat_field(dat_block(database("no-intro", system, log), crcs), "name")
+    log("Looking for the game (%s)" % (disc or "CRC32 " + " / ".join(crcs)))
+    if disc:                                                     # compressed: no checksum of the disc, but its number
+        db_title = disc_title(database("redump", system, log), disc)
+    else:
+        db_title = dat_field(dat_block(database("no-intro", system, log), crcs), "name")
     if db_title:
         log("  recognised: " + db_title)
     elif title:
@@ -519,7 +552,7 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
         return v
 
     info = {"format": 1, "id": pid, "name": None, "platform": platform, "rom": pid + ext}
-    if db_title:
+    if db_title and not disc:                                    # these lists have no GameCube
         year, users = info_field("releaseyear", "releaseyear"), info_field("maxusers", "users")
         if year:
             info["year"] = year
@@ -538,14 +571,18 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
         log("  box art: your own")
     if db_title:
         repo = system.replace(" ", "_")
-        thumb = re.sub(r'[&*/:`<>?\\|"]', "_", db_title) + ".png"         # libretro-thumbnails' rule for names
+        thumbs = [re.sub(r'[&*/:`<>?\\|"]', "_", db_title) + ".png"]      # libretro-thumbnails' rule for names
+        if "(Europe, Australia)" in db_title:                    # its pictures are often under the older name
+            thumbs.append(thumbs[0].replace("(Europe, Australia)", "(Europe)"))
         for entry, folder, what in (("cover.png", "Named_Boxarts", "box art"), ("title.png", "Named_Titles", "title screen"),
                                     ("snap.png", "Named_Snaps", "screenshot")):
             if entry in pictures:
                 continue
-            png = fetch("%s/%s/master/%s/%s" % (THUMBNAILS, quote(repo), folder, quote(thumb)))
-            if png and png[:8] == b"\x89PNG\r\n\x1a\n":
-                pictures[entry] = png
+            for thumb in thumbs:
+                png = fetch("%s/%s/master/%s/%s" % (THUMBNAILS, quote(repo), folder, quote(thumb)))
+                if png and png[:8] == b"\x89PNG\r\n\x1a\n":
+                    pictures[entry] = png
+                    break
             log("  %s: %s" % (what, "found" if entry in pictures else "none"))
     if "cover.png" not in pictures and "title.png" in pictures:       # the title screen stands in for the box art
         pictures["cover.png"] = pictures["title.png"]
@@ -557,7 +594,8 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
         if isinstance(src, (bytes, bytearray)):
             z.writestr(info["rom"], src)
         else:
-            z.write(src, info["rom"])                    # streamed from the file
+            # Streamed from the file; a disc already compressed goes as it is.
+            z.write(src, info["rom"], zipfile.ZIP_STORED if ext == ".rvz" else None)
         for k, v in pictures.items():
             z.writestr(k, v)
     return pid + ".mgame", (None if out else target.getvalue()), info
@@ -1394,7 +1432,7 @@ class AdminHandler(Handler):
             n = -1
         if n <= 0 or n > MAX_PACKAGE:
             self.close_connection = True
-            return self.fail(413, "too big (512 MB at most) or empty")
+            return self.fail(413, "too big (1.5 GB at most) or empty")
         os.makedirs(library_dir(), exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=library_dir(), prefix=".up-")
         try:
@@ -2846,7 +2884,7 @@ def cmd_library_add(args):
         else:
             filename = args.filename or os.path.basename(src)
         if os.path.getsize(src) > MAX_PACKAGE:
-            sys.exit("Too big (512 MB at most).")
+            sys.exit("Too big (1.5 GB at most).")
         cover = None
         if args.cover:
             with open(args.cover, "rb") as f:
@@ -3076,7 +3114,7 @@ def main():
     u.set_defaults(fn=cmd_undelete)
     lib = sub.add_parser("library", help="the family's games and apps").add_subparsers(dest="what", required=True)
     lib.add_parser("list", help="what every console sees under \"Sur le serveur\"").set_defaults(fn=cmd_library_list)
-    la = lib.add_parser("add", help="a package (.mgame, .mapp) or a game file (.nes .gb .gbc .gba .sfc .smc .md .sms .gg .nds, or a zip)")
+    la = lib.add_parser("add", help="a package (.mgame, .mapp) or a game file (.nes .gb .gbc .gba .sfc .smc .md .sms .gg .nds .rvz .iso, or a zip)")
     la.add_argument("file", help="the file, or - for stdin (with --filename)")
     la.add_argument("--filename", help="its name, when it comes from stdin")
     la.add_argument("--id", help="a game's id (lowercase, digits, -); default: from the file name")

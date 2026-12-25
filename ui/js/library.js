@@ -459,7 +459,8 @@
   function panel(app) {
     var on = M.isInstalled(app.id);
     var busy = installing[app.id] != null;
-    var details = meta('Année', app.year) + meta('Joueurs', app.players);
+    var details = meta('Année', app.year) + meta('Joueurs', app.players) +
+      (app.dock ? '<span class="panel-dock"><b>Jouable sur Dock</b></span>' : '');
     return '<span class="panel-hint">' + MENU_ICON + 'Options</span>' +
       '<div class="panel-head">' + cover(app, 'panel-cover') +
         '<div class="panel-title">' +

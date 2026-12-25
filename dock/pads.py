@@ -1,0 +1,266 @@
+"""maOS on the Dock: the controllers linked to the Dock itself (docs/CONTROLLERS.md).
+
+A DualShock paired with the Dock, a controller plugged into it: read here
+(/dev/input), kept for maOS alone, and said in the very words the console uses
+for its own (maosPad in the menus, maosAppPad and maosAppAxes in a game). So
+every controller does the same everywhere, wherever it is linked. The
+console's are the first players, the Dock's come after.
+"""
+import array
+import fcntl
+import json
+import os
+import re
+import select
+import struct
+import threading
+import time
+
+EVENT = struct.Struct("llHHi")
+GRAB = 0x40044590                          # EVIOCGRAB
+EV_KEY, EV_ABS = 1, 3
+SONY, NINTENDO = 0x054C, 0x057E
+KEYS = {0x130: "south", 0x131: "east", 0x133: "north", 0x134: "west", 0x136: "l1", 0x137: "r1",
+        0x138: "l2", 0x139: "r2", 0x13A: "select", 0x13B: "start", 0x13C: "home", 0x13D: "l3", 0x13E: "r3",
+        0x220: "up", 0x221: "down", 0x222: "left", 0x223: "right"}
+WORDS = {"south": "ok", "east": "back", "start": "menu", "l1": "prev", "r1": "next"}   # Pads.menuWord
+WAYS = ("up", "down", "left", "right")
+FIRST, NEXT = 0.3, 0.09                    # a way held repeats, as on the console
+
+
+def found():
+    """The controllers here: {event path: (name, vendor, address)}."""
+    out = {}
+    try:
+        with open("/proc/bus/input/devices", encoding="utf-8", errors="replace") as f:
+            blocks = f.read().split("\n\n")
+    except OSError:
+        return out
+    for b in blocks:
+        h = re.search(r"^H: Handlers=.*$", b, re.M)
+        if not h or not re.search(r"\bjs\d+", h.group(0)):
+            continue
+        event = re.search(r"\bevent\d+", h.group(0))
+        name = re.search(r'^N: Name="(.*)"', b, re.M)
+        vendor = re.search(r"Vendor=([0-9a-fA-F]+)", b)
+        uniq = re.search(r"^U: Uniq=(\S*)", b, re.M)
+        if event and name and "Motion Sensors" not in name.group(1):
+            out["/dev/input/" + event.group(0)] = (name.group(1), int(vendor.group(1), 16) if vendor else 0,
+                                                   uniq.group(1).upper() if uniq else "")
+    return out
+
+
+def ranges(fd):
+    """Each axis's (least, most)."""
+    out = {}
+    for a in range(0x12):
+        buf = array.array("i", [0] * 6)
+        try:
+            fcntl.ioctl(fd, 0x80184540 + a, buf)          # EVIOCGABS
+        except OSError:
+            continue
+        if buf[2] > buf[1]:
+            out[a] = (buf[1], buf[2])
+    return out
+
+
+class Pad:
+    """One controller: its buttons and sticks, as the console names them."""
+
+    def __init__(self, fd, name, vendor, address, axes):
+        self.fd, self.name, self.address, self.ranges = fd, name, address, axes
+        self.keys = dict(KEYS)
+        if vendor not in (SONY, NINTENDO):               # Xbox and most: X at the left, Y at the top
+            self.keys[0x133], self.keys[0x134] = "west", "north"
+        if 9 in axes and 10 in axes:                     # the gas and the brake: Bluetooth Xbox pads
+            self.right, self.triggers = (2, 5), (10, 9)
+        elif 3 in axes and 4 in axes:
+            self.right, self.triggers = (3, 4), (2, 5)
+        else:
+            self.right, self.triggers = (2, 5), (None, None)
+        self.raw = {}
+        self.down = set()                                # its buttons, and the triggers pulled
+        self.told = set()                                # what the game was told is down
+        self.axes = self.sent = (0,) * 6
+        self.way, self.again = None, 0.0
+
+    def stick(self, a):
+        if a not in self.ranges or a not in self.raw:
+            return 0
+        lo, hi = self.ranges[a]
+        v = round((self.raw[a] - lo) * 200 / (hi - lo)) - 100
+        return 0 if abs(v) < 4 else v
+
+    def trigger(self, a):
+        if a not in self.ranges or a not in self.raw:
+            return 0
+        lo, hi = self.ranges[a]
+        v = round((self.raw[a] - lo) * 100 / (hi - lo))
+        return 0 if v < 4 else v
+
+    def take(self, data):
+        """Raw events in; the buttons just pressed out, in order."""
+        pressed = []
+        for i in range(0, len(data) - EVENT.size + 1, EVENT.size):
+            _, _, kind, code, value = EVENT.unpack_from(data, i)
+            if kind == EV_KEY and code in self.keys and value != 2:
+                b = self.keys[code]
+                if value:
+                    self.down.add(b)
+                    pressed.append(b)
+                else:
+                    self.down.discard(b)
+            elif kind == EV_ABS:
+                self.raw[code] = value
+        self.axes = (self.stick(0), self.stick(1), self.stick(self.right[0]), self.stick(self.right[1]),
+                     self.trigger(self.triggers[0]), self.trigger(self.triggers[1]))
+        return pressed
+
+    def cross(self):
+        x, y = self.raw.get(0x10, 0), self.raw.get(0x11, 0)
+        out = {w for w in WAYS if w in self.down}
+        if x:
+            out.add("left" if x < 0 else "right")
+        if y:
+            out.add("up" if y < 0 else "down")
+        return out
+
+    def held(self):
+        """All that is down for a game: the left stick is also the cross, a pulled trigger its button."""
+        x, y = self.axes[0], self.axes[1]
+        out = (self.down - {"home"}) | self.cross()
+        for on, w in ((x < -50, "left"), (x > 50, "right"), (y < -50, "up"), (y > 50, "down"),
+                      (self.axes[4] > 50, "l2"), (self.axes[5] > 50, "r2")):
+            if on:
+                out.add(w)
+        return out
+
+    def menu_way(self):
+        """The way in the menus: the cross, else the stick (Pads.Repeater.way)."""
+        for w in WAYS:
+            if w in self.cross():
+                return w
+        x, y = self.axes[0], self.axes[1]
+        along = {"up": -y, "down": y, "left": -x, "right": x}.get(self.way, 0)
+        across = abs(x) if self.way in ("up", "down") else abs(y)
+        if self.way and along > 35 and across < along + 20:
+            return self.way
+        if max(abs(x), abs(y)) < 55:
+            return None
+        if abs(y) > abs(x):
+            return "up" if y < 0 else "down"
+        return "left" if x < 0 else "right"
+
+
+class Pads:
+    def __init__(self, dock):
+        self.dock = dock
+        self.pads = {}                     # by event path, in the order they came
+        self.first = 0                     # how many players the console has
+        self.gaming = False
+
+    def start(self):
+        threading.Thread(target=self.loop, daemon=True).start()
+
+    def names(self):
+        return [p.name for p in list(self.pads.values())]
+
+    def count(self, console_pads):
+        """The console's controllers changed; during a game everyone keeps their place."""
+        game = self.dock.game
+        if not game or game.done:
+            self.first = console_pads
+
+    def loop(self):
+        looked = 0.0
+        while True:
+            now = time.monotonic()
+            if now - looked > 2:
+                looked = now
+                self.look()
+            due = [p.again for p in self.pads.values() if p.way and not self.gaming]
+            wait = max(0.0, min([looked + 2] + due) - now)
+            by_fd = {p.fd: (path, p) for path, p in self.pads.items()}
+            try:
+                ready = select.select(list(by_fd), [], [], wait)[0]
+            except (OSError, ValueError):
+                ready = list(by_fd)
+            for fd in ready:
+                path, p = by_fd[fd]
+                try:
+                    data = os.read(fd, EVENT.size * 64)
+                except BlockingIOError:
+                    continue
+                except OSError:                          # switched off, out of reach
+                    self.gone(path)
+                    continue
+                self.said(p, p.take(data))
+            self.repeat()
+
+    def look(self):
+        for path, (name, vendor, address) in found().items():
+            if path in self.pads:
+                continue
+            try:
+                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            except OSError:
+                continue                                 # not ours to read (yet)
+            try:
+                fcntl.ioctl(fd, GRAB, 1)                 # for maOS alone: no app sees it twice
+            except OSError:
+                os.close(fd)
+                continue
+            self.pads[path] = Pad(fd, name, vendor, address, ranges(fd))
+            print("controller: one more", flush=True)
+            self.tell("connected", name)
+
+    def gone(self, path):
+        p = self.pads[path]
+        p.down, p.raw, p.axes = set(), {}, (0,) * 6
+        self.said(p, [])                                 # nothing stays pushed
+        del self.pads[path]
+        os.close(p.fd)
+        print("controller: one less", flush=True)
+        self.tell("disconnected", p.name)
+
+    def tell(self, state, name):
+        self.dock.to_pages("maosControllerEvent", [json.dumps({"state": state, "name": name})])
+
+    def player(self, p):
+        return min(3, self.first + list(self.pads.values()).index(p))
+
+    def said(self, p, pressed):
+        self.gaming = self.dock.in_game()
+        if "home" in pressed:
+            self.dock.console_event("maosPad", ["home"])
+            return
+        if self.gaming:
+            player, held = self.player(p), p.held()
+            if p.axes != p.sent:
+                p.sent = p.axes
+                self.dock.console_event("maosAppAxes", [player, *p.axes])
+            for b in sorted(p.told - held):
+                self.dock.console_event("maosAppPad", [player, b, False])
+            for b in sorted(held - p.told):
+                self.dock.console_event("maosAppPad", [player, b, True])
+            p.told, p.way = held, None
+            return
+        p.told, p.sent = set(), None
+        for b in pressed:
+            if b in WORDS:
+                self.dock.console_event("maosPad", [WORDS[b]])
+        way = p.menu_way()
+        if way != p.way:
+            p.way, p.again = way, time.monotonic() + FIRST
+            if way:
+                self.dock.console_event("maosPad", [way])
+
+    def repeat(self):
+        now = time.monotonic()
+        for p in list(self.pads.values()):
+            if p.way and now >= p.again:
+                if self.dock.in_game():
+                    p.way = None
+                    continue
+                p.again = now + NEXT
+                self.dock.console_event("maosPad", [p.way])

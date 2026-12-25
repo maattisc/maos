@@ -201,9 +201,8 @@ A game started on the TV (`playGame`, answered by the Dock):
 5. **At the end**, the TV is back on maOS and the temporary folder is gone:
    the Dock keeps nothing of the game.
 
-- **Leaving mid-game** (the console taken away): the game ends; what the
-  game saved in the last 30 s, and a pause menu's save not yet made, are
-  lost. The console's saves are as they were last given back.
+- **Leaving mid-game** (the console taken away): the game ends; what it
+  saved last is kept on the Dock and given at the next link ("Saves", below).
 - Names are checked on both sides (`Games.safeName`); the console answers
   only for its games, its saves and the Dock's cores, never another file.
 - **New in the bridge**: the kind **dock** (the Dock's shell only):
@@ -217,6 +216,42 @@ A game started on the TV (`playGame`, answered by the Dock):
 - **To check on the Kubb**: the player's window over the kiosk's, and the
   page back in front when it hides (its compositor: cage shows the newest
   window; another may be needed).
+
+### Saves (Dock 0.5.7, `dock/saves.py`)
+
+No save is lost, and none is put over a newer one:
+
+- A save the console was not there to take is kept on the Dock
+  (`~/.local/share/maos-dock/owed`) with the mark (SHA-256) of the console's
+  save it grew from. At the next link it is given **only if the console still
+  has that very save**. Played on the console meanwhile: the console's stays,
+  the Dock's is put aside (`.../kept`), never erased.
+- A save the console **cannot read** is not "no save": the game does not
+  start, rather than start from nothing and write over it.
+- Written whole or not at all, on both sides (a temporary file, synced, then
+  renamed).
+- What may still be lost: the last seconds, if the power goes before the game
+  or the emulator has written its save.
+- Checked by `tools/ci/dock-saves-test.py`, which provokes each case.
+
+## GameCube (Dock 0.5.7; the console 0.4.86, UI 0.9.99, server 26)
+
+A GameCube game (`.rvz`, `.iso`) is in the Bibliothèque like any other, on the
+server, then installed on the console, marked **"Jouable sur Dock"**: the
+phone is too slow for it. On the TV, the Dock plays it in Dolphin (`dolphin-emu`,
+from Debian: `sudo apt install dolphin-emu`), by `dock/dolphin.py`.
+
+- **The game**: a disc is up to 1.4 GB, the direct network gives about 4 MB/s
+  (measured, 2.4 GHz). The first launch copies it to the Dock, saying how far;
+  Home stops the copy, which goes on from there next time. The copy stays
+  (rule 2 allows a game) as long as the console has the game.
+- **The save**: the profile's memory card, on the console as `<game>.srm`: a
+  zip of its `.gci` files. In Dolphin only for the time of the game; sent
+  back within seconds of each time the game writes on it. A Dock stopped
+  mid-game finds it again at its next start.
+- **The controllers** (`dock/pads.py`): one named pipe each, up to four.
+- **The pause menu**: Dolphin is stopped where it is and its window put away
+  (`dock/xwindow.py`). No save states: the game's own saves only.
 
 ## The player (built: step 5, first part; Dock 0.3.0)
 

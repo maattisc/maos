@@ -20,7 +20,7 @@ digits and dashes. Both kinds are made in one folder, `packages/` (git-ignored);
 | Entry        | What                                                              |
 |--------------|-------------------------------------------------------------------|
 | `game.json`  | the game's info (below), required                                 |
-| `<id>.<ext>` | the game itself: `.nes`, `.gb`, `.gbc`, `.gba`, `.sfc`, `.smc`, `.md`, `.sms`, `.gg`, `.nds`; required |
+| `<id>.<ext>` | the game itself: `.nes`, `.gb`, `.gbc`, `.gba`, `.sfc`, `.smc`, `.md`, `.sms`, `.gg`, `.nds`, `.rvz` and `.iso` (GameCube, on the Dock only); required |
 | `cover.png`  | its box art (jaquette); the title screen when there is no box art |
 | `title.png`  | its title screen (optional)                                       |
 | `snap.png`   | a screenshot (optional)                                           |

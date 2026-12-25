@@ -16,7 +16,7 @@ import { HOWTO, readForInstall, installProblem, installSteps, removeSteps } from
 
 const PKG = 'com.maos.launcher';
 const FILES = '/sdcard/Android/data/com.maos.launcher/files';
-const GAME_EXT = ['nes', 'gb', 'gbc', 'gba', 'sfc', 'smc', 'md', 'bin', 'gen', 'sms', 'gg', 'nds'];
+const GAME_EXT = ['nes', 'gb', 'gbc', 'gba', 'sfc', 'smc', 'md', 'bin', 'gen', 'sms', 'gg', 'nds', 'rvz', 'iso'];
 
 const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

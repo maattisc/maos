@@ -130,7 +130,7 @@
   function familyRows() {
     var members = M.family().members;
     var html = '';
-    if (members.length && adminUnlocked() && !editing.admin) {
+    if (members.length && adminUnlocked()) {
       var linked = M.memberById(editing.member);
       html += '<span class="field-label">Membre de la famille' + (linked ? ' : ' + M.esc(linked.name) : '') + '</span>' +
         '<div class="member-choices">' +

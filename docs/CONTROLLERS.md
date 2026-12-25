@@ -164,3 +164,19 @@ Part of the GameSir G8 Galileo work and moving around maOS.
   Bluetooth search, pair, forget (`removeBond`, a hidden Android method).
 - `android/.../GameActivity.java`, `MainActivity.java`: where the input goes.
 - `ui/js/pad.js`, `ui/js/settings.js` (section "Manettes").
+
+## Linked to the Dock
+
+A controller may be linked to the console or to the Dock itself (Bluetooth or
+USB): it does the same. `dock/pads.py` reads the Dock's own in `/dev/input`,
+takes them for maOS alone, and sends the events above. Players: the console's
+controllers first, then the Dock's; during a game everyone keeps their place.
+Paramètres › Manettes on the TV lists them all. Pairing there pairs with the
+console; with the Dock, by hand for now (`bluetoothctl`).
+
+## Writing
+
+A text field (a player's name, a code, the Wi-Fi's password) takes the ring
+like a button. OK on it opens maOS's own keyboard (`ui/js/keys.js`), on the
+console and on the TV: Android's only answers a finger. Back, or its OK,
+closes it; what is written stays.

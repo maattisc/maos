@@ -17,13 +17,14 @@
   var M = window.maos;
   var $ = M.$;
   var current = null;                  // the element with the ring
-  var FOCUSABLE = 'button, [data-action], [data-select], input[type="range"], .row-button';
+  var FOCUSABLE = 'button, [data-action], [data-select], input[type="range"], .text-field, .row-button';
 
   // What is on top now: where the ring may go.
   function open(page) { return page.isOpen !== undefined ? page.isOpen : !page.hidden; }   // closing counts as closed
   function layer() {
     // A game on the TV: its pause menu, else the game has every button.
     if (!$('dockgame').hidden) return $('dockgame-menu').hidden ? null : $('dockgame');
+    if (M.isKeysOpen()) return $('keys');
     if (M.isUnlockPadOpen()) return $('profiles');   // the admin's code, over the lock screen
     if (!$('sleep').hidden) return $('sleep');
     if (M.isAppOpen()) return null;     // an app's own page: only back and home
@@ -255,6 +256,7 @@
         if (!root) break;
         if (!current || !inLayer(current, root) || !visible(current)) { ring(start(root)); break; }
         if (current.matches('.lib-card') && !M.isInstalled(current.dataset.select)) { toPanel(); break; }   // to its Installer
+        if (current.matches('.text-field')) { M.openKeys(current); break; }
         current.click();
         settleSoon();
         break;
@@ -300,7 +302,8 @@
   }).observe($('toast'), { attributes: true, attributeFilter: ['hidden'] });
 
   // A finger on the screen: the ring goes away until the controller is used again.
-  document.addEventListener('pointerdown', function () {
+  document.addEventListener('pointerdown', function (e) {
+    if (M.isKeysOpen()) { if ($('keys').contains(e.target)) return; M.closeKeys(); }   // its keys answer a finger too
     document.body.classList.remove('pad-mode');
     if (current) current.classList.remove('pad-focus');
     current = null;

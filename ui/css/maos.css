@@ -170,6 +170,25 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .home.ready { opacity: 1; }
 
+/* Far behind the home, maOS's logo in several sizes, rising slowly (home.js).
+   Small is far: paler and slower. Only transforms, which the GPU moves alone;
+   still while something covers the home (a page, an app, a game, the lock). */
+.home { position: relative; isolation: isolate; }
+.drift { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.drift .maos-logo {
+  position: absolute;
+  top: 0;
+  overflow: visible;
+  will-change: transform;
+  animation: drift linear infinite;
+}
+@keyframes drift {
+  from { transform: translate3d(0, 105vh, 0) rotate(var(--from)); }
+  to { transform: translate3d(var(--aside), -30vh, 0) rotate(var(--to)); }
+}
+body:has(.page:not([hidden]), .app-view:not([hidden]), .sleep:not([hidden]), .dockgame:not([hidden]), .docked:not([hidden])) .drift .maos-logo { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .drift { display: none; } }
+
 /* Top bar: avatar on the left margin, status on the right margin, and a
    hairline below that runs from edge to edge. */
 .topbar {
@@ -1206,6 +1225,38 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   user-select: text;
 }
 .text-field:focus { border-color: var(--accent); }
+/* Writing with a controller (keys.js): over the bottom, the page still seen above. */
+.keys {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 47;                         /* above every page, under the notices */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--s2) var(--s4) var(--s3);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.keys-text { display: flex; align-items: baseline; width: 112vh; height: 7vh; margin-bottom: 1vh; white-space: nowrap; overflow: hidden; }
+.keys-text span { margin-right: var(--s2); color: var(--text-3); font-size: var(--fs-s); }
+.keys-text b { font-size: var(--fs-l); font-weight: 500; }
+.keys-row { display: flex; width: 112vh; margin-top: 1.4vh; }
+.key {
+  flex: 1 1 0;
+  height: 7.8vh;
+  margin-right: 1.4vh;
+  border: 1px solid var(--line-strong);
+  border-radius: 1.8vh;
+  background: var(--surface);
+  font-size: var(--fs-m);
+  font-weight: 500;
+}
+.key:last-child { margin-right: 0; }
+.key.word { flex-grow: 1.6; font-size: var(--fs-s); }
+.key.space { flex-grow: 3; }
+.key.on { background: var(--surface-2); border-color: var(--accent); }
+.key.done { border-color: transparent; background: var(--accent); color: #fff; }
+.pad-mode .key.pad-focus { outline-offset: calc(1 * var(--px)); }
 .text-field::placeholder { color: var(--text-3); }
 .swatches { display: flex; margin-bottom: var(--s5); padding: var(--s2) 0 0 6px; }   /* padding: room for the ring */
 .swatch {

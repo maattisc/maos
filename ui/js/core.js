@@ -117,15 +117,20 @@
   // After a restore from the server: its players that this console does not
   // have come back (their saves are under their id). Returns how many.
   M.addServerProfiles = function (list) {
-    var added = 0;
+    var added = 0, linked = false;
     (list || []).forEach(function (p) {
+      if (p && p.admin) {                            // always here: only its member comes back
+        var mine = profiles.filter(function (x) { return x.admin; })[0];
+        if (mine && !mine.member && typeof p.member === 'string') { mine.member = p.member; linked = true; }
+        return;
+      }
       if (!p || p.admin || typeof p.id !== 'string' || typeof p.name !== 'string' || M.profileById(p.id)) return;
       var back = { id: p.id, name: p.name, color: M.PROFILE_COLORS[p.color] ? p.color : 'blue' };
       if (typeof p.member === 'string') back.member = p.member;
       profiles.push(back);
       added++;
     });
-    if (added) { saveProfiles(); profileChanged(); }
+    if (added || linked) { saveProfiles(); profileChanged(); }
     return added;
   };
 
@@ -522,6 +527,10 @@
     sms: { name: 'Master System', core: 'genesis_plus_gx', colors: ['#ff8a8a', '#d93a4a'] },
     gg: { name: 'Game Gear', core: 'genesis_plus_gx', colors: ['#7fd3a8', '#2e9e6e'] },
     nds: { name: 'Nintendo DS', core: 'melondsds', colors: ['#b8c2d4', '#6c7a94'] },
+    // dock: played on the TV only (dock/dolphin.py), this console is too slow for it.
+    gc: { name: 'GameCube', core: 'dolphin', dock: true, colors: ['#8f86e0', '#5a4fb5'] },
+    rvz: { name: 'GameCube', core: 'dolphin', dock: true, colors: ['#8f86e0', '#5a4fb5'] },
+    iso: { name: 'GameCube', core: 'dolphin', dock: true, colors: ['#8f86e0', '#5a4fb5'] },
   };
   // A cartridge, for games without box art.
   var CARTRIDGE = '<svg viewBox="0 0 40 40" fill="none"><path d="M6 4a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="white" opacity=".95"/><rect x="11" y="6" width="18" height="14" rx="2.5" fill="currentColor" opacity=".35"/><path d="M12 31h16" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".35"/></svg>';
@@ -614,7 +623,7 @@
         .map(function (k) { return base + '.' + k + '.png'; });
       return { id: id, name: info.name || pkg.name || prettyName(base), category: p.name, size: sizeLabel(f.size || 0),
         year: pkg.year, players: pkg.players,
-        library: true, open: 'game', game: { core: p.core, rom: f.file },
+        library: true, open: 'game', game: { core: p.core, rom: f.file }, dock: p.dock,
         art: base + '.png', artPosition: info.artPosition || pkg.artPosition, shots: shots,
         colors: p.colors, icon: CARTRIDGE.replace(/currentColor/g, p.colors[1]) };
     }).filter(Boolean);

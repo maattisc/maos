@@ -52,18 +52,21 @@ def call(method, url, body=None, headers=None):
 
 
 def package(pid="tetris", name="Tetris", kind="game", rom="t.gb", extra=None, cover=False):
+    def put(z, file, data):
+        z.writestr(zipfile.ZipInfo(file), data)      # its own fixed date: the same package, the same bytes
+
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         info = {"id": pid, "name": name}
         if kind == "game":
             info.update({"rom": rom, "platform": "gb", "year": "1989"})
-            z.writestr(rom, b"x" * 64)
+            put(z, rom, b"x" * 64)
         else:
             info["url"] = "https://example.org/"
         info.update(extra or {})
-        z.writestr("game.json" if kind == "game" else "app.json", json.dumps(info))
+        put(z, "game.json" if kind == "game" else "app.json", json.dumps(info))
         if cover:
-            z.writestr("cover.png", m.maos_icon(8, False))
+            put(z, "cover.png", m.maos_icon(8, False))
     return b.getvalue()
 
 
@@ -468,6 +471,34 @@ class LibraryTest(ServerCase):
         file, _, _ = m.wrap_rom(zipped, "jeu.zip", log=lambda x: None, out=out)
         self.assertEqual(file, "mon-jeu.mgame")
         self.assertEqual(sorted(os.listdir(d)), ["Mon Jeu.sfc", "jeu.zip", "out.mgame"])   # nothing left behind
+
+    def test_a_gamecube_disc(self):
+        """Known by its number, in the disc's own first bytes; its title from the Redump list."""
+        disc = (b"GTST01" + b"\0" * 22 + b"\xc2\x33\x9f\x3d" + b"A TEST").ljust(128, b"\0")
+        rvz = b"RVZ\x01" + b"\0" * 0x54 + disc + os.urandom(4096)
+        cache = os.path.join(m.DATA, "cache")
+        os.makedirs(cache, exist_ok=True)
+        with open(os.path.join(cache, "redump - Nintendo - GameCube.dat"), "w") as f:
+            for region, serial in (("Korea", "GTSE-KOR"), ("USA", "GTSE-USA"), ("Europe, Australia", "GTST-EUR")):
+                f.write('game (\n\tname "Test, The (%s)"\n\tserial "DL-DOL-%s"\n)\n' % (region, serial))
+        _, package, info = m.wrap_rom(rvz, "test.rvz", log=lambda x: None)
+        self.assertEqual((info["platform"], info["rom"], info["name"]), ("gc", "test.rvz", "The Test"))
+        with open(os.path.join(cache, "redump - Nintendo - GameCube.dat")) as f:
+            self.assertEqual(m.disc_title(f.read(), "GTSE"), "Test, The (USA)")
+        self.assertEqual(m.disc_id(disc, ".iso"), "GTST")
+        for bad in (b"RVZ\x01" + os.urandom(300), b"", os.urandom(300)):
+            with self.assertRaises(ValueError):
+                m.wrap_rom(bad, "test.rvz", log=lambda x: None)
+        out = os.path.join(self.data, "t.mgame")
+        with open(out, "wb") as f:
+            f.write(package)
+        src = os.path.join(self.data, "t.rvz")
+        with open(src, "wb") as f:
+            f.write(rvz)
+        m.wrap_rom(src, "test.rvz", log=lambda x: None, out=out)
+        with zipfile.ZipFile(out) as z:
+            self.assertEqual(z.getinfo("test.rvz").compress_type, zipfile.ZIP_STORED)
+            self.assertEqual(z.read("test.rvz"), rvz)
 
     def test_broken_file_reported(self):
         os.makedirs(os.path.join(self.data, "library"))

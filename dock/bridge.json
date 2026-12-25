@@ -283,6 +283,7 @@
   }
  },
  "events": {
+  "maosAppAxes": "buttons",
   "maosAppPad": "buttons",
   "maosBack": "buttons",
   "maosCastEvent": "hand",

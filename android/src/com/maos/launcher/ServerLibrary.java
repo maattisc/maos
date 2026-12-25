@@ -38,7 +38,7 @@ final class ServerLibrary {
     interface Listener { void onEvent(String json); }
 
     private static final Pattern PACKAGE = Pattern.compile("[a-z0-9][a-z0-9-]{0,63}\\.(mgame|mapp)");
-    private static final long MAX = 512L * 1024 * 1024;     // a DS game is up to 512 MB
+    private static final long MAX = 1536L * 1024 * 1024;    // a GameCube disc is up to 1.4 GB
 
     private final Backup server;
     private final Listener onList;
@@ -114,6 +114,8 @@ final class ServerLibrary {
                 File dest = new File(dir, file);
                 if (dest.exists()) dest.delete();
                 if (!part.renameTo(dest)) throw new IOException("impossible d'enregistrer");
+                // Opened here, not by the page's next listing: a GameCube disc takes a while.
+                if (file.endsWith(GamePackages.EXTENSION)) GamePackages.unpackAll();
                 event(id, "done", -1, null);
             } catch (Exception e) {
                 part.delete();
