@@ -678,7 +678,7 @@
     store('maos.installed', installed);
   };
 
-  // A game or app of the family's server (Bibliothèque, "Sur le serveur"),
+  // A game or app of the family's server (Bibliothèque, "Disponible"),
   // drawn like the console's own: its platform's colours and cartridge, or
   // the app's colours and drawing; its cover once the shell has fetched it.
   M.SERVER_ART_DIR = M.FILES + 'server-art/';

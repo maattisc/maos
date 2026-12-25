@@ -169,6 +169,10 @@
     });
     if (!ways.length) return null;
     if (dy) {
+      // The end of this column first: while it still scrolls, the page's bar
+      // is nearer than the row hidden above.
+      var inside = ways.filter(function (w) { return w.zone === zone; });
+      if (inside.length) ways = inside;
       // Down: the next row, wherever its buttons sit in it; then the closest.
       var row = Math.min.apply(null, ways.map(function (w) { return w.ahead; }));
       var near = ways.filter(function (w) { return w.ahead <= row + Math.max(8, a.height / 2); });
@@ -199,11 +203,21 @@
       return;
     }
     var next = nearest(current, dx, dy, candidates(root), root);
+    // Pressing up fast stops at the top of a list that scrolls: out of it
+    // only once it is still, by a press of its own.
+    var quick = Date.now() - lastUp < 300;
+    if (dy < 0) lastUp = Date.now();
+    var list = zoneOf(current, root);
+    if (dy < 0 && next && !list.contains(next) && list.scrollHeight > list.clientHeight + 1 && (quick || list.scrollTop > 1)) {
+      ring(current);                   // and shown whole, its title with it
+      return;
+    }
     // Coming back to a shelf or a menu from elsewhere: on what is selected
     // there, never on another one that happens to be nearer.
     if (next && next.matches(SHELVED) && !current.matches(SHELVED)) next = next.parentNode.closest(ZONES).querySelector(PICKED) || next;
     go(next);
   }
+  var lastUp = 0;
   var SHELVED = '.tile, .lib-card, .menu-item';
   function go(el) {
     if (!el) return;
