@@ -1,6 +1,6 @@
 // library.js: the Bibliothèque page, the one place to manage games and apps.
-// On the left, the covers: what is on the console first ("Sur la console"),
-// then what can be installed, by console (NES, Game Boy...). On the right, a
+// On the left, the covers: the games on the console first ("Sur la console"),
+// then those to install ("Disponible": the server's), then the apps. On the right, a
 // third of the screen for the game in focus: install it, its details and
 // pictures, its saves for the profile playing now, uninstall it. Games are
 // played from the home only.
@@ -24,7 +24,7 @@
   var installing = {};                 // app id -> progress 0..100
 
   // The family's server (shell 0.4.49+): its games and apps that this console
-  // does not have, under "Sur le serveur". Asked for at each opening.
+  // does not have, under "Disponible". Asked for at each opening.
   var serverApps = [];
   window.maosLibraryEvent = function (json) {
     var e;
@@ -194,7 +194,7 @@
       M.sfx.installed();
       M.haptic(25);
       M.showToast('<span><b>' + M.esc(e.name) + '</b> est débloqué</span>');
-      // From the server: its games now show under "Sur le serveur", to install.
+      // From the server: its games now show under "Disponible", to install.
       if (e.server && bridge.serverLibrary) bridge.serverLibrary(window.maosKey);
       if (!codePage.hidden) renderCode();
       render(true);
@@ -516,21 +516,25 @@
   }
 
   // Groups of the list: what is on the console (last played first, like the
-  // home), then what can be installed, by console, in catalog order.
+  // home), then what can be installed, by console, in catalog order; the apps
+  // last, those on the console first.
+  function isGame(a) { return a.open === 'game'; }
   function groups() {
     var mine = M.installedApps().filter(function (a) { return !a.system; });
     var others = [];
     M.CATALOG.forEach(function (a) {
-      if (a.system || M.isInstalled(a.id)) return;
-      var name = a.category || 'Applications';
+      if (a.system || M.isInstalled(a.id) || !isGame(a)) return;
+      var name = a.category || 'Jeux';
       var g = others.filter(function (x) { return x.name === name; })[0];
       if (!g) others.push(g = { name: name, apps: [] });
       g.apps.push(a);
     });
     var fromServer = serverApps.filter(function (a) { return !M.isInstalled(a.id) || installing[a.id] != null; });
-    return (mine.length ? [{ name: 'Sur la console', apps: mine }] : [])
-      .concat(fromServer.length ? [{ name: 'Sur le serveur', apps: fromServer }] : [])
-      .concat(others);
+    var apps = mine.concat(fromServer, M.CATALOG.filter(function (a) { return !a.system && !M.isInstalled(a.id); }))
+      .filter(function (a) { return !isGame(a); });
+    return [{ name: 'Sur la console', apps: mine.filter(isGame) }, { name: 'Disponible', apps: fromServer.filter(isGame) }]
+      .concat(others, [{ name: 'Applications', apps: apps }])
+      .filter(function (g) { return g.apps.length; });
   }
 
   // Two columns that each scroll down (never sideways): the covers on the

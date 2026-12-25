@@ -168,6 +168,6 @@ it (`files/unlocked.json` keeps what was unlocked and each code's uses).
 With a maOS server (`server/README.md`), packages can also be put on the
 server from its web page, maOS Admin (Jeux › Ajouter un jeu; a bare
 game file is wrapped into a `.mgame` there). Every linked console lists them
-in its Bibliothèque under "Sur le serveur" and installs them over Wi-Fi: the
+in its Bibliothèque under "Disponible" and installs them over Wi-Fi: the
 shell (`ServerLibrary.java`, 0.4.49+) downloads the package into `files/roms`
 or `files/apps`, where it is opened as if it came by cable.
