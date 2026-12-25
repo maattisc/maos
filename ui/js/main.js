@@ -302,6 +302,7 @@
     if (M.isSavesOpen()) { M.closeSaves(); return; }      // above the Bibliothèque
     if (M.isLibraryOpen()) { M.libraryBack(); return; }
     if (M.isCastOpen()) { M.closeCast(); return; }
+    if (M.isControllersOpen()) { M.closeControllers(); return; }
     if (M.isSettingsOpen()) { M.closeSettings(); }
   };
 

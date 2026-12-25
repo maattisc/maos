@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — Controllers are managed on the Dock only
+
+**Decided** (UI 0.9.100, Dock 0.5.8, shell 0.4.87): an app "Manettes" on the
+TV: the players' order (can be changed, and is remembered), the batteries,
+pairing with the Dock. "Manettes" leaves the console's Paramètres.
+**Why:** the owner: several controllers are for playing together, on the TV.
+Paired with the console, a controller was the TV's only while the console was
+there. The shell keeps its methods: an older interface still calls them.
+
 ## 2026-12-25 — Every controller does the same; GameCube on the Dock; no save lost
 
 **Decided** (Dock 0.5.7, shell 0.4.86, UI 0.9.99, server 26): a controller linked to the

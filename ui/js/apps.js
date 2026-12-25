@@ -18,6 +18,7 @@
 //                'soon'  -> placeholder screen
 //                'library' -> opens the Bibliothèque page
 //                'cast'  -> opens the Diffusion page (TV)
+//                'controllers' -> opens the Manettes page (on the Dock only)
 //                'game'  -> retro game: maOS runs `game.rom` (a file in
 //                           /sdcard/maOS/roms on the console) with the
 //                           `game.core` emulator (fceumm = NES...)
@@ -62,6 +63,19 @@ window.MAOS_APPS = [
       <rect x="1.5" y="5" width="37" height="24" rx="5" stroke="white" stroke-width="4"/>
       <path d="M13 36h14" stroke="white" stroke-width="4" stroke-linecap="round"/>
       <path d="M14.5 21.5a7.5 7.5 0 0 1 11 0M10.5 17.5a13 13 0 0 1 19 0" stroke="white" stroke-width="3.2" stroke-linecap="round" opacity=".9"/>
+    </svg>`,
+  },
+  {
+    id: 'controllers',
+    name: 'Manettes',
+    category: 'Système',
+    system: true,
+    open: 'controllers',               // the players, batteries, pairing, on the Dock (controllers.js)
+    colors: ['#4fd6a8', '#1fa37c'],
+    icon: `<svg viewBox="0 0 40 40" fill="none">
+      <path d="M12 9h16c6 0 9.5 5 10.5 13 .7 5.5-1 9-4.5 9-3.5 0-5-3.5-7.5-6.5h-13C11 27.5 9.5 31 6 31c-3.5 0-5.2-3.5-4.5-9C2.5 14 6 9 12 9z" fill="white"/>
+      <path d="M13 13.5v7M9.5 17h7" stroke="#1fa37c" stroke-width="2.8" stroke-linecap="round"/>
+      <circle cx="25" cy="19" r="1.9" fill="#1fa37c"/><circle cx="29.5" cy="15" r="1.9" fill="#1fa37c"/>
     </svg>`,
   },
 ];

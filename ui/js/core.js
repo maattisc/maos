@@ -6,7 +6,7 @@
 //
 // A WebView cannot load ES modules from local files, so the scripts
 // share one object, `window.maos`, and are loaded in order by index.html:
-// version, apps, core, home, library, cast, profiles, settings, pad, main.
+// version, apps, core, home, library, cast, controllers, profiles, settings, pad, main.
 
 (function () {
   'use strict';
@@ -630,6 +630,7 @@
   }
 
   var builtIn = (window.MAOS_APPS || []).filter(function (a) {
+    if (a.open === 'controllers') return M.place === 'dock' && !!M.bridge.movePlayer;   // Dock 0.5.8+
     if (a.open === 'cast') return M.place === 'dock' || M.hasModule('cast');   // on the TV: "Arrêter" (cast.js)
     if (a.download) return M.hasModule('freeGames') && M.hasModule('retro');
     if (a.open === 'game') return M.hasModule('retro');

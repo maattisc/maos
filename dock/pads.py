@@ -4,10 +4,12 @@ A DualShock paired with the Dock, a controller plugged into it: read here
 (/dev/input), kept for maOS alone, and said in the very words the console uses
 for its own (maosPad in the menus, maosAppPad and maosAppAxes in a game). So
 every controller does the same everywhere, wherever it is linked. The
-console's are the first players, the Dock's come after.
+console's are the first players and the Dock's come after, until another
+order is chosen (the Manettes app on the TV); it is remembered.
 """
 import array
 import fcntl
+import glob
 import json
 import os
 import re
@@ -15,6 +17,8 @@ import select
 import struct
 import threading
 import time
+
+import saves
 
 EVENT = struct.Struct("llHHi")
 GRAB = 0x40044590                          # EVIOCGRAB
@@ -48,6 +52,24 @@ def found():
             out["/dev/input/" + event.group(0)] = (name.group(1), int(vendor.group(1), 16) if vendor else 0,
                                                    uniq.group(1).upper() if uniq else "")
     return out
+
+
+def battery(path):
+    """(percent, charging) of a controller that says it, else (None, False)."""
+    for d in glob.glob(f"/sys/class/input/{os.path.basename(path)}/device/device/power_supply/*"):
+        try:
+            with open(d + "/capacity", encoding="ascii") as f:
+                level = int(f.read())
+            with open(d + "/status", encoding="ascii") as f:
+                return max(0, min(100, level)), f.read().strip() in ("Charging", "Full")
+        except (OSError, ValueError):
+            continue
+    return None, False
+
+
+def numbered(where, names):
+    """An id for each: two of the same name are told apart by their place."""
+    return [f"{where} {n} {names[:i].count(n)}" for i, n in enumerate(names)]
 
 
 def ranges(fd):
@@ -156,20 +178,90 @@ class Pads:
     def __init__(self, dock):
         self.dock = dock
         self.pads = {}                     # by event path, in the order they came
-        self.first = 0                     # how many players the console has
+        self.console = []                  # the console's, by name, in its order
+        self.seats = []                    # the players, by id: player 1 first
+        self.wanted = self.remembered()    # the order chosen, even of those away
+        self.lock = threading.RLock()
         self.gaming = False
 
     def start(self):
         threading.Thread(target=self.loop, daemon=True).start()
 
-    def names(self):
-        return [p.name for p in list(self.pads.values())]
+    # ------------------------------------------------- The players' order ----
+    @staticmethod
+    def remembered():
+        try:
+            got = json.loads((saves.HOME / "players.json").read_text(encoding="utf-8"))
+            return [i for i in got if isinstance(i, str)] if isinstance(got, list) else []
+        except (OSError, ValueError):
+            return []
 
-    def count(self, console_pads):
-        """The console's controllers changed; during a game everyone keeps their place."""
+    def own(self):
+        """The Dock's own: [(id, path, pad)]; by its address, else by its name."""
+        pads = list(self.pads.items())
+        by_name = numbered("dock", [p.name for _, p in pads])
+        return [("dock " + p.address if p.address else i, path, p) for i, (path, p) in zip(by_name, pads, strict=True)]
+
+    def here(self):
+        return numbered("console", self.console) + [i for i, _, _ in self.own()]
+
+    def settle(self):
+        """Who sits where; during a game everyone keeps their place, a newcomer takes the next."""
+        with self.lock:
+            game, here = self.dock.game, self.here()
+            if game and not game.done:
+                self.seats += [i for i in here if i not in self.seats]
+            else:
+                rank = {i: n for n, i in enumerate(self.wanted)}
+                self.seats = sorted(here, key=lambda i: rank.get(i, len(rank)))
+
+    def count(self, names):
+        """The console's controllers, as it lists them."""
+        self.console = [str(n) for n in names]
+        self.settle()
+
+    def seat(self, i):
+        with self.lock:
+            return min(3, self.seats.index(i)) if i in self.seats else 3
+
+    def from_console(self, name, args):
+        """One of the console's events, its player as seated here."""
+        if name not in ("maosAppPad", "maosAppAxes") or not args or not isinstance(args[0], int):
+            return args
+        ids = numbered("console", self.console)
+        return [self.seat(ids[args[0]]), *args[1:]] if 0 <= args[0] < len(ids) else args
+
+    def players(self):
+        """Everyone, player 1 first: [{"id", "name", "where", "player", "battery"?, "charging"?}]."""
+        self.settle()
+        out = [{"id": i, "name": n, "where": "console"} for i, n in zip(numbered("console", self.console), self.console, strict=False)]
+        for i, path, p in self.own():
+            level, charging = battery(path)
+            out.append({"id": i, "name": p.name, "where": "dock", **({} if level is None else {"battery": level, "charging": charging})})
+        for o in out:
+            o["player"] = self.seat(o["id"]) + 1
+        with self.lock:
+            return sorted((o for o in out if o["id"] in self.seats), key=lambda o: self.seats.index(o["id"]))
+
+    def move(self, i):
+        """One place up: it changes places with the player before. Not during a game."""
         game = self.dock.game
-        if not game or game.done:
-            self.first = console_pads
+        with self.lock:
+            if game and not game.done or i not in self.seats[1:]:
+                return False
+            at = self.seats.index(i)
+            order = list(self.seats)
+            order[at - 1], order[at] = order[at], order[at - 1]
+            self.wanted = (order + [w for w in self.wanted if w not in order])[:20]
+            self.seats = order
+        try:
+            saves.HOME.mkdir(parents=True, exist_ok=True)
+            new = saves.HOME / "players.json.new"
+            new.write_text(json.dumps(self.wanted), encoding="utf-8")
+            os.replace(new, saves.HOME / "players.json")
+        except OSError as e:
+            print(f"controllers: the order is not kept: {e}", flush=True)
+        return True
 
     def loop(self):
         looked = 0.0
@@ -178,6 +270,7 @@ class Pads:
             if now - looked > 2:
                 looked = now
                 self.look()
+                self.settle()
             due = [p.again for p in self.pads.values() if p.way and not self.gaming]
             wait = max(0.0, min([looked + 2] + due) - now)
             by_fd = {p.fd: (path, p) for path, p in self.pads.items()}
@@ -211,6 +304,7 @@ class Pads:
                 os.close(fd)
                 continue
             self.pads[path] = Pad(fd, name, vendor, address, ranges(fd))
+            self.settle()
             print("controller: one more", flush=True)
             self.tell("connected", name)
 
@@ -220,6 +314,7 @@ class Pads:
         self.said(p, [])                                 # nothing stays pushed
         del self.pads[path]
         os.close(p.fd)
+        self.settle()
         print("controller: one less", flush=True)
         self.tell("disconnected", p.name)
 
@@ -227,7 +322,7 @@ class Pads:
         self.dock.to_pages("maosControllerEvent", [json.dumps({"state": state, "name": name})])
 
     def player(self, p):
-        return min(3, self.first + list(self.pads.values()).index(p))
+        return next((self.seat(i) for i, _, q in self.own() if q is p), 3)
 
     def said(self, p, pressed):
         self.gaming = self.dock.in_game()

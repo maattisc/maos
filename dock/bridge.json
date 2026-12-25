@@ -46,7 +46,7 @@
    "key": true
   },
   "forgetController": {
-   "kind": "console",
+   "kind": "screen",
    "key": true
   },
   "gameMenu": {
@@ -162,7 +162,7 @@
    "key": false
   },
   "listControllers": {
-   "kind": "console",
+   "kind": "screen",
    "key": false
   },
   "listGames": {
@@ -177,12 +177,16 @@
    "kind": "console",
    "key": false
   },
+  "movePlayer": {
+   "kind": "dock",
+   "key": true
+  },
   "openCast": {
    "kind": "hand",
    "key": true
   },
   "pairController": {
-   "kind": "console",
+   "kind": "screen",
    "key": true
   },
   "pauseKiosk": {
@@ -234,7 +238,7 @@
    "key": false
   },
   "searchControllers": {
-   "kind": "console",
+   "kind": "screen",
    "key": true
   },
   "serverLibrary": {

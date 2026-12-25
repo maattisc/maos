@@ -170,25 +170,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .home.ready { opacity: 1; }
 
-/* Far behind the home, maOS's logo in several sizes, rising slowly (home.js).
-   Small is far: paler and slower. Only transforms, which the GPU moves alone;
-   still while something covers the home (a page, an app, a game, the lock). */
-.home { position: relative; isolation: isolate; }
-.drift { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.drift .maos-logo {
-  position: absolute;
-  top: 0;
-  overflow: visible;
-  will-change: transform;
-  animation: drift linear infinite;
-}
-@keyframes drift {
-  from { transform: translate3d(0, 105vh, 0) rotate(var(--from)); }
-  to { transform: translate3d(var(--aside), -30vh, 0) rotate(var(--to)); }
-}
-body:has(.page:not([hidden]), .app-view:not([hidden]), .sleep:not([hidden]), .dockgame:not([hidden]), .docked:not([hidden])) .drift .maos-logo { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .drift { display: none; } }
-
 /* Top bar: avatar on the left margin, status on the right margin, and a
    hairline below that runs from edge to edge. */
 .topbar {
@@ -1225,6 +1206,10 @@ body:has(.page:not([hidden]), .app-view:not([hidden]), .sleep:not([hidden]), .do
   user-select: text;
 }
 .text-field:focus { border-color: var(--accent); }
+/* Manettes: a player's button stands by their number (controllers.js). */
+#controllers .save-info { margin-right: auto; }
+#controllers .row-btn + .row-value { margin-left: var(--s3); }
+
 /* Writing with a controller (keys.js): over the bottom, the page still seen above. */
 .keys {
   position: fixed;

@@ -127,10 +127,11 @@ a call from the interface to a method that is not here.
 
 | Method | Arguments → answer | Kind | What |
 |---|---|---|---|
-| `listControllers` | → JSON | console | Connected, paired and found controllers |
-| `searchControllers` | `key` → bool | console | Looks for Bluetooth controllers (30 s) |
-| `pairController` | `key, address` → bool | console | Pairs one |
-| `forgetController` | `key, address` → bool | console | Forgets one |
+| `listControllers` | → JSON | screen | Connected, paired and found controllers. On the Dock: everyone (`players`: `id`, `name`, `where`, `player`, `battery`, `charging`), and the Dock's own Bluetooth |
+| `searchControllers` | `key` → bool | screen | Looks for Bluetooth controllers (30 s) |
+| `pairController` | `key, address` → bool | screen | Pairs one |
+| `forgetController` | `key, address` → bool | screen | Forgets one |
+| `movePlayer` | `key, id` → bool | dock | A controller changes places with the player before it (not during a game) |
 
 ### Diffusion (Miracast)
 

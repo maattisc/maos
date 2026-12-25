@@ -142,37 +142,6 @@
           }).join('') +
         '</span></div>');
     } },
-    // Controllers (docs/CONTROLLERS.md): those connected now, the Bluetooth
-    // ones paired with the console, and pairing a new one (shell 0.4.43+).
-    { id: 'controllers', label: 'Manettes', shell: 'listControllers', render: function () {
-      var c;
-      try { c = JSON.parse(bridge.listControllers()); } catch (e) { c = {}; }
-      var connected = c.connected || [];
-      var paired = c.paired || [];
-      var found = c.found || [];
-      return (connected.length
-          ? connected.map(function (n, i) { return '<div class="row"><span>' + M.esc(padName(n)) + '</span><span class="row-value">Joueur ' + Math.min(i + 1, 4) + '</span></div>'; }).join('')
-          : '<div class="row"><span class="row-value">Aucune manette connectée</span></div>') +
-        '<h2 class="section-title section-gap">Bluetooth</h2>' +
-        (paired.length
-          ? paired.map(function (p) {
-              return '<div class="row"><span>' + M.esc(p.name) + '</span>' +
-                '<button class="pill-btn row-btn" data-action="pad-forget" data-address="' + M.esc(p.address) + '">Oublier</button></div>';
-            }).join('')
-          : '<div class="row"><span class="row-value">Aucune manette associée</span></div>') +
-        (c.searching
-          ? '<div class="row"><span class="save-info">Recherche…<small>Maintiens Share et PS (DualShock 4) ou Create et PS (DualSense) jusqu\'à ce que la lumière clignote</small></span></div>'
-          : '') +
-        // Found controllers stay listed after the search, so a pairing can finish.
-        found.map(function (f) {
-          return f.pairing
-            ? '<div class="row"><span class="save-info">' + M.esc(f.name) + '<small>Association à accepter dans la fenêtre qui s\'ouvre</small></span>' +
-                '<span class="row-value">Association…</span></div>'
-            : '<div class="row row-button" data-action="pad-pair" data-address="' + M.esc(f.address) + '"><span>' + M.esc(f.name) + '</span>' +
-                '<span class="row-value">Associer</span></div>';
-        }).join('') +
-        (c.searching ? '' : '<button class="pill-btn" data-action="pad-search">Associer une manette</button>');
-    } },
     // The household's maOS server, where the saves are kept (shell 0.4.48+,
     // admin only). Linked by cable from a PC: server/README.md.
     { id: 'server', label: 'Serveur', admin: true, shell: 'getServer', render: function () { return renderServer(); } },
@@ -226,24 +195,6 @@
       return (!s.admin || admin) && (!s.shell || (bridge && bridge[s.shell]));
     });
   }
-
-  // ---------------------------------------------------------- Controllers ----
-
-  // Sony's pads call themselves "Wireless Controller" (DualShock 4) and
-  // "DualSense Wireless Controller" (DualShock 5).
-  function padName(n) { return n === 'Wireless Controller' ? 'DualShock 4' : /^DualSense/.test(n) ? 'DualSense' : n; }
-
-  // From the shell (Controllers.java): pairing steps, controllers coming and going.
-  window.maosControllerEvent = function (json) {
-    var e;
-    try { e = JSON.parse(json); } catch (err) { return; }
-    // quiet: a USB controller back after standby (its power was cut), not news.
-    if (e.state === 'connected' && !e.quiet) { M.sfx.installed(); M.showToast('<span><b>' + M.esc(padName(e.name || 'Manette')) + '</b> est connectée</span>'); }
-    else if (e.state === 'paired') M.showToast('<span>Manette <b>associée</b></span>');
-    else if (e.state === 'failed') { M.haptic(30); M.showToast('<span>L\'association n\'a pas marché : réessayer</span>'); }
-    if (!page.hidden && currentSection === 'controllers') showSection('controllers');
-    if ((e.state === 'connected' || e.state === 'disconnected') && M.tellAppPads) M.tellAppPads();   // an app's players
-  };
 
   // -------------------------------------------------------------- Server ----
 
@@ -584,30 +535,6 @@
       document.activeElement && document.activeElement.blur();
       M.sfx.back();
       showSection('wifi');
-    },
-    'pad-search': function () {
-      M.sfx.select();
-      if (!bridge.searchControllers(window.maosKey)) { M.haptic(30); M.showToast('<span>Le <b>Bluetooth</b> ne répond pas</span>'); return; }
-      showSection('controllers');
-    },
-    'pad-pair': function (row) {
-      M.sfx.select();
-      if (!bridge.pairController(window.maosKey, row.getAttribute('data-address'))) {
-        M.haptic(30);
-        M.showToast('<span>L\'association n\'a pas marché : réessayer</span>');
-      }
-      showSection('controllers');                // "Association…", and what to do
-    },
-    'pad-forget': function (btn) {
-      if (!btn.classList.contains('confirm')) {   // a second tap forgets it
-        M.sfx.select();
-        btn.classList.add('confirm');
-        btn.textContent = 'Confirmer';
-        return;
-      }
-      bridge.forgetController(window.maosKey, btn.getAttribute('data-address'));
-      M.sfx.back();
-      setTimeout(function () { showSection('controllers'); }, 400);
     },
     'auto-sleep': function (btn) {
       M.setAutoSleep(Number(btn.getAttribute('data-min')));

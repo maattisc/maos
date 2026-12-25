@@ -4,17 +4,22 @@ maOS works with a physical controller: a DualShock 4 over Bluetooth, the
 GameSir G8 Galileo over USB-C, any standard Android gamepad (Android gives
 them all the same key codes and axes). Shell 0.4.43+, UI 0.9.50+.
 
-## Pairing (Bluetooth)
+## Pairing (Bluetooth), on the Dock
 
-Paramètres > Manettes > Associer une manette: maOS switches Bluetooth on and
-looks for 30 s. DualShock 4: hold **Share + PS**; DualSense (DualShock 5):
-hold **Create + PS**; until the light flashes, then choose it in the list. Once paired, pressing PS later
-reconnects it by itself. "Oublier" (two taps) unpairs it. A USB controller
-(the G8) needs nothing: plugged in, it is there.
+The app **Manettes** on the TV (`ui/js/controllers.js`, UI 0.9.100, Dock
+0.5.8): "Associer une manette" looks for 30 s. DualShock 4: hold **Share +
+PS**; DualSense (DualShock 5): hold **Create + PS**; until the light flashes,
+then choose it in the list. It is paired with the Dock, not with the console;
+pressing PS later reconnects it by itself. "Oublier" (two taps) unpairs it.
 
-The list shows the controllers connected now and the Bluetooth ones paired
-with the console. A toast says when one connects. Only external devices
-count: the Redmi's fingerprint sensor also says "joystick" to Android.
+The app also shows the players in their order, each controller's battery when
+it says it (a DualShock 4 does; the G8 has none), and "Passer joueur 1": a
+controller changes places with the one before. The order is remembered.
+
+The console alone has no such page (since UI 0.9.100): several controllers
+are for the TV, and one plugged in by USB (the G8) needs nothing. A toast says
+when one connects. Only external devices count: the Redmi's fingerprint
+sensor also says "joystick" to Android.
 
 The DualSense (DualShock 5): the console's kernel (SouthWest-NG, 4.19) has
 the `playstation` driver backported (upstream since 5.12), and crDroid
@@ -163,16 +168,16 @@ Part of the GameSir G8 Galileo work and moving around maOS.
 - `android/.../Controllers.java`: connected and paired controllers,
   Bluetooth search, pair, forget (`removeBond`, a hidden Android method).
 - `android/.../GameActivity.java`, `MainActivity.java`: where the input goes.
-- `ui/js/pad.js`, `ui/js/settings.js` (section "Manettes").
+- `dock/pads.py`, `dock/bluetooth.py`: the same on the Dock, and the players' order.
+- `ui/js/pad.js`, `ui/js/controllers.js` (the app "Manettes").
 
 ## Linked to the Dock
 
 A controller may be linked to the console or to the Dock itself (Bluetooth or
 USB): it does the same. `dock/pads.py` reads the Dock's own in `/dev/input`,
 takes them for maOS alone, and sends the events above. Players: the console's
-controllers first, then the Dock's; during a game everyone keeps their place.
-Paramètres › Manettes on the TV lists them all. Pairing there pairs with the
-console; with the Dock, by hand for now (`bluetoothctl`).
+controllers first, then the Dock's, or as chosen in the app Manettes; during a
+game everyone keeps their place, even one whose battery ran out and is back.
 
 ## Writing
 
