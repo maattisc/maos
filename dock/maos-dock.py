@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.6"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.7"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -75,7 +75,7 @@ import pads
 import saves
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.6"          # this shell, shown next to the interface's version
+VERSION = "0.5.7"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -152,6 +152,8 @@ class Console:
             slot = self.waiting[i] = [threading.Event(), None]
         msg["id"] = i
         try:
+            if not self.open:                    # it left: a closed link may still take a message, for no one
+                raise OSError("the console left")
             self.send(msg)
         except OSError:
             self.waiting.pop(i, None)
@@ -248,9 +250,10 @@ class Console:
             for slot in list(self.waiting.values()):
                 slot[0].set()
             try:
-                self.sock.close()
+                self.sock.shutdown(socket.SHUT_RDWR)      # at once: the reader still holds it open
             except OSError:
                 pass
+            self.sock.close()
             self.dock.console_gone(self)
 
 

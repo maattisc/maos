@@ -5,6 +5,7 @@ that writes its memory card. Run: python3 tools/ci/dock-saves-test.py"""
 import importlib.util
 import os
 import pathlib
+import socket
 import sys
 import tempfile
 import threading
@@ -186,6 +187,23 @@ class SavesTest(unittest.TestCase):
         tmp = pathlib.Path(tempfile.mkdtemp(dir=HOME))
         (tmp / "x.srm").write_bytes(b"from the TV")
         return g, tmp
+
+    def test_a_link_that_ends_answers_at_once(self):
+        """Not a minute later: a save asked for then is kept while there is still power."""
+        here, there = socket.socketpair()
+        self.dock.console_gone = lambda console: None
+        link = shell.Console(self.dock, here, here.makefile("r"))
+        threading.Thread(target=link.run, daemon=True).start()
+        start, got = time.time(), []
+        waiting = threading.Thread(target=lambda: got.append(link.put("srm", "c", "r", "p", b"x")))
+        waiting.start()                                   # asked before it left
+        time.sleep(0.3)
+        there.close()
+        waiting.join(5)
+        self.assertEqual(got, [False])
+        self.until(lambda: not link.open)
+        self.assertFalse(link.put("srm", "c", "r", "p", b"x"))    # and after
+        self.assertLess(time.time() - start, 3)
 
     def test_a_game_saved_as_the_console_leaves(self):
         what = ("srm", "fceumm", "x.nes", "p-lola")

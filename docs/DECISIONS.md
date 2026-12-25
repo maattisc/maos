@@ -6,7 +6,7 @@ direction; never rewrite an old one (mark it superseded instead).
 
 ## 2026-12-25 — Every controller does the same; GameCube on the Dock; no save lost
 
-**Decided** (Dock 0.5.6, shell 0.4.86, UI 0.9.99, server 26): a controller linked to the
+**Decided** (Dock 0.5.7, shell 0.4.86, UI 0.9.99, server 26): a controller linked to the
 Dock itself (a DualShock 4 by Bluetooth) is read by the Dock's shell
 (`dock/pads.py`), kept from every other program, and said in the console's own
 words. The menus, the games and the apps cannot tell where a controller is

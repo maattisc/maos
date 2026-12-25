@@ -217,7 +217,7 @@ A game started on the TV (`playGame`, answered by the Dock):
   page back in front when it hides (its compositor: cage shows the newest
   window; another may be needed).
 
-### Saves (Dock 0.5.6, `dock/saves.py`)
+### Saves (Dock 0.5.7, `dock/saves.py`)
 
 No save is lost, and none is put over a newer one:
 
@@ -234,7 +234,7 @@ No save is lost, and none is put over a newer one:
   or the emulator has written its save.
 - Checked by `tools/ci/dock-saves-test.py`, which provokes each case.
 
-## GameCube (Dock 0.5.6; the console 0.4.86, UI 0.9.99, server 26)
+## GameCube (Dock 0.5.7; the console 0.4.86, UI 0.9.99, server 26)
 
 A GameCube game (`.rvz`, `.iso`) is in the Bibliothèque like any other, on the
 server, then installed on the console, marked **"Jouable sur Dock"**: the
