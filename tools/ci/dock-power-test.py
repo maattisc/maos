@@ -64,7 +64,7 @@ class PowerTest(unittest.TestCase):
         SAID.write_text("")
         (WORK / "bus").write_text("")
         self.dock = shell.Dock(b"k" * 32)
-        self.dock.local = self.dock.console = type("Local", (), {"local": True, "server": Server()})()
+        self.dock.local = self.dock.console = type("Local", (), {"local": True, "server": Server(), "timing": lambda self: None})()
         self.events = []
         self.dock.to_pages = lambda name, args: self.events.append((name, json.loads(args[0]) if args else None))
         self.power = self.dock.power
