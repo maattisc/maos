@@ -846,7 +846,7 @@ class ServerPacksTest(ServerCase):
         status, _, body = self.owner("POST", "packs", {"id": "noel", "name": "Noël", "files": ["zelda.mgame"], "code": "4H8N-QW2C-3M8T"})
         made = json.loads(body)
         self.assertEqual((status, made["code"], made["pack"]["locked"]), (200, "4H8N-QW2C-3M8T", True))
-        self.assertIn("qr", made)                                                  # its SVG when qrencode is installed
+        self.assertNotIn("qr", made)
         listed = json.loads(self.owner("GET", "packs", change=False)[2])
         self.assertEqual([p["id"] for p in listed], ["noel"])
         self.assertNotIn("hash", json.dumps(listed))                              # never the hashes either

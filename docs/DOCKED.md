@@ -321,9 +321,10 @@ libretro frontend in Python 3 (standard library) with the system's SDL2
   being joined (the lock screen left alone, 10 s) does not stop it
   (`Dock.joining`).
 - **Leaving**: "Arrêter" (`leaveDock`; on the TV in the Diffusion app, on
-  the console after a touch) takes the network down; the
-  console does not go back to the Dock until its screen goes off and on
-  again, or "Diffuser" on the Dock's row of the Diffusion page (`joinDock`). Taking the console away does the same by itself (the Dock leaves its
+  the console after a touch) takes the network down.
+- **Going there**: only "Diffuser", on the Dock's row of the Diffusion page
+  (`joinDock`, shell 0.4.89). An app open on the console is closed: it would
+  play on, unseen. Taking the console away does the same by itself (the Dock leaves its
   network after a few seconds). Either way, maOS's page loads again in hand.
 
 ## The console's half (built: step 3, shell 0.4.77)

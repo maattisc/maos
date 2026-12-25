@@ -50,8 +50,8 @@ sudo reboot
 
 `tools/dock/install-dock.sh` installs and sets up everything (it says what at
 its top): the packages, the login on the TV by itself and the kiosk on it,
-maOS's shell (`maos-dock`) and the starter (`console-on-tv`: the Bluetooth
-announcement and the console's network), the key and the network's password
+maOS's shell (`maos-dock`) and the starter (`console-on-tv`: the
+console's network), the key and the network's password
 (drawn there), Bluetooth with an address that changes, no sleep. It can run
 again (after a `git pull`) without changing the key or the network.
 
@@ -84,7 +84,7 @@ to look at if it does not:
 
 | # | Try | Expected | If not |
 |---|---|---|---|
-| 1 | The console's screen on | within about 15 s, maOS on the TV; "Diffusion" on the console | Kubb: `journalctl --user -u console-on-tv -u maos-dock -f`; console: `adb logcat -s maOS` |
+| 1 | On the console: Diffusion, Dock, "Diffuser" | within about 15 s, maOS on the TV; "Diffusion" on the console | Kubb: `journalctl --user -u console-on-tv -u maos-dock -f`; console: `adb logcat -s maOS` |
 | 2 | The controller: move, open the Bibliothèque | the ring moves at once on the TV | `curl -s 127.0.0.1:8480/state` on the Kubb: `calls.median_ms` (a few ms expected, under 20 fine) |
 | 3 | Sound: a game, a menu sound | from the TV | `pactl list short sinks` (the HDMI one must be the default: `pactl set-default-sink …`) |
 | 4 | A NES game | "Préparation du jeu…", then the game in front, full screen | `~/dock/kiosk.log`; the `game:` lines in `journalctl --user -u maos-dock` |
@@ -112,23 +112,13 @@ anything that differed.
 - **The resolution**: 1920×1080 when the TV offers it; another one in
   `~/dock/mode` (e.g. `1280x720`), then turn the TV off and on.
 
-## A TV that is off
-
-Off, an LG TV still says it is plugged in: the Dock would call the console
-all the same. It now calls it only while the TV is on (`tools/dock/tv_on.py`):
-the cable says "unplugged" for a second when the TV goes on, and a TV that is
-on answers on the home network (webOS, port 3000). The TV's address is kept in
-`~/dock/tv` once seen. A TV never seen there, or no home network, counts as
-on. "Diffuser" on the console works in every case. Turned off while the
-console is on the Dock, the TV does not send it back: "Arrêter" does.
-
 ## Where things are on the Kubb
 
 | What | Where |
 |---|---|
 | The home Wi-Fi, before the script (if it was there) | `/etc/network/interfaces.before-maos` |
 | maOS's shell (kept up to date by the console) | `~/maos/dock/` |
-| The starter, the kiosk | `~/dock/console-on-tv.py`, `~/dock/tv_on.py`, `~/dock/session.sh`, `~/dock/kiosk.sh`, `~/dock/full-range.py` (the TV's colours) |
+| The starter, the kiosk | `~/dock/console-on-tv.py`, `~/dock/session.sh`, `~/dock/kiosk.sh`, `~/dock/full-range.py` (the TV's colours) |
 | Their services | `~/.config/systemd/user/maos-dock.service`, `console-on-tv.service` |
 | The key, the network (secret) | `~/dock/link.key`, `~/dock/direct.cfg`, `~/dock/console-dock.cfg` |
 | The cores (nobody's, from the console) | `~/.cache/maos-dock/cores/` |

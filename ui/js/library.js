@@ -153,29 +153,26 @@
   }
 
   // ---------------------------------------------------------- Activer un code ----
-  // A pack's code (docs/MPACK.md), typed or read by the camera (shell 0.4.60+):
+  // A pack's code (docs/MPACK.md), typed (shell 0.4.60+):
   // the shell checks it against the packs on the console (Packs.redeem) and
   // answers with maosCodeEvent. The console never makes codes.
 
   var codePage = $('code'), codeContent = $('code-content'), codeBusy = false;
   var CODE_ERRORS = {
-    format: 'Ce n\'est pas un code maOS : il ressemble à XXXX-XXXX-XXXX.',
-    unknown: 'Ce code n\'ouvre rien sur cette console.',
-    used: 'Ce code a déjà servi.',
-    expired: 'Ce code a expiré.',
-    wait: 'Trop d\'essais : réessayer dans 10 minutes.',
-    network: 'Impossible de joindre le serveur : réessayer plus tard.'
+    format: 'Code incorrect',
+    unknown: 'Code incorrect',
+    used: 'Code déjà utilisé',
+    expired: 'Code expiré',
+    wait: 'Trop d\'essais : réessayer dans 10 minutes',
+    network: 'Serveur injoignable'
   };
-  function renderCode(result, bad) {
+  function renderCode(error) {
     var locked = [];
     try { locked = JSON.parse(bridge.listLockedPacks()); } catch (e) { /* none */ }
     codeContent.innerHTML = '<div class="code-page">' +
-      '<label class="field-label" for="code-input">Le code de la carte ou du message reçu</label>' +
-      '<input class="text-field" id="code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
-      '<div class="code-actions"><button class="pill-btn" id="code-go"' + (codeBusy ? ' disabled' : '') + '>' + (codeBusy ? 'Vérification…' : 'Activer') + '</button>' +
-        (bridge.scanCode ? '<button class="pill-btn" id="code-scan"' + (codeBusy ? ' disabled' : '') + '>Scanner son QR code</button>' : '') + '</div>' +
-      (result ? '<p class="code-result' + (bad ? ' bad' : ' ok') + '">' + result + '</p>' : '') +
-      '<p class="code-hint">Un code débloque des jeux ou des applis pour toute la console.</p>' +
+      '<input class="text-field" id="code-input" type="text" aria-label="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
+      '<div class="code-actions"><button class="pill-btn" id="code-go"' + (codeBusy ? ' disabled' : '') + '>' + (codeBusy ? 'Vérification…' : 'Activer') + '</button></div>' +
+      (error ? '<p class="code-result">' + error + '</p>' : '') +
       (locked.length ? '<h2 class="section-title">À débloquer</h2>' + locked.map(function (p) {
         return '<div class="locked-pack">' + M.ICONS.lock + '<span>' + M.esc(p.name) + '</span></div>';
       }).join('') : '') +
@@ -201,13 +198,11 @@
       M.showToast('<span><b>' + M.esc(e.name) + '</b> est débloqué</span>');
       // From the server: its games now show under "Sur le serveur", to install.
       if (e.server && bridge.serverLibrary) bridge.serverLibrary(window.maosKey);
-      var n = e.server ? e.count : (e.pending || []).length;
-      var more = n ? ' ' + n + ' à installer depuis la Bibliothèque, sous « Sur le serveur ».' : '';
-      if (!codePage.hidden) renderCode('Débloqué : <b>' + M.esc(e.name) + '</b>.' + more, false);
+      if (!codePage.hidden) renderCode();
       render(true);
     } else {
       M.haptic(30);
-      if (!codePage.hidden) renderCode(CODE_ERRORS[e.error] || CODE_ERRORS.unknown, true);
+      if (!codePage.hidden) renderCode(CODE_ERRORS[e.error] || CODE_ERRORS.unknown);
     }
   };
   M.isCodeOpen = function () { return !codePage.hidden; };
@@ -227,10 +222,6 @@
       var v = $('code-input').value;
       if (!v.trim()) { $('code-input').focus(); return; }
       activate(v);
-    } else if (e.target.closest('#code-scan')) {
-      M.sfx.select();
-      M.haptic(10);
-      bridge.scanCode(window.maosKey);
     }
   });
   codeContent.addEventListener('keydown', function (e) {

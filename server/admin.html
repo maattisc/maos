@@ -85,8 +85,7 @@ nav button.on { color: var(--accent-text); }
 .check input { width: 22px; height: 22px; accent-color: var(--accent); }
 .codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .code-card { background: var(--surface); border-radius: 22px; padding: 18px; text-align: center; }
-.code-card img { width: 160px; height: 160px; image-rendering: pixelated; }
-.code-card .code { font: 600 20px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; margin-top: 8px; }
+.code-card .code { font: 600 20px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; }
 .code-card .for { color: var(--text-2); font-size: 14px; margin-top: 4px; }
 @media print {
   header, nav, .btns, .back, .muted, .toast, h2 { display: none !important; }
@@ -682,7 +681,7 @@ function showNewPack(items) {
       show: document.getElementById("pk-show").checked ? "locked" : "hidden" };
     try {
       const r = await api("POST", "packs", body);
-      if (r.code) showCode(r.pack, r.code, r.qr); else { toast("Pack « " + name + " » créé."); view = null; showLibrary(); }
+      if (r.code) showCode(r.pack, r.code); else { toast("Pack « " + name + " » créé."); view = null; showLibrary(); }
     } catch (e) { toast(e, true); }
   };
 }
@@ -696,14 +695,13 @@ function wireCodeField(id) {
   document.getElementById(id + "-gen").onclick = async () => { document.getElementById(id).value = (await import("./js/codes.js")).makeCode(); };
 }
 
-// A code, shown once: QR code and text, to print or copy. The server keeps only its hash.
-function showCode(pack, code, qr) {
+// A code, shown once, to print or copy. The server keeps only its hash.
+function showCode(pack, code) {
   painting++;
   view = { codes: true };
   shell('<h2>Code de « ' + esc(pack.name) + ' »</h2>' +
     '<div class="card block"><p><b>Code affiché une seule fois</b> : le noter maintenant.</p></div>' +
-    '<div class="codes" style="margin-top:12px"><div class="code-card">' + (qr ? '<img alt="" src="data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(qr))) + '">' : '') +
-      '<div class="code">' + esc(code) + '</div><div class="for">' + esc(pack.name) + '</div></div></div>' +
+    '<div class="codes" style="margin-top:12px"><div class="code-card"><div class="code">' + esc(code) + '</div><div class="for">' + esc(pack.name) + '</div></div></div>' +
     '<div style="margin-top:16px" class="btns"><button id="print">Imprimer la carte</button><button id="copy">Copier</button><button class="primary" id="done">Terminé</button></div>');
   document.getElementById("print").onclick = () => window.print();
   document.getElementById("copy").onclick = async () => { try { await navigator.clipboard.writeText(code); toast("Code copié."); } catch (e) { toast(code, false); } };
@@ -745,7 +743,7 @@ function paintPack(id, packs) {
   document.getElementById("add-code").onclick = async () => {
     const code = document.getElementById("new-code").value.trim();
     if (!code) return toast("Taper un code, ou le générer.", true);
-    try { const r = await api("POST", "packs/" + enc(id) + "/codes", { code, uses: +document.getElementById("new-uses").value || 1 }); showCode(r.pack, r.code, r.qr); }
+    try { const r = await api("POST", "packs/" + enc(id) + "/codes", { code, uses: +document.getElementById("new-uses").value || 1 }); showCode(r.pack, r.code); }
     catch (e) { toast(e, true); }
   };
   document.getElementById("rm-pack").onclick = async () => {

@@ -549,7 +549,6 @@ public class MainActivity extends Activity {
      *   adb shell am start -n com.maos.launcher/.MainActivity --es maos_github_token <key>
      */
     private static final int SCAN_SERVER = 7;   // ScanActivity: the server's QR code
-    private static final int SCAN_CODE = 8;     // ScanActivity: a pack's code (docs/MPACK.md)
 
     /** A pack's code checked off the UI thread (PBKDF2 takes a moment); the
      *  answer goes to the interface as window.maosCodeEvent(json). */
@@ -570,9 +569,6 @@ public class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         if (request == SCAN_SERVER && result == RESULT_OK && data != null) {
             backup.pairAsync(data.getStringExtra(ScanActivity.EXTRA_URL), data.getStringExtra(ScanActivity.EXTRA_CODE));
-        }
-        if (request == SCAN_CODE && result == RESULT_OK && data != null) {
-            redeemCode(data.getStringExtra(ScanActivity.EXTRA_CODE));
         }
     }
 
@@ -885,15 +881,14 @@ public class MainActivity extends Activity {
             return dock == null ? "" : dock.state();
         }
 
-        /** Diffusion, "Diffuser": back to the Dock after "Arrêter". Shell 0.4.85+. */
+        /** Diffusion, "Diffuser": the only way to the Dock. Shell 0.4.85+. */
         @JavascriptInterface
         public void joinDock(String key) {
             if (!allowed(key) || dock == null) return;
             dock.join();
         }
 
-        /** "Arrêter": the console leaves the Dock, until its screen goes off
-         *  and on again, or joinDock (Dock.leave). Shell 0.4.78+. */
+        /** "Arrêter": the console leaves the Dock (Dock.leave). Shell 0.4.78+. */
         @JavascriptInterface
         public void leaveDock(String key) {
             if (!allowed(key) || dock == null) return;
@@ -1047,13 +1042,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void activateCode(String key, String code) {
             if (allowed(key)) redeemCode(code);
-        }
-
-        /** A pack's code read by the camera (its QR code), then as activateCode. */
-        @JavascriptInterface
-        public void scanCode(String key) {
-            if (allowed(key)) runOnUiThread(() -> startActivityForResult(
-                    new Intent(MainActivity.this, ScanActivity.class).putExtra(ScanActivity.EXTRA_MODE, "code"), SCAN_CODE));
         }
 
         /** Send the saves now. */

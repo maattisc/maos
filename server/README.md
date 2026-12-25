@@ -171,7 +171,7 @@ minutes.
 A pack gives games behind a code, like a key on Steam (`docs/MPACK.md`). On
 the web page: Jeux › Créer un pack: its name, the games (they leave the list
 every console sees), its code (typed, or "Générer"), its uses (across every
-console), an end date. The code is shown once, with its QR code and a card
+console), an end date. The code is shown once, with a card
 to print; only its hash is kept. On a console: Bibliothèque › Activer un
 code: the pack's games show under "Sur le serveur", to install. The pack's
 page says who used which code, revokes a lost one, adds one. From the

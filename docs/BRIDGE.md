@@ -56,9 +56,9 @@ a call from the interface to a method that is not here.
 | `restartUi` | | screen | Reloads the interface (a new version) |
 | `getPlace` | → `hand` or `dock` | screen | Where the interface runs: on the Dock it hides the **hand** rows and asks the console for its files (shell 0.4.76+) |
 | `isDocked` | → bool | hand | The console is on the Dock: its page shows "Diffusion" (shell 0.4.78+) |
-| `leaveDock` | `key` | console | "Arrêter", on the console or in Diffusion on the TV: leaves the Dock until the screen goes off and on, or `joinDock` (shell 0.4.78+) |
-| `joinDock` | `key` | hand | Diffusion, "Diffuser": back to the Dock after "Arrêter" (shell 0.4.85+) |
-| `getDockState` | → `""`, `on`, `held` or `looking` | console | The Dock, for Diffusion: none set up, on it, left with "Arrêter", looked for (shell 0.4.85+) |
+| `leaveDock` | `key` | console | "Arrêter", on the console or in Diffusion on the TV: leaves the Dock (shell 0.4.78+) |
+| `joinDock` | `key` | hand | Diffusion, "Diffuser": goes on the Dock, the only way there (shell 0.4.85+) |
+| `getDockState` | → `""`, `on`, `held` or `looking` | console | The Dock, for Diffusion: none set up, on it, not on it, on its way there (shell 0.4.85+) |
 | `getShellVersion` | → text | screen | This shell's version, shown next to the interface's |
 | `checkForUpdate` | | console | Looks for a new release; progress as `maosUpdateEvent` |
 | `getUpdateStatus` | → JSON `{"state", "version", "message"}` | console | The last update's state |
@@ -118,7 +118,6 @@ a call from the interface to a method that is not here.
 | `installFromServer` | `key, id, file` → bool | console | Installs one; progress as `maosDownloadEvent` |
 | `listLockedPacks` | → JSON | console | Packs shown with a padlock |
 | `activateCode` | `key, code` | console | A pack's code; the answer as `maosCodeEvent` |
-| `scanCode` | `key` | console | The same, read by the camera |
 | `getFamily` | `key` → JSON (`{}` without a server) | console | Members, unlocks, avatars (`docs/MEMBERS.md`) |
 | `refreshFamily` | `key` | console | Asks the server now; `maosServerEvent {"family": true}` if it changed |
 | `setMemberAvatar` | `key, member, avatar` | console | A member wears an avatar (`""`: none) |

@@ -196,6 +196,7 @@
   function docked() {
     if (M.place === 'dock' || !dockedEl.hidden) return;
     dockedEl.hidden = false;
+    M.dropApp();
     dockedShow();                      // what is going on, then black
   }
   var dockedTimer = null;

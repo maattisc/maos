@@ -6,8 +6,7 @@ together, maybe behind a code. Until maOS Admin does it in the browser.
         packages/tetris.mgame packages/zelda.mgame --code [7KQ2-X9PF-3M8T] [--uses 1] [--expires 2027-01-31]
         [--show hidden|locked] [--cover cover.png] [--ref game:mario:<sha256>] [--out packages/]
 
---code alone draws one at random. The code is printed once (with its QR code
-when qrencode is installed); only its hash goes in the pack. Without --code,
+--code alone draws one at random. The code is printed once; only its hash goes in the pack. Without --code,
 a plain bundle (no lock).
 Then, the console plugged in:
 
@@ -23,8 +22,6 @@ import importlib.util
 import json
 import os
 import re
-import shutil
-import subprocess
 import sys
 import zipfile
 
@@ -104,8 +101,6 @@ def main():
     print("Made %s (%d KB)." % (path, os.path.getsize(path) // 1024))
     if code:
         print()
-        if shutil.which("qrencode"):
-            subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", code])
         print("  " + code)
         print("\nThe code is shown only now: write it down. Only its hash is in the pack.")
     print("\nConsole plugged in:\n  adb push %s /sdcard/Android/data/com.maos.launcher/files/packs/" % path)

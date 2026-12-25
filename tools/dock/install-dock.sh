@@ -11,7 +11,7 @@
 #     (tools/dock/session.sh, kiosk.sh) on maOS's page;
 #   - maOS's shell (dock/, a user service: maos-dock) and the starter
 #     (tools/dock/console-on-tv.py, a user service: console-on-tv): the
-#     Bluetooth announcement and the console's own Wi-Fi network;
+#     console's own Wi-Fi network;
 #   - the link's key and the network's name and password, drawn here: never
 #     in the repository. ~/dock/console-dock.cfg holds what the console needs
 #     (its /data/adb/maos/dock.cfg; tools/dock/pair-console.ps1 puts it there).
@@ -32,7 +32,7 @@ echo "== packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q --no-install-recommends \
-  python3 python3-dbus python3-gi libsdl2-2.0-0 \
+  python3 libsdl2-2.0-0 \
   cage chromium wlr-randr libgl1-mesa-dri mesa-va-drivers fonts-roboto fonts-noto-core \
   network-manager iw rfkill bluez polkitd dbus-user-session \
   pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils \
@@ -75,13 +75,13 @@ fi
 echo "== the files"
 as_user mkdir -p "$H/maos/dock" "$H/dock" "$H/.config/systemd/user/default.target.wants"
 for f in "$REPO"/dock/*; do as_user cp "$f" "$H/maos/dock/"; done
-for f in session.sh kiosk.sh full-range.py console-on-tv.py tv_on.py; do as_user cp "$REPO/tools/dock/$f" "$H/dock/"; done
+for f in session.sh kiosk.sh full-range.py console-on-tv.py; do as_user cp "$REPO/tools/dock/$f" "$H/dock/"; done
 # maOS's font, for the waiting page (the console brings its own with the interface).
 as_user mkdir -p "$H/.local/share/fonts"
 for f in "$REPO"/ui/fonts/*.woff2; do as_user cp "$f" "$H/.local/share/fonts/"; done
 as_user cp "$REPO/dock/maos-dock.service" "$H/.config/systemd/user/maos-dock.service"
 as_user sh -c "cat > '$H/.config/systemd/user/console-on-tv.service'" <<'S'
-# maOS Dock (docs/KUBB.md): the Bluetooth announcement and the console's network.
+# maOS Dock (docs/KUBB.md): the console's network.
 [Unit]
 Description=maOS Dock: the console's network, and the TV to maOS
 

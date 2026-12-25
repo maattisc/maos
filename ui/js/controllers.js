@@ -76,7 +76,7 @@
     disconnect: function (btn) {
       if (!bridge.disconnectController(window.maosKey, btn.getAttribute('data-address'))) { failed('La manette ne répond pas'); render(); return; }
       M.sfx.back();
-      M.showToast('<span><b>' + M.esc(btn.getAttribute('data-name')) + '</b> est déconnectée, son bouton PS la reconnecte</span>');
+      M.showToast('<span><b>' + M.esc(btn.getAttribute('data-name')) + '</b> est déconnectée</span>');
       render();
     },
     forget: function (btn) {

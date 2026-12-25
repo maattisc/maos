@@ -54,8 +54,6 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
 
     static final String EXTRA_URL = "maos_pair_url";
     static final String EXTRA_CODE = "maos_pair_code";
-    /** "code": read a pack's code (XXXX-XXXX-XXXX) instead of the server's link. */
-    static final String EXTRA_MODE = "maos_scan_mode";
     /** The server's address (https, or this phone for tests) and the code. */
     private static final Pattern LINK = Pattern.compile(
             "^(https://[A-Za-z0-9.-]+(?::\\d+)?|http://(?:127\\.0\\.0\\.1|localhost)(?::\\d+)?)/pair#([A-Za-z0-9_-]{16,})$");
@@ -73,7 +71,6 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
     private volatile boolean decoding, done;
     private final QRCodeReader reader = new QRCodeReader();
     private final Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
-    private boolean codeMode;                  // a pack's code, not the server's link
 
     @Override
     protected void onCreate(Bundle state) {
@@ -100,9 +97,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
         hint = new TextView(this);
         hint.setTextColor(0xFF1D2028);
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        codeMode = "code".equals(getIntent().getStringExtra(EXTRA_MODE));
-        hint.setText(codeMode ? "QR code de la carte"
-                : "QR code du serveur (maOS Admin : Consoles › Ajouter une console)");
+        hint.setText("QR code du serveur");
         bar.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
         switchButton = button("Changer de caméra (Y)", v -> switchCamera());
         switchButton.setVisibility(Camera.getNumberOfCameras() > 1 ? View.VISIBLE : View.GONE);
@@ -284,20 +279,9 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
 
     private void found(String text) {
         if (done) return;
-        if (codeMode) {
-            if (Codes.normalize(text) == null) {
-                hint.setText("Ce n'est pas un code maOS (XXXX-XXXX-XXXX).");
-                return;
-            }
-            done = true;
-            close();
-            setResult(RESULT_OK, new Intent().putExtra(EXTRA_CODE, text.trim()));
-            finish();
-            return;
-        }
         Matcher m = LINK.matcher(text == null ? "" : text.trim());
         if (!m.matches()) {
-            hint.setText("Ce n'est pas le QR code d'un serveur maOS. Sur la page du serveur : Consoles › Ajouter une console.");
+            hint.setText("Ce n'est pas le QR code d'un serveur maOS");
             return;
         }
         done = true;
