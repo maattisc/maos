@@ -7,7 +7,7 @@ Step 4 (maOS Admin) to come.
 Decision entry: `docs/DECISIONS.md`, "Packs and codes; one maOS Admin".
 
 maOS gets a way to give games and apps **unlocked by a code**, like a key on
-Steam: someone types (or scans) `7KQ2-X9PF-3M8T` in the Boutique, and a
+Steam: someone types `7KQ2-X9PF-3M8T` in the Boutique, and a
 game appears. Three rules shape everything below:
 
 1. **Everything works without a server.** A console alone, set up by cable,
@@ -74,7 +74,7 @@ without dashes or spaces, but its letters and digits exactly as written,
 like a password (`EL0N` is not `ELON`). Whoever makes a pack types its code, or
 "Générer" draws one, like a password: 12 symbols of Crockford's base32 (no
 I, L, O, U: no look-alikes), 60 bits from a secure random source. **Shown
-once** (with its QR code, and a printable card), then only its hash is
+once** (with a printable card), then only its hash is
 kept; the server refuses a code a pack already takes. A drawn code behind
 PBKDF2 cannot be found by trying, even with the pack in hand; a typed one
 is as strong as what was typed.
@@ -95,8 +95,7 @@ Admin), Java (console).
   is opened at once: its packages go where they always go. A locked pack
   stays in `files/packs/<id>/`, its packages not opened, so they show
   nowhere (or only as a padlock tile if `show` is `locked`).
-- **Boutique › Activer un code**: a field (the console's keyboard) and
-  "Scanner" (`ScanActivity` also reads a code's QR). The console
+- **Boutique › Activer un code**: a field (the console's keyboard). The console
   checks its own locked packs first; if none takes the code and it is
   linked to a server, it asks the server. Unlocked: "Débloqué : Pour
   l'anniversaire de Léo", its packages are opened (or downloaded, for
@@ -153,7 +152,7 @@ The Windows app is frozen, then removed once maOS Admin does all it does.
 
 1. **This document** and its decision entry, agreed.
 2. **Console** (built): read `.mpack` (plain and locked), Bibliothèque ›
-   Activer un code (keyboard and QR), `unlocked.json`; `Codes.java` checked
+   Activer un code (keyboard), `unlocked.json`; `Codes.java` checked
    by the CI against `server/tests/codes.tsv`, which the server's tests
    check too. Packs made by `tools/make-pack.py`, pushed by cable. References
    (packages not carried) are not fetched yet: the console says how many
@@ -164,7 +163,7 @@ The Windows app is frozen, then removed once maOS Admin does all it does.
    `POST /v1/redeem` (uses across consoles, the same console twice is one
    use, expiry by the server's date, revoked codes), `unlocked.json` per
    console (a reset console sees its packs' games again). Admin page: Jeux ›
-   Packs et codes (make, codes shown once with QR codes and cards to print,
+   Packs et codes (make, codes shown once with cards to print,
    who used which code, revoke, more codes, remove). The console asks the
    server when no pack of its own takes a code.
 4. **maOS Admin unified**: the web installer and the server's page become

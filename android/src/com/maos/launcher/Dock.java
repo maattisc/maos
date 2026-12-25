@@ -1,30 +1,18 @@
 package com.maos.launcher;
 
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.le.BluetoothLeScanner;
-import android.bluetooth.le.ScanCallback;
-import android.bluetooth.le.ScanFilter;
-import android.bluetooth.le.ScanResult;
-import android.bluetooth.le.ScanSettings;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.ParcelUuid;
 import android.os.SystemClock;
 import android.util.Log;
 
-import java.util.Collections;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * The whole console on the TV, with no network at all (docs/DOCK.md, "The
- * whole console on the TV"). Neither the router nor the Internet: the Dock
- * (a Raspberry Pi on the TV) announces itself by Bluetooth Low Energy while a
- * TV is plugged in and it is not linked yet. Screen on, maOS listens for that
- * announcement (low power scan, filtered on maOS's service id). When it sees
- * it, it makes a Wi-Fi network for the Dock alone; the Dock joins it and shows
- * the console's screen (tools/dock/console-on-tv.py).
+ * whole console on the TV"). Neither the router nor the Internet. Only when
+ * asked, in Diffusion ("Diffuser", join()): maOS makes a Wi-Fi network for the
+ * Dock alone; the Dock, which looks for it, joins it (tools/dock/console-on-tv.py).
  *
  * The network is always 2.4 GHz (the Pi 3B has nothing else): on the
  * router's channel when the console is on a 2.4 GHz router (one radio, no
@@ -34,13 +22,10 @@ import java.util.concurrent.Executors;
  *
  * The Dock never calls the console (that would wake it in standby): only the
  * console acts. Set up by /data/adb/maos/dock.cfg (root only: SSID=, PASS=);
- * without it, or without root, nothing happens. maOS turns Bluetooth on once
- * per start if it is off and a Dock is set up.
+ * without it, or without root, nothing happens.
  */
 final class Dock {
 
-    /** maOS's own id, the same in console-on-tv.py. */
-    static final UUID SERVICE = UUID.fromString("2b73e495-503d-4e01-8e69-47f8b3e326a2");
     private static final String CFG = "/data/adb/maos/dock.cfg";
     // The script this class replaces: both at once would fight over the network.
     private static final String OLD = "/data/adb/service.d/maos-dock.sh";
@@ -49,7 +34,6 @@ final class Dock {
     private static final long TICK_MS = 3000;
     private static final long JOIN_MS = 45000;    // the Dock looks every 4 s, but may miss it at first
     private static final long GONE_MS = 10000;    // the Dock left (no TV any more)
-    private static final long RETRY_MS = 30000;   // after a network the Dock never joined
     private static final int CHANNEL_6 = 2437;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -61,10 +45,9 @@ final class Dock {
     private final java.util.function.Function<byte[], DockLink> makeLink;
     private volatile boolean screen;        // the screen is on
     private volatile boolean ap;            // the network is up, or on its way
-    private volatile long apSince, dockSeen, retryAfter;
+    private volatile long apSince, dockSeen;
     private volatile boolean checking;
-    private volatile boolean held;          // "Arrêter": no Dock until the next screen on
-    private boolean scanning, askedBluetooth;   // main thread
+    private volatile boolean wanted;        // "Diffuser" was pressed, and the Dock not left since
 
     /** makeLink: the link to the Dock's shell, for the key of dock.cfg (KEY=). */
     Dock(java.util.function.Function<byte[], DockLink> makeLink) {
@@ -77,20 +60,19 @@ final class Dock {
         handler.post(() -> {
             if (screen) return;
             screen = true;
-            held = false;
             handler.removeCallbacks(tick);
             handler.post(tick);
         });
     }
 
-    /** Screen off: no scan, no network; but maOS on the Dock goes on (the
+    /** Screen off: no network; but maOS on the Dock goes on (the
      *  console's screen may sleep while the TV shows maOS). */
     void screenOff() {
         handler.post(() -> {
             screen = false;
             if (docked() || joining()) return;
+            wanted = false;
             handler.removeCallbacks(tick);
-            stopScan();
             if (ap) one.execute(this::stopAp);
         });
     }
@@ -105,28 +87,36 @@ final class Dock {
      *  screen off after 10 s, before the link is there. It then goes on, for
      *  JOIN_MS at most. */
     private boolean joining() {
-        return link != null && ap && !held && SystemClock.elapsedRealtime() - apSince < JOIN_MS;
+        return link != null && ap && wanted && SystemClock.elapsedRealtime() - apSince < JOIN_MS;
     }
 
     /** The Dock, for the Diffusion page (Bridge.getDockState): "" none set
-     *  up, "on" maOS is on it, "held" left with "Arrêter", else "looking". */
+     *  up, "on" maOS is on it, "looking" on its way there, else "held". */
     String state() {
         if (link == null) return "";
-        return docked() ? "on" : held ? "held" : "looking";
+        return docked() ? "on" : wanted ? "looking" : "held";
     }
 
-    /** Diffusion, "Diffuser" (Bridge.joinDock): back to the Dock after "Arrêter". */
+    /** Diffusion, "Diffuser" (Bridge.joinDock): the only way to the Dock. */
     void join() {
-        held = false;                        // the next tick looks for it again
-        retryAfter = 0;
+        handler.post(() -> {
+            if (ssid == null || !screen) return;
+            wanted = true;
+            start();
+        });
     }
 
-    /** "Arrêter" (Bridge.leaveDock): the console leaves the Dock,
-     *  and does not go back to it until its screen goes off and on again. */
+    /** The network, unless the one before is still going down (the next tick then). */
+    private void start() {
+        if (ap) return;
+        ap = true;
+        one.execute(this::startAp);
+    }
+
+    /** "Arrêter" (Bridge.leaveDock): the console leaves the Dock. */
     void leave() {
-        held = true;
+        wanted = false;
         handler.post(() -> {
-            stopScan();
             if (ap) one.execute(this::stopAp);
         });
     }
@@ -134,7 +124,6 @@ final class Dock {
     void close() {
         screen = false;
         handler.removeCallbacks(tick);
-        stopScan();
         if (ap) one.execute(this::stopAp);
         one.shutdown();
     }
@@ -177,74 +166,20 @@ final class Dock {
         @Override public void run() {
             if (ssid == null) return;
             if (!screen && !docked() && !joining()) {          // the console left the Dock, screen off
+                wanted = false;
                 if (ap) one.execute(Dock.this::stopAp);
                 return;
             }
-            if (held) {
+            if (!wanted) {
                 if (ap) one.execute(Dock.this::stopAp);
             } else if (ap) {
                 if (!checking) { checking = true; one.execute(Dock.this::check); }
             } else if (screen) {
-                scan();
+                start();
             }
             handler.postDelayed(this, TICK_MS);
         }
     };
-
-    // ----------------------------------------------------------------- scan
-
-    private void scan() {
-        BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-        if (a == null) return;
-        if (!a.isEnabled()) {
-            scanning = false;
-            if (!askedBluetooth) {
-                askedBluetooth = true;
-                Log.i("maOS", "dock: Bluetooth turned on");
-                a.enable();
-            }
-            return;
-        }
-        if (scanning) return;
-        BluetoothLeScanner s = a.getBluetoothLeScanner();
-        if (s == null) return;
-        ScanFilter f = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SERVICE)).build();
-        ScanSettings st = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build();
-        try {
-            s.startScan(Collections.singletonList(f), st, found);
-            scanning = true;
-        } catch (RuntimeException e) {     // SecurityException, Bluetooth going off
-            Log.w("maOS", "dock: scan refused: " + e);
-        }
-    }
-
-    private void stopScan() {
-        if (!scanning) return;
-        scanning = false;
-        BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-        BluetoothLeScanner s = a == null ? null : a.getBluetoothLeScanner();
-        try {
-            if (s != null) s.stopScan(found);
-        } catch (RuntimeException ignored) { /* Bluetooth already off */ }
-    }
-
-    private final ScanCallback found = new ScanCallback() {
-        @Override public void onScanResult(int type, ScanResult r) {
-            handler.post(Dock.this::dockThere);
-        }
-        @Override public void onScanFailed(int code) {
-            Log.w("maOS", "dock: scan failed " + code);
-            handler.post(() -> scanning = false);
-        }
-    };
-
-    private void dockThere() {
-        if (!screen || held || ap || ssid == null || SystemClock.elapsedRealtime() < retryAfter) return;
-        Log.i("maOS", "dock: the Dock is there");
-        ap = true;
-        stopScan();
-        one.execute(this::startAp);
-    }
 
     // -------------------------------------------------------------- network
 
@@ -252,7 +187,7 @@ final class Dock {
             "I=$(iw dev | grep -B8 'type AP' | sed -n 's/.*Interface //p' | tail -1)";
 
     private void startAp() {
-        if (!screen) { ap = false; return; }
+        if (!screen || !wanted) { ap = false; return; }
         apSince = SystemClock.elapsedRealtime();
         dockSeen = 0;
         String out = SystemSetup.Root.run("dock network on",
@@ -281,16 +216,16 @@ final class Dock {
         String last = out == null ? "" : out.trim().replaceAll("(?s).*\n", "");
         String[] w = last.split("\\s+");
         if (w.length < 3 || !w[0].equals("ap")) {
+            wanted = false;
             stopAp();
-            retryAfter = SystemClock.elapsedRealtime() + RETRY_MS;
             return;
         }
         // Android may put the network on the router's band instead (5 GHz):
         // the Pi 3B would never see it.
         if (w.length >= 4 && w[3].matches("\\d+") && Integer.parseInt(w[3]) > 3000) {
             Log.w("maOS", "dock: Android moved the network to " + w[3] + " MHz, the Dock cannot see it");
+            wanted = false;
             stopAp();
-            retryAfter = SystemClock.elapsedRealtime() + 4 * RETRY_MS;
             return;
         }
         if (!screen && !joining()) stopAp();       // the screen went off meanwhile
@@ -314,6 +249,7 @@ final class Dock {
             out = out.trim().replaceAll("(?s).*\n", "");   // the last line only
             if (out.equals("none")) {               // Android took it down by itself
                 Log.i("maOS", "dock: the network went away");
+                if (dockSeen == 0) wanted = false;   // else made again, once
                 stopAp();
                 return;
             }
@@ -325,7 +261,7 @@ final class Dock {
                 if (l != null && w.length >= 3 && w[2].matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) l.dockAt(w[2]);
             } else if (dockSeen == 0 ? now - apSince > JOIN_MS : now - dockSeen > GONE_MS) {
                 Log.i("maOS", dockSeen == 0 ? "dock: the Dock never joined" : "dock: the Dock left");
-                if (dockSeen == 0) retryAfter = now + RETRY_MS;
+                wanted = false;
                 stopAp();
             }
         } finally {

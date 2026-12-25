@@ -392,8 +392,14 @@ try {
   });
   check(toast.ringed && toast.pressed, "the controller reaches a notification's button and presses it");
   check(toast.closed && toast.back, 'back closes the notification, the ring goes back to the page');
+  // An app open in hand: closed on the way, or it would play on under the black page.
+  await hand.evaluate(() => window.maos.openApp({ id: 'x', name: 'X', open: 'url', url: 'about:blank#app', carried: true }, document.body));
+  await sleep(700);
+  const wasOpen = await hand.evaluate(() => window.maos.isAppOpen());
   await hand.evaluate(() => window.maosDocked(true));
   await sleep(700);
+  check(wasOpen && await hand.evaluate(() => !window.maos.isAppOpen() && document.getElementById('app-frame').src === 'about:blank'
+    && document.getElementById('app-view').hidden), 'docked: the app open in hand is closed');
   check(await hand.isVisible('#docked'), 'docked: the console shows "Diffusion"');
   await hand.screenshot({ path: join(work, 'hand-docked.png') });
   await sleep(5500);

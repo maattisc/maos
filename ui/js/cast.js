@@ -23,9 +23,9 @@
   var onDock = M.place === 'dock';     // this page is on the TV: only "Arrêter"
 
   function direct() { return !onDock && !!(bridge && bridge.castScan) && M.isRooted(); }
-  // The Dock (shell 0.4.85+): "" none, "on", "held" (left with "Arrêter") or "looking".
+  // The Dock (shell 0.4.89+): "" none, "on", "looking" (on its way there) or "held".
   function dockState() { return bridge && bridge.getDockState ? bridge.getDockState() : ''; }
-  var dockUntil = 0;                   // "Diffuser" on the Dock pressed: looked for until then
+  var dockTimer = null;                // "Diffuser" on the Dock pressed: watched until it is there, or not
 
   function current() { return bridge && bridge.getCastDisplay ? bridge.getCastDisplay() : ''; }
 
@@ -57,13 +57,12 @@
       // An action is a button, not a grey value (design rules: docs/DECISIONS.md, "Design pass").
       html += '<div class="row"><span>Aucune télévision trouvée</span><button class="pill-btn row-btn" data-action="scan">Recommencer</button></div>';
     }
-    // The Dock, near its TV: maOS goes there by itself, unless it was stopped.
+    // The Dock: only when asked, here.
     var dock = dockState();
     if (dock) {
-      html = '<h2 class="section-title">Dock</h2>' + (dock === 'held'
+      html = '<h2 class="section-title">Dock</h2>' + (dock === 'held' && !dockTimer
         ? '<div class="row"><span>Dock</span><button class="pill-btn row-btn" data-action="dock">Diffuser</button></div>'
-        : '<div class="row"><span>Dock</span><span class="row-value">' +
-          (Date.now() < dockUntil ? 'Connexion…' : 'Automatique à proximité') + '</span></div>') + html;
+        : '<div class="row"><span>Dock</span><span class="row-value">Connexion…</span></div>') + html;
     }
     content.innerHTML = html;
   }
@@ -81,8 +80,15 @@
     },
     dock: function () {
       bridge.joinDock(window.maosKey);
-      dockUntil = Date.now() + 30000;  // "Diffusion" covers this page once it is there (main.js)
-      setTimeout(function () { if (!page.hidden) render(); }, 30100);
+      clearInterval(dockTimer);
+      dockTimer = setInterval(function () {   // "Diffusion" covers this page once it is there (main.js)
+        var s = dockState();
+        if (s === 'looking') return;
+        clearInterval(dockTimer);
+        dockTimer = null;
+        if (s === 'held') { M.haptic(30); M.showToast('<span>Le <b>Dock</b> ne répond pas</span>'); }
+        if (!page.hidden) render();
+      }, 1000);
       M.sfx.select();
       M.haptic(10);
       render();

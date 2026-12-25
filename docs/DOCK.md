@@ -85,33 +85,22 @@ kiosk comes back (6 s).
    It shows the maOS logo, its blue dot pulsing, and "Recherche de la
    console". No clock: the Pi has none of its own, and away from home no
    network to set it.
-5. **Pi**: Bluetooth on, with an address that changes (Raspberry Pi OS
-   blocks it at first): `sudo rfkill unblock bluetooth`, then
-   `Privacy = device` in `/etc/bluetooth/main.conf` and
-   `sudo systemctl restart bluetooth`.
-6. **Console**: `/data/adb/maos/dock.cfg` (root only, 600) with the `SSID=`
+5. **Console**: `/data/adb/maos/dock.cfg` (root only, 600) with the `SSID=`
    and `PASS=` lines of the Pi's `~/scrcpy/direct.cfg`. maOS (shell 0.4.74 or
    later) does the rest (`Dock.java`). The old `maos-dock.sh` must go from
    `/data/adb/service.d/`: while it is there, maOS leaves the Dock to it.
-   maOS turns Bluetooth on (once per start) if it is off.
 
 ### How it runs
 
-- **The Dock announces itself** (`console-on-tv.py`): while a TV is plugged
-  in and it is not linked to the console, it sends a Bluetooth Low Energy
-  announcement, like a beacon: maOS's service id, not connectable, no name,
-  and an address that changes. Meanwhile it looks for the console's network
-  every 4 s (by itself NetworkManager may wait 2 minutes) and joins it as
-  soon as it is seen. The announcement stops once linked: the Pi 3B's chip
-  shares its radio between Bluetooth and 2.4 GHz Wi-Fi, and the picture
-  comes first.
-- **The console decides** (`Dock.java` in maOS): only with its screen on and
-  its network down, it listens for that announcement (Android's low power
-  scan, filtered on the id by the Bluetooth chip itself). When it hears it, it
-  makes a Wi-Fi network for the Dock alone (`cmd wifi start-softap`, as
+- **The Dock looks** (`console-on-tv.py`): while a TV is plugged in and it is
+  not linked to the console, it looks for the console's network every 4 s (by
+  itself NetworkManager may wait 2 minutes) and joins it as soon as it is seen.
+- **The console decides** (`Dock.java` in maOS): asked by "Diffuser" in
+  Diffusion (shell 0.4.89; before, by itself on the Dock's Bluetooth
+  announcement), it makes a Wi-Fi network for the Dock alone (`cmd wifi start-softap`, as
   root), and keeps it while the Dock is on it (`iw dev <ap> station dump`).
   It takes it down at screen off, when the Dock has been gone 10 s, or when
-  the Dock never joined within 45 s (then it waits 30 s before trying again).
+  the Dock never joined within 45 s.
 - **The Dock follows**: it shows the console over the kiosk, which keeps
   running underneath. When the network goes, the TV's mode and the kiosk come
   back. TV unplugged: the Dock leaves the network, so the console takes it
@@ -130,8 +119,7 @@ The Pi 3B has 2.4 GHz Wi-Fi only, so the network is always 2.4 GHz:
 - **console on a 5 GHz router**: asked on channel 6, *to test*. Android may
   move the network to the router's 5 GHz channel instead (one channel at a
   time); the Pi would never see it. maOS checks the channel it got, takes such
-  a network down and logs it (`dock: Android moved the network...`), then
-  waits 2 minutes.
+  a network down and logs it (`dock: Android moved the network...`).
 
 The Pi's chip can hold two channels at once (`iw list`: two `managed`
 interfaces, `#channels <= 2`): it can stay on its router and join the

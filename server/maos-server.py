@@ -95,7 +95,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 27                       # maos-server update and the web page compare it with GitHub's
+VERSION = 28                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -1331,21 +1331,21 @@ class AdminHandler(Handler):
         except (TypeError, ValueError) as e:
             return self.fail(400, str(e))
         # Packs (docs/MPACK.md): made of library packages; new codes; a code revoked.
-        # The codes are answered once, with their QR codes, and kept nowhere.
+        # The codes are answered once, and kept nowhere.
         if p == ["api", "packs"]:
             try:
                 code = create_pack(args.get("id"), args.get("name"), args.get("files") or [], args.get("code") or "",
                                    int(args.get("uses") or 1), args.get("expires") or None, args.get("show") or "hidden")
             except (TypeError, ValueError) as e:
                 return self.fail(400, str(e))
-            return self.reply(200, {"pack": pack_summary(args["id"]), "code": code, "qr": qr_svg(code) if code else None})
+            return self.reply(200, {"pack": pack_summary(args["id"]), "code": code})
         if len(p) == 4 and p[:2] == ["api", "packs"] and p[3] in ("codes", "revoke"):
             if not pack_info(p[2]):
                 return self.fail(404, "no such pack")
             try:
                 if p[3] == "codes":
                     code = add_code(p[2], args.get("code"), int(args.get("uses") or 1))
-                    return self.reply(200, {"pack": pack_summary(p[2]), "code": code, "qr": qr_svg(code)})
+                    return self.reply(200, {"pack": pack_summary(p[2]), "code": code})
                 revoke_code(p[2], int(args.get("index")))
                 return self.reply(200, {"pack": pack_summary(p[2])})
             except (TypeError, ValueError) as e:
@@ -2911,12 +2911,9 @@ def cmd_library_add(args):
 
 
 def print_code(code):
-    import subprocess
     if not code:
         return
     print()
-    if shutil.which("qrencode"):
-        subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", code])
     print("  " + code)
     print("\nThe code is shown only now: write it down (only its hash is kept).")
 

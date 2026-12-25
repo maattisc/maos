@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """maOS Dock (docs/DOCK.md, "The whole console on the TV"), Dock side.
 
-No network needed, neither the router nor the Internet. While a TV is on
-(tv_on.py) and the console's own Wi-Fi network is not joined yet, the Dock sends a
-small Bluetooth Low Energy announcement (a maOS service id, nothing else) and
-looks for that network every few seconds. The console, screen on, sees the
-announcement and makes the network (Dock.java in maOS). The Dock joins it
-(direct0, made by direct-on.sh), stops the announcement, and shows the
-console's screen on the TV with its sound, over the web kiosk. When the
-network goes, the kiosk comes back. Runs as the kiosk's user:
-console-on-tv.service.
+No network needed, neither the router nor the Internet. While a TV is plugged
+in and the console's own Wi-Fi network is not joined yet, the Dock looks for
+that network every few seconds. The console makes it when asked, in Diffusion
+(Dock.java in maOS): the Dock never calls it. The Dock joins it (direct0, made
+by direct-on.sh), and shows the console's screen on the TV with its sound,
+over the web kiosk. When the network goes, the kiosk comes back. Runs as the
+kiosk's user: console-on-tv.service.
 
 maOS on the Dock (docs/DOCKED.md): when the Dock has maOS's shell too
 (~/dock/link.key, dock/maos-dock.py), the console links to it over the same
@@ -25,16 +23,8 @@ import os
 import re
 import shutil
 import subprocess
-import threading
 import time
 import urllib.request
-
-import dbus
-import dbus.mainloop.glib
-import dbus.service
-from gi.repository import GLib
-
-import tv_on
 
 HOME = os.path.expanduser("~")
 
@@ -57,9 +47,6 @@ SSID = cfg("SSID", "maos-direct")
 MAOS = os.path.exists(f"{HOME}/dock/link.key")
 MAOS_STATE = "http://127.0.0.1:8480/state"
 LINK_WAIT_S = 15
-# maOS's own id, the same in Dock.java. Says "a maOS Dock is here", nothing
-# about whose.
-SERVICE = "2b73e495-503d-4e01-8e69-47f8b3e326a2"
 LOOK_S = 4          # how often to look for the console's network meanwhile
 ENV = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}", WAYLAND_DISPLAY="wayland-0",
            SDL_VIDEO_DRIVER="wayland")
@@ -137,79 +124,6 @@ def look():
         run("nmcli", "device", "wifi", "rescan", "ifname", LINK)
 
 
-class Beacon(dbus.service.Object):
-    """The BLE announcement, through BlueZ (LEAdvertisingManager1). Not
-    connectable, no name. The Pi 3B's chip shares its radio between
-    Bluetooth and 2.4 GHz Wi-Fi: the announcement stops while the console is
-    shown. BlueZ drops it by itself if this program stops."""
-
-    PATH = "/com/maos/dock/beacon"
-
-    def __init__(self):
-        dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
-        self.bus = dbus.SystemBus()
-        super().__init__(self.bus, self.PATH)
-        self.want = False      # asked by the main loop
-        self.on = False        # registered with BlueZ
-        self.busy = False      # a call to BlueZ on its way
-        self.tried = 0.0
-        threading.Thread(target=GLib.MainLoop().run, daemon=True).start()
-
-    def set(self, want):
-        """From the main loop, every second: retried every 10 s if BlueZ refused."""
-        if want != self.want or (want != self.on and time.monotonic() - self.tried > 10):
-            self.want = want
-            GLib.idle_add(self._apply)
-
-    def _apply(self):
-        if self.busy or self.want == self.on:
-            return False
-        self.tried = time.monotonic()
-        try:
-            adapter = self.bus.get_object("org.bluez", "/org/bluez/hci0")
-            mgr = dbus.Interface(adapter, "org.bluez.LEAdvertisingManager1")
-            if self.want:
-                props = dbus.Interface(adapter, "org.freedesktop.DBus.Properties")
-                if not props.Get("org.bluez.Adapter1", "Powered"):
-                    props.Set("org.bluez.Adapter1", "Powered", dbus.Boolean(True))
-        except dbus.DBusException as e:
-            print(f"bluetooth: {e.get_dbus_name()}: {e}", flush=True)
-            return False
-        self.busy = True
-        if self.want:
-            mgr.RegisterAdvertisement(self.PATH, {}, reply_handler=lambda: self._done(True),
-                                      error_handler=lambda e: self._failed(e, False))
-        else:
-            mgr.UnregisterAdvertisement(self.PATH, reply_handler=lambda: self._done(False),
-                                        error_handler=lambda e: self._failed(e, False))
-        return False
-
-    def _done(self, on):
-        self.on, self.busy = on, False
-        print("announcing" if on else "announcement stopped", flush=True)
-        GLib.idle_add(self._apply)   # asked otherwise meanwhile
-
-    def _failed(self, e, on):
-        self.on, self.busy = on, False
-        print(f"bluetooth: {e.get_dbus_name()}: {e}", flush=True)
-
-    @dbus.service.method("org.freedesktop.DBus.Properties", in_signature="s", out_signature="a{sv}")
-    def GetAll(self, interface):
-        return {"Type": dbus.String("broadcast"),
-                "ServiceUUIDs": dbus.Array([SERVICE], signature="s"),
-                # Often enough for the console's low power scan to catch it soon.
-                "MinInterval": dbus.UInt32(100), "MaxInterval": dbus.UInt32(150)}
-
-    @dbus.service.method("org.bluez.LEAdvertisement1")
-    def Release(self):
-        self.on = False
-
-
-def home():
-    """A network other than the console's, where the TV may answer."""
-    return not linked() and bool(run("ip", "-4", "route", "show", "default").strip())
-
-
 def maos_linked():
     """maOS's shell on this Dock has the console (dock/maos-dock.py)."""
     try:
@@ -271,38 +185,24 @@ def show(host):
         print("back to the kiosk", flush=True)
 
 
-beacon = Beacon()
-tv_is = tv_on.TvOn(f"{HOME}/dock/tv", home).start()
-was = None
-said = None
+was = False
 looked = 0.0
 while True:
     now = tv()
     if now and not was:
-        if was is False:
-            tv_is.plugged()
         time.sleep(2)   # cage first sets the TV up its own way
         kiosk_mode()
     was = now
     host = console() if now else ""
     if host:
-        beacon.set(False)
         show(host)
         continue
     if now and not linked():
-        # Off, it does not call the console; but "Diffuser" there still works.
-        on = tv_is.on()
-        if on != said:
-            print("the TV is on" if on else "the TV is off: not calling the console", flush=True)
-            said = on
-        beacon.set(on)
         if time.monotonic() - looked > LOOK_S:
             look()
             looked = time.monotonic()
-    else:
-        beacon.set(False)
+    elif not now and linked():
         # No TV: leave the console's network, so it takes it down (Dock.java).
-        if not now and linked():
-            print("no TV: leaving the console's network", flush=True)
-            run("nmcli", "connection", "down", "maos-direct")   # the home Wi-Fi may come back
+        print("no TV: leaving the console's network", flush=True)
+        run("nmcli", "connection", "down", "maos-direct")   # the home Wi-Fi may come back
     time.sleep(1)

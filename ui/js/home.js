@@ -161,6 +161,17 @@
   }
   M.isAppOpen = function () { return appOpen; };
   M.currentApp = function () { return M.isAppOpen() ? openedApp : null; };
+  // The console goes on the Dock: the app must not play on, unseen, under the
+  // black page (its sound was heard beside the TV's).
+  M.dropApp = function () {
+    if (!appOpen) return;
+    appOpen = false;
+    clearTimeout(pillTimer);
+    clearTimeout(closeTimer);
+    setAppOpen(false);
+    appView.classList.remove('closing', 'morphing');
+    settleApp();
+  };
   M.closeApp = function () {
     if (!appOpen) return;
     appOpen = false;

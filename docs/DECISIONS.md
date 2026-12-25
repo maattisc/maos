@@ -4,7 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
-## 2026-12-25 — A TV that is off does not get the console
+## 2026-12-25 — The Dock only when asked; the interface speaks for itself
+
+**Decided** (shell 0.4.89, UI 0.9.104, server 28): the console goes on the
+Dock only by "Diffuser" in Diffusion. No Bluetooth announcement any more, nor
+the look at the TV of the entry below. Going there closes the app open on the
+console: it played on under the black page, its sound beside the TV's.
+**Why:** the owner: a console that leaves by itself is a surprise.
+**Also:** no QR code for the packs' codes (they are typed), and no sentence
+that explains where things are or what a page is for: a label, a state, an
+error, nothing else.
+
+## 2026-12-25 — A TV that is off does not get the console (superseded the same day)
 
 **Decided:** the Dock announces itself only while the TV is on
 (`tools/dock/tv_on.py`). **Why:** an LG TV that is off stays "connected" on

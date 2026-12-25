@@ -205,16 +205,13 @@
   // Shell 0.4.58+: the camera reads the server's QR code (its page: Consoles › Ajouter une console).
   function scanRow(label) {
     if (!bridge.scanServer) return '';
-    return '<div class="row"><span class="save-info">' + label +
-      '<small>maOS Admin : Consoles › Ajouter une console</small></span>' +
+    return '<div class="row"><span>' + label + '</span>' +
       '<button class="pill-btn row-btn" data-action="server-scan">Scanner</button></div>';
   }
   function renderServer() {
     var s = serverState();
     if (!s.linked) {
-      return '<div class="row"><span class="save-info">Aucun serveur' +
-        '<small>Les sauvegardes restent sur la console.' + (bridge.scanServer ? '' : ' Un serveur se relie depuis maOS Admin.') +
-        '</small></span></div>' + scanRow('Relier avec un QR code');
+      return '<div class="row"><span>Aucun serveur</span></div>' + scanRow('Relier avec un QR code');
     }
     var state = s.busy ? 'En cours…'
       : s.error === 'key' ? 'Clé refusée : relier la console à nouveau'
@@ -224,7 +221,7 @@
       (s.console ? '<div class="row"><span>Console</span><span class="row-value">' + M.esc(s.console) + '</span></div>' : '') +
       '<div class="row"><span class="save-info">Sauvegardes<small' + (s.error ? ' class="row-alert"' : '') + '>' + state + '</small></span>' +
         '<button class="pill-btn row-btn" data-action="server-backup"' + (s.busy ? ' disabled' : '') + '>Sauvegarder</button></div>' +
-      '<div class="row"><span class="save-info">Récupérer<small>Les sauvegardes et les profils que la console n\'a pas</small></span>' +
+      '<div class="row"><span>Récupérer les sauvegardes</span>' +
         '<button class="pill-btn row-btn" data-action="server-restore"' + (s.busy ? ' disabled' : '') + '>Récupérer</button></div>' +
       scanRow('Changer de serveur');
   }
@@ -239,7 +236,7 @@
     } else if (e.pairError) {
       M.haptic(30);
       M.showToast('<span>' + ({
-        expired: 'Code <b>expiré</b> ou déjà utilisé : en afficher un nouveau',
+        expired: 'Code <b>expiré</b> ou déjà utilisé',
         wait: 'Trop d\'essais : réessayer dans <b>10 minutes</b>'
       }[e.pairError] || 'Impossible de joindre le <b>serveur</b>') + '</span>');
     }
