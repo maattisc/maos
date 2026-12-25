@@ -234,7 +234,7 @@
     var min = M.getAutoSleep();
     if (!min || M.place === 'dock') return;   // the console's screen only
     autoSleepTimer = setTimeout(function () {
-      if (!sleepEl.hidden || M.isAppOpen()) { resetAutoSleep(); return; }
+      if (!sleepEl.hidden || M.isAppOpen() || M.isRemoteOpen()) { resetAutoSleep(); return; }
       sleep();
     }, min * 60000);
   }
@@ -301,6 +301,7 @@
     if (M.isKeysOpen()) { M.closeKeys(); return; }
     if (M.isUnlockPadOpen()) { M.profilesBack(); return; }   // admin code over the lock: give up
     if (!sleepEl.hidden) { sleepTap(); return; }   // counts as a tap on the lock screen
+    if (M.isRemoteOpen()) { M.closeRemote(); return; }
     if (M.isAppOpen()) { M.closeApp(); return; }
     if (M.isProfilesOpen()) { M.profilesBack(); return; }
     if (M.isCodeOpen && M.isCodeOpen()) { M.closeCode(); return; }   // above the Bibliothèque

@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — The Redmi is a Bluetooth controller of the Kubb
+
+**Decided** (shell 0.4.94, UI 0.9.113, Dock 0.6.4): a "Manette" app on the Redmi
+makes it a standard Bluetooth gamepad (Android's HID device profile, which its
+crDroid has). The Kubb needs nothing of its own for it: one more controller,
+paired once in Manettes, that comes back by itself. A short press on Home is the
+controller's, a long one leaves. The screen is black, not off: Android gives an
+app no button while it is off. No waiting time before Diffusion goes.
+
 ## 2026-12-25 — The Kubb puts the TV's mode back itself
 
 **Seen**: the first real sleep. The controller woke the Kubb, but the TV stayed

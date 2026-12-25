@@ -164,6 +164,13 @@
     <button class="pill-btn" id="docked-leave">Arrêter</button>
   </div>
 
+  <!-- The portable console as a controller (remote.js) -->
+  <div id="remote" class="docked" hidden>
+    <span class="docked-title">Manette</span>
+    <span id="remote-state"></span>
+    <button class="pill-btn" id="remote-leave">Arrêter</button>
+  </div>
+
   <!-- Sleep screen: black; a touch shows the lock screen -->
   <div id="sleep" class="sleep" hidden>
     <div id="lock" class="lock" hidden>
@@ -185,6 +192,7 @@
   <script src="js/library.js"></script>
   <script src="js/cast.js"></script>
   <script src="js/controllers.js"></script>
+  <script src="js/remote.js"></script>
   <script src="js/profiles.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/keys.js"></script>

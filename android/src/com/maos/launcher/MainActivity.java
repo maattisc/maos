@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     private Games games;
     private GameDownloads downloads;
     private Controllers controllers;
+    private RemotePad remotePad;           // this console as a controller of the other one (the Manette app)
     private Dock dock;                     // the whole console on the TV, no network needed
     private volatile DockLink dockLink;    // maOS on the Dock: the link to its shell, once set up
     private volatile String dockPad = "";  // the buttons the Dock wants ("game": every button)
@@ -107,6 +108,7 @@ public class MainActivity extends Activity {
         }
         @Override public void onInputDeviceRemoved(int id) {
             gamePad.gone(id);
+            if (remotePad.on()) remotePad.release();
             controllerEvent("{\"state\":\"disconnected\"}");
         }
         @Override public void onInputDeviceChanged(int id) { }
@@ -380,7 +382,8 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
         if (Pads.isPad(event.getSource()) && event.getAction() == MotionEvent.ACTION_MOVE) {
-            if (inGameApp()) gamePad.motion(event);
+            if (remotePad.on()) remotePad.motion(event);
+            else if (inGameApp()) gamePad.motion(event);
             else padRepeater.motion(event);
             return true;
         }
@@ -389,6 +392,10 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (remotePad.on() && Pads.isPad(event.getSource()) && event.getKeyCode() != KeyEvent.KEYCODE_BACK) {
+            remotePad.key(event);
+            return true;
+        }
         if (Pads.isPad(event.getSource()) && event.getKeyCode() != KeyEvent.KEYCODE_BACK && inGameApp()) {
             if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) padWord("home");
@@ -505,6 +512,7 @@ public class MainActivity extends Activity {
         // Controllers: pairing events and controllers coming and going go to
         // the UI as window.maosControllerEvent(json).
         controllers = new Controllers(this, on -> runOnUiThread(() -> kiosk.allowPairingDialog(on)), this::controllerEvent);
+        remotePad = new RemotePad(this, state -> emit("maosRemotePad", state));
         ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(padListener, handler);
         Pads.look(this);
         PadPower.restore();   // a USB controller's power, cut by an earlier run (PadPower)
@@ -725,6 +733,7 @@ public class MainActivity extends Activity {
     protected void onStop() {
         started = false;
         handler.removeCallbacks(trialCheck);
+        if (remotePad.on()) remotePad.release();
         web.onPause();
         web.pauseTimers();
         super.onStop();
@@ -737,7 +746,7 @@ public class MainActivity extends Activity {
     /** A game or an app here, or maOS on the TV: not the moment to restart. */
     private boolean inUse() {
         Dock d = dock;
-        return fromGame || appOpen || (d != null && (d.docked() || d.joining()));
+        return fromGame || appOpen || remotePad.on() || (d != null && (d.docked() || d.joining()));
     }
 
     /** Nothing in use any more: a shell update that waited installs now. */
@@ -780,6 +789,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);   // periodic check, pending volume event
+        remotePad.stop();
         ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).unregisterInputDeviceListener(padListener);
         unregisterReceiver(screenReceiver);
         unregisterReceiver(volumeReceiver);
@@ -1203,6 +1213,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String listPads() {
             try { return Pads.list().toString(); } catch (org.json.JSONException e) { return "[]"; }
+        }
+
+        /** This console becomes a controller of the other one; its state as maosRemotePad. */
+        @JavascriptInterface
+        public boolean startRemotePad(String key) {
+            if (!allowed(key)) return false;
+            handler.post(remotePad::start);
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean stopRemotePad(String key) {
+            if (!allowed(key)) return false;
+            handler.post(() -> { remotePad.stop(); idleAgain(); });
+            return true;
         }
 
         /** Look for Bluetooth controllers in pairing mode (30 s). */
