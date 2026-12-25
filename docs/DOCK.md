@@ -205,7 +205,10 @@ console without the key. Set up on 2026-12-25: a Bleujour Kubb
 (`KUBB-OCTO`, Intel Core i7-8559U, 16 GB), an LG TV on its first screen
 output (seen as DisplayPort, 1920x1080). No HDMI-CEC adapter (`cec-client
 -l`): the TV is turned on by hand. A call to the console takes 7.8 ms
-(median of 25; slowest 33.8 ms).
+(median of 25; slowest 33.8 ms). Tried with the console that day: maOS, the
+controller, "Arrêter" then "Diffuser", and a NES game (picture and sound).
+Still to try: the pause menu, its save, an app from its package, the TV off
+and on.
 
 Before it, **the Raspberry Pi 3B** already at home (1 GB of memory), tested on
 2026-12-21 on a test TV.

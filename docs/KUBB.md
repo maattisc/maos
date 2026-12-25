@@ -87,7 +87,7 @@ to look at if it does not:
 | 1 | The console's screen on | within about 15 s, maOS on the TV; "Diffusion" on the console | Kubb: `journalctl --user -u console-on-tv -u maos-dock -f`; console: `adb logcat -s maOS` |
 | 2 | The controller: move, open the Bibliothèque | the ring moves at once on the TV | `curl -s 127.0.0.1:8480/state` on the Kubb: `calls.median_ms` (a few ms expected, under 20 fine) |
 | 3 | Sound: a game, a menu sound | from the TV | `pactl list short sinks` (the HDMI one must be the default: `pactl set-default-sink …`) |
-| 4 | A NES game | "Préparation du jeu…", then the game in front, full screen | `~/dock/kiosk.log`; the player's lines in `journalctl --user -u maos-dock` |
+| 4 | A NES game | "Préparation du jeu…", then the game in front, full screen | `~/dock/kiosk.log`; the `game:` lines in `journalctl --user -u maos-dock` |
 | 5 | Home in the game | the pause menu in front of the frozen game | the window stacking in cage (see below) |
 | 6 | "Sauvegarder la partie", then "Quitter le jeu" | back on maOS; the save on the console (the game shows "Reprendre la sauvegarde" next time) | `journalctl --user -u maos-dock` (`put`) |
 | 7 | An app carried in its package | it opens, the controller works in it | |

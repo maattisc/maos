@@ -464,12 +464,16 @@ class Game:
         self.state = "loading"
         self.done = False
         self.has_state = False
+        self.logged = None
         self.stopping = False
         self.tmp = None
         self.frame = None                 # the picture behind the pause menu (BMP)
         self.frames = 0
 
     def tell(self, state, **more):
+        if state != self.logged:                          # what happened, for the journal (docs/KUBB.md, row 4)
+            self.logged = state
+            print(f"game: {self.core} {state}", flush=True)
         self.state = state
         self.dock.to_pages("maosDockGame", [json.dumps(dict(state=state, name=self.name, **more))])
 
