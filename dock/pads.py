@@ -200,7 +200,7 @@ class Pads:
         """The Dock's own: [(id, path, pad)]; by its address, else by its name."""
         pads = list(self.pads.items())
         by_name = numbered("dock", [p.name for _, p in pads])
-        return [("dock " + p.address if p.address else i, path, p) for i, (path, p) in zip(by_name, pads)]
+        return [("dock " + p.address if p.address else i, path, p) for i, (path, p) in zip(by_name, pads, strict=True)]
 
     def here(self):
         return numbered("console", self.console) + [i for i, _, _ in self.own()]
@@ -234,7 +234,7 @@ class Pads:
     def players(self):
         """Everyone, player 1 first: [{"id", "name", "where", "player", "battery"?, "charging"?}]."""
         self.settle()
-        out = [{"id": i, "name": n, "where": "console"} for i, n in zip(numbered("console", self.console), self.console)]
+        out = [{"id": i, "name": n, "where": "console"} for i, n in zip(numbered("console", self.console), self.console, strict=False)]
         for i, path, p in self.own():
             level, charging = battery(path)
             out.append({"id": i, "name": p.name, "where": "dock", **({} if level is None else {"battery": level, "charging": charging})})

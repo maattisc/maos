@@ -47,7 +47,7 @@ final class Dock {
     private static final String LOCK = "maos-dock";
 
     private static final long TICK_MS = 3000;
-    private static final long JOIN_MS = 20000;    // the Dock looks every 4 s, then joins
+    private static final long JOIN_MS = 45000;    // the Dock looks every 4 s, but may miss it at first
     private static final long GONE_MS = 10000;    // the Dock left (no TV any more)
     private static final long RETRY_MS = 30000;   // after a network the Dock never joined
     private static final int CHANNEL_6 = 2437;
@@ -262,8 +262,11 @@ final class Dock {
                 // The processor must stay up to take the network down after the screen.
                 "echo " + LOCK + " > /sys/power/wake_lock",
                 "cmd wifi force-hi-perf-mode enabled",
-                "cmd wifi start-softap '" + ssid + "' wpa2 '" + pass + "' -b 2 -f $F >/dev/null",
-                "for t in 1 2 3 4 5 6; do sleep 1; " + AP_IF + "; [ -n \"$I\" ] && break; done",
+                "up() { cmd wifi start-softap '" + ssid + "' wpa2 '" + pass + "' -b 2 -f $F >/dev/null; }",
+                "up",
+                // Asked just as the network before goes down (maOS started again,
+                // an update), Android drops the request: asked once more.
+                "for t in 1 2 3 4 5 6 7 8 9; do sleep 1; " + AP_IF + "; [ -n \"$I\" ] && break; [ $t = 4 ] && up; done",
                 "[ -n \"$I\" ] || { echo none; exit 0; }",
                 "sleep 1",
                 // The channel Android really chose (iw does not show it for an AP here).
@@ -301,7 +304,11 @@ final class Dock {
                     AP_IF, "[ -n \"$I\" ] || { echo none; exit 0; }",
                     // The Dock's address on it, for maOS on the Dock (DockLink).
                     "D=$(ip -4 neigh show dev \"$I\" 2>/dev/null | grep -E 'REACHABLE|STALE|DELAY' | sed -n 's/^\\([0-9.]*\\) .*/\\1/p' | head -1)",
-                    "echo \"n $(iw dev \"$I\" station dump | grep -c '^Station') $D\"");
+                    // The Redmi's driver lists the network itself, and never the Dock:
+                    // then the Dock is there if its address answers.
+                    "N=$(iw dev \"$I\" station dump | grep '^Station' | grep -vc \"$(cat /sys/class/net/$I/address)\")",
+                    "[ \"$N\" = 0 ] && [ -n \"$D\" ] && ping -c 1 -W 1 \"$D\" >/dev/null 2>&1 && N=1",
+                    "echo \"n $N $D\"");
             long now = SystemClock.elapsedRealtime();
             if (out == null) return;
             out = out.trim().replaceAll("(?s).*\n", "");   // the last line only

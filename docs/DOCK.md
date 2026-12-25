@@ -111,7 +111,7 @@ kiosk comes back (6 s).
   makes a Wi-Fi network for the Dock alone (`cmd wifi start-softap`, as
   root), and keeps it while the Dock is on it (`iw dev <ap> station dump`).
   It takes it down at screen off, when the Dock has been gone 10 s, or when
-  the Dock never joined within 20 s (then it waits 30 s before trying again).
+  the Dock never joined within 45 s (then it waits 30 s before trying again).
 - **The Dock follows**: it shows the console over the kiosk, which keeps
   running underneath. When the network goes, the TV's mode and the kiosk come
   back. TV unplugged: the Dock leaves the network, so the console takes it

@@ -170,28 +170,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .home.ready { opacity: 1; }
 
-/* Far behind the home, maOS's logo at three depths, rising slowly and swaying
-   (home.js): far, small and blurred; between, sharp; near, large and very
-   soft, as through a lens. The blur is in the drawing (a gradient), not a
-   filter: only transforms move, which the GPU does alone. Still while
-   something covers the home (a page, an app, a game, the lock). */
-.home { position: relative; isolation: isolate; }
-.drift { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; overflow: hidden; pointer-events: none;
-  background: radial-gradient(60vw 70vh at 88% -8%, rgba(76, 196, 240, 0.16), rgba(76, 196, 240, 0)),
-    radial-gradient(55vw 65vh at 6% 108%, rgba(140, 110, 245, 0.12), rgba(140, 110, 245, 0)); }
-.drift-rise { position: absolute; top: 0; will-change: transform; animation: drift-rise linear infinite; }
-.drift .maos-logo { display: block; width: 100%; height: 100%; overflow: visible; will-change: transform; animation: drift-sway ease-in-out infinite alternate; }
-@keyframes drift-rise {
-  from { transform: translate3d(0, 108vh, 0); }
-  to { transform: translate3d(0, -45vh, 0); }
-}
-@keyframes drift-sway {
-  from { transform: translate3d(calc(-1 * var(--sway)), 0, 0) rotate(var(--from)); }
-  to { transform: translate3d(var(--sway), 0, 0) rotate(var(--to)); }
-}
-body:has(.page:not([hidden]), .app-view:not([hidden]), .sleep:not([hidden]), .dockgame:not([hidden]), .docked:not([hidden])) .drift * { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .drift { display: none; } }
-
 /* Top bar: avatar on the left margin, status on the right margin, and a
    hairline below that runs from edge to edge. */
 .topbar {
