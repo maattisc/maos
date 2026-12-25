@@ -112,6 +112,25 @@ anything that differed.
 - **The resolution**: 1920×1080 when the TV offers it; another one in
   `~/dock/mode` (e.g. `1280x720`), then turn the TV off and on.
 
+## Starting faster
+
+`tools/dock/fast-boot.sh` (run by `install-dock.sh`; `undo` puts everything
+back): no start-up menu (one second, hidden: Esc opens it, for another system
+or an older kernel), an initramfs with this machine's drivers only, no wait
+for the network, the kiosk's login at once. Measured on the Kubb, after its
+own BIOS:
+
+| | Before | After |
+|---|---|---|
+| Loader (menu, files read) | 11.4 s | 4.2 s |
+| Kernel | 6.6 s | 4.8 s |
+| Then, until the kiosk starts | 8.5 s | 3.9 s |
+
+The BIOS adds about 30 s from power on, 9 s on a restart: only its own
+settings change that (Fast Boot, no network boot). The initramfs of before
+stays in `/boot/before-maos.initrd`. A disk moved to another machine needs
+`undo` first.
+
 ## Where things are on the Kubb
 
 | What | Where |

@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck -S warning server/install.sh tools/link-server.sh tools/magisk-grant/maos-root.sh tools/check-js.sh tools/ci-android.sh .github/prune-releases.sh tools/dock/install-dock.sh tools/dock/session.sh tools/dock/kiosk.sh
+        run: shellcheck -S warning server/install.sh tools/link-server.sh tools/magisk-grant/maos-root.sh tools/check-js.sh tools/ci-android.sh .github/prune-releases.sh tools/dock/install-dock.sh tools/dock/fast-boot.sh tools/dock/session.sh tools/dock/kiosk.sh
       - name: The interface's version, said the same in both files
         run: |
           v=$(python3 -c "import json; print(json.load(open('ui/version.json'))['version'])")

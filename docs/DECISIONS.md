@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — The Dock's PC starts with the least it needs
+
+**Decided**: `tools/dock/fast-boot.sh`, part of the installation: no start-up
+menu, the machine's own drivers only in the initramfs, no wait for the network
+nor for the other services before the kiosk. About 14 s less on the Kubb.
+**Why:** a console on the TV should not feel like a PC starting. The initramfs
+is checked for the disk's drivers before it is kept, and `undo` exists: a
+start that fails cannot be repaired from the console.
+
 ## 2026-12-25 — The Dock only when asked; the interface speaks for itself
 
 **Decided** (shell 0.4.89, UI 0.9.104, server 28): the console goes on the

@@ -156,6 +156,9 @@ else sed -i 's/^\[General\]/[General]\nPrivacy = device/' "$C"; fi
 systemctl enable -q bluetooth
 systemctl restart bluetooth
 
+echo "== a shorter start"
+sh "$REPO/tools/dock/fast-boot.sh"
+
 echo "== done"
 echo "   the Dock: maOS's shell $(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$REPO/dock/maos-dock.py"), Wi-Fi card $IFACE, network $SSID"
 echo "   next: reboot (sudo reboot), then from the PC: tools/dock/pair-console.ps1 (docs/KUBB.md)"
