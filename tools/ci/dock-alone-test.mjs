@@ -44,7 +44,8 @@ try {
   check(await until(() => page.locator('.link-code').isVisible()), 'the server answers: the letters to compare on the TV');
   await shot('link');
   harness.stdin.write('yes tele\n');
-  check(await until(() => page.evaluate(() => window.maos.profiles().map((p) => p.name).join() === 'Lola,Tom,Admin')), "linked: the family's players");
+  // (Listed the last used first, so in any order here.)
+  check(await until(() => page.evaluate(() => window.maos.profiles().map((p) => p.name).sort().join() === 'Admin,Lola,Tom')), "linked: the family's players");
   await page.waitForTimeout(500);
   await shot('home');
   check(await page.evaluate(() => JSON.parse(window.MaOS.installFromServer(window.maosKey, 'essai', 'essai.mgame'))), 'a game of the server is asked for');
