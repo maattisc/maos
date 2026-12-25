@@ -4,6 +4,23 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — Every controller does the same; GameCube on the Dock, a trial
+
+**Decided** (Dock 0.5.4, shell 0.4.86, UI 0.9.99): a controller linked to the
+Dock itself (a DualShock 4 by Bluetooth) is read by the Dock's shell
+(`dock/pads.py`), kept from every other program, and said in the console's own
+words. The menus, the games and the apps cannot tell where a controller is
+linked: same buttons, same players' list (the console's first), and Home or PS
+opens the same pause menu from any of them. The mapping goes by place, as on
+the console.
+**GameCube:** Mario Kart: Double Dash!! runs on the Kubb in Dolphin (a program
+beside maOS, from Debian), two players tried, one with the console. The phone
+is too slow for it: such games will say "Jouable sur Dock". The console now
+says how far its sticks and triggers are pushed (`maosAppAxes`), and Dolphin
+takes every controller by a named pipe. For the pause menu, Dolphin is stopped
+where it is (SIGSTOP) and its window put away: it offers no way to ask it from
+outside. Not in the library yet: started by hand.
+
 ## 2026-12-25 — Saves deleted in maOS Admin
 
 **Decided** (server version 26, shell 0.4.85): a console's page in maOS Admin

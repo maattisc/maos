@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.3"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.4"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -71,10 +71,11 @@ import urllib.parse
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import dolphin                            # beside this file
+import dolphin                            # these two, beside this file
+import pads
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.3"          # this shell, shown next to the interface's version
+VERSION = "0.5.4"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -247,6 +248,8 @@ class Dock:
         self.files_size = 0                      # of the apps' files kept
         self.pages = []                          # one queue per open page (its events)
         self.volume = 50
+        self.app_pad = ""                        # the open app's controller ("game": every button)
+        self.pads = pads.Pads(self)              # the controllers linked to the Dock itself
         self.lock = threading.Lock()
 
     # ---------------------------------------------------------- The link ----
@@ -337,8 +340,10 @@ class Dock:
         if old:
             shutil.rmtree(old, ignore_errors=True)
         print(f"interface {version} from the console", flush=True)
+        self.app_pad = ""
+        self.count_pads()
         game = self.game
-        if isinstance(game, dolphin.Dolphin) and game.playing():
+        if isinstance(game, dolphin.Dolphin) and not game.done:
             game.back(self.console)
         self.to_pages("__reload", [])
 
@@ -353,12 +358,34 @@ class Dock:
         print("link: the console left", flush=True)
         game = self.game
         if isinstance(game, dolphin.Dolphin):
-            game.neutral()                       # the Dock's own controllers go on
+            game.left()                          # the Dock's own controllers go on
         elif game:
             game.stop()                          # its saves can only go back to the console
         self.to_pages("__reload", [])
 
+    def in_game(self):
+        """A game, or an app that took the controller, has every button."""
+        game = self.game
+        if game and not game.done:
+            return game.playing()
+        return self.app_pad == "game"
+
+    def console_pads(self):
+        """What the console says of its controllers (Controllers.list), or {}."""
+        console = self.console
+        try:
+            got = json.loads(console.call("listControllers", []) or "{}") if console else {}
+        except (ValueError, TypeError, OSError):
+            got = {}
+        return got if isinstance(got, dict) else {}
+
+    def count_pads(self):
+        """The console's are the first players (asked apart: its answer comes by the thread that asks)."""
+        threading.Thread(target=lambda: self.pads.count(len(self.console_pads().get("connected") or [])), daemon=True).start()
+
     def console_event(self, name, args):
+        if name == "maosControllerEvent":
+            self.count_pads()
         # A game on the TV has the controller: its buttons go to the player,
         # Home opens the pause menu (as on the console).
         game = self.game
@@ -430,7 +457,14 @@ class Dock:
     def screen_setAppOpen(self, is_open):
         return None
 
+    def screen_listControllers(self):
+        """The console's, then the Dock's own: in the order of the players."""
+        c = self.console_pads()
+        c["connected"] = (c.get("connected") or []) + self.pads.names()
+        return json.dumps(c)
+
     def screen_setAppPad(self, mode):
+        self.app_pad = mode or ""
         console = self.console
         if console:
             try:
@@ -460,12 +494,13 @@ class Dock:
 def gamecube(dock):
     """The GameCube trial (dolphin.py): SIGUSR1 starts the game named in ~/dock/gamecube."""
     try:
-        path = pathlib.Path((pathlib.Path.home() / "dock/gamecube").read_text().strip())
+        path, name, *_ = (pathlib.Path.home() / "dock/gamecube").read_text().strip().split("\n") + [""]
+        path = pathlib.Path(path)
     except OSError:
         return
     if not path.is_file() or (dock.game and not dock.game.done):
         return
-    dock.game = dolphin.Dolphin(dock, dock.console, path)
+    dock.game = dolphin.Dolphin(dock, dock.console, path, name or path.stem, dock.pads.first + len(dock.pads.names()))
     threading.Thread(target=dock.game.run, daemon=True).start()
 
 
@@ -802,6 +837,9 @@ def handler(dock, port):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             dock.pages.append(q)
+            game = dock.game
+            if game and not game.done and getattr(game, "last", None):
+                q.put({"name": "maosDockGame", "args": [game.last]})    # a page loaded again during a game
             try:
                 while True:
                     try:
@@ -832,6 +870,7 @@ def main():
     threading.Thread(target=dock.serve_link, args=(host, int(port)), daemon=True).start()
     srv = ThreadingHTTPServer(("127.0.0.1", a.page), handler(dock, a.page))
     srv.daemon_threads = True
+    dock.pads.start()
     signal.signal(signal.SIGUSR1, lambda *_: gamecube(dock))
     print(f"page: http://127.0.0.1:{a.page}/", flush=True)
     srv.serve_forever()

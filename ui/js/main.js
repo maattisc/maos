@@ -175,6 +175,7 @@
     if (g.state === 'loading') $('dockgame-text').textContent = 'Préparation du jeu…' + (g.progress ? ' ' + g.progress + ' %' : '');
     if (paused) {
       $('dockgame-reload').hidden = !g.has_state;
+      $('dockgame-menu').querySelector('[data-game="save"]').hidden = g.can_save === false;   // it saves by itself (GameCube)
       // As on the console: a short notice, and the menu again from its first choice.
       clearTimeout(savedTimer);
       $('dockgame-saved').hidden = !g.state_saved;
