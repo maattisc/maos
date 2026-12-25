@@ -105,6 +105,7 @@ public class MainActivity extends Activity {
             }
         }
         @Override public void onInputDeviceRemoved(int id) {
+            gamePad.gone(id);
             controllerEvent("{\"state\":\"disconnected\"}");
         }
         @Override public void onInputDeviceChanged(int id) { }
@@ -160,16 +161,20 @@ public class MainActivity extends Activity {
     // A game app open (Bridge.setAppPad "game"): every button of every
     // controller goes to it, pressed and released, with its player, as
     // window.maosAppPad(player, button, pressed) (ui/js/pad.js); home still
-    // goes home, the Android back still leaves.
+    // goes home, the Android back still leaves. The Dock is told which
+    // controller it is, and says who is which player itself (dock/pads.py).
     private volatile String appPad = "";   // the open app's controller: "game", or "" for maOS's words
     private final AppPad gamePad = new AppPad(new AppPad.Listener() {
-        @Override public void button(int player, String name, boolean pressed) {
-            emit("maosAppPad", player, name, pressed);
+        @Override public void button(int device, String name, boolean pressed) {
+            DockLink l = dockLink;
+            if (l != null && l.linked()) { emit("maosAppPad", Pads.id(device), name, pressed); return; }
+            int player = Pads.port(device);
+            if (player >= 0) emit("maosAppPad", player, name, pressed);
         }
         // How far the sticks and triggers are pushed: for the Dock's games only.
-        @Override public void axes(int player, int[] v) {
+        @Override public void axes(int device, int[] v) {
             DockLink l = dockLink;
-            if (l != null && l.linked()) emit("maosAppAxes", player, v[0], v[1], v[2], v[3], v[4], v[5]);
+            if (l != null && l.linked()) emit("maosAppAxes", Pads.id(device), v[0], v[1], v[2], v[3], v[4], v[5]);
         }
     });
     private boolean inGameApp() {
@@ -263,7 +268,10 @@ public class MainActivity extends Activity {
             handler.postDelayed(backupSoon, 10000);      // to the server too, if linked
             return true;
         }
-        @Override public void pad(String mode) { dockPad = mode == null ? "" : mode; }
+        @Override public void pad(String mode) {
+            dockPad = mode == null ? "" : mode;
+            runOnUiThread(gamePad::reset);        // what was held before the pause menu is told anew
+        }
         @Override public void linked(boolean on) {
             dockPad = "";
             if (on) {
@@ -651,6 +659,7 @@ public class MainActivity extends Activity {
     private void loadUi() {
         appOpen = false;                       // a fresh page has no app open
         appPad = "";
+        Pads.hold(false);
         web.loadUrl(uiUrl());
         handler.removeCallbacks(trialCheck);
         if (updater.onTrial()) handler.postDelayed(trialCheck, Updater.TRIAL_MS);
@@ -915,6 +924,7 @@ public class MainActivity extends Activity {
             appOpen = open;
             if (!open) {
                 appPad = "";
+                Pads.hold(false);
                 runOnUiThread(() -> { gamePad.reset(); idleAgain(); });
             }
         }
@@ -926,6 +936,7 @@ public class MainActivity extends Activity {
         public void setAppPad(String key, String mode) {
             if (!allowed(key)) return;
             appPad = "game".equals(mode) ? "game" : "";
+            Pads.hold(!appPad.isEmpty());
             runOnUiThread(() -> { padRepeater.stop(); gamePad.reset(); });
         }
 

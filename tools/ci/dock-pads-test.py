@@ -62,39 +62,39 @@ class Order(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         saves.HOME = pathlib.Path(self.tmp.name) / "maos-dock"
-        self.dock = types.SimpleNamespace(game=None)
+        self.dock = types.SimpleNamespace(game=None, app_pad="", count_pads=lambda: None)
         self.pads = self.made()
 
     def made(self):
         p = pads.Pads(self.dock)
         p.pads = {"/dev/input/event90": pads.Pad(-1, "Wireless Controller", pads.SONY, "AA:01", {}),
                   "/dev/input/event91": pads.Pad(-1, "Wireless Controller", pads.SONY, "AA:02", {})}
-        p.count(["G8"])
+        p.count([{"id": "g8", "name": "G8"}])
         return p
 
     def order(self, p=None):
         return [(o["id"], o["player"]) for o in (p or self.pads).players()]
 
     def test_the_consoles_first_then_as_chosen_and_remembered(self):
-        self.assertEqual(self.order(), [("console G8 0", 1), ("dock AA:01", 2), ("dock AA:02", 3)])
+        self.assertEqual(self.order(), [("console g8", 1), ("dock AA:01", 2), ("dock AA:02", 3)])
         self.assertTrue(self.pads.move("dock AA:02"))
         self.assertTrue(self.pads.move("dock AA:02"))
-        chosen = [("dock AA:02", 1), ("console G8 0", 2), ("dock AA:01", 3)]
+        chosen = [("dock AA:02", 1), ("console g8", 2), ("dock AA:01", 3)]
         self.assertEqual(self.order(), chosen)
         self.assertFalse(self.pads.move("dock AA:02"))                 # already the first
         self.assertFalse(self.pads.move("nobody"))
         self.assertEqual(self.order(self.made()), chosen)              # after a restart
         self.pads.count([])                                            # the console's put away: no empty seat
         self.assertEqual(self.order(), [("dock AA:02", 1), ("dock AA:01", 2)])
-        self.pads.count(["G8"])
+        self.pads.count([{"id": "g8", "name": "G8"}])
         self.assertEqual(self.order(), chosen)                         # and back at its place
 
     def test_the_consoles_buttons_go_to_its_seat(self):
         self.pads.move("dock AA:01")
-        self.assertEqual(self.pads.from_console("maosAppPad", [0, "south", True]), [1, "south", True])
-        self.assertEqual(self.pads.from_console("maosAppAxes", [0, 1, 2, 3, 4, 5, 6]), [1, 1, 2, 3, 4, 5, 6])
+        self.assertEqual(self.pads.from_console("maosAppPad", ["g8", "south", True]), [1, "south", True])
+        self.assertEqual(self.pads.from_console("maosAppAxes", ["g8", 1, 2, 3, 4, 5, 6]), [1, 1, 2, 3, 4, 5, 6])
         self.assertEqual(self.pads.from_console("maosPad", ["ok"]), ["ok"])
-        self.assertEqual(self.pads.from_console("maosAppPad", [2, "south", True]), [2, "south", True])
+        self.assertIsNone(self.pads.from_console("maosAppPad", [2, "south", True]))
         self.assertEqual(self.pads.player(self.pads.pads["/dev/input/event90"]), 0)
 
     def test_everyone_keeps_their_place_during_a_game(self):
@@ -108,7 +108,7 @@ class Order(unittest.TestCase):
         self.assertEqual(self.order()[1], ("dock AA:01", 2))           # charged: its own seat
         del self.pads.pads["/dev/input/event95"]
         self.dock.game.done = True
-        self.assertEqual(self.order(), [("console G8 0", 1), ("dock AA:02", 2)])
+        self.assertEqual(self.order(), [("console g8", 1), ("dock AA:02", 2)])
 
 
 class Pairing(unittest.TestCase):

@@ -159,7 +159,7 @@ Part of the GameSir G8 Galileo work and moving around maOS.
   and the Mega Drive's A/B/C are left, bottom, right.
 - **Cross and left stick** both drive the console's cross; the sticks are
   also sent as analog sticks.
-- **Players**: each controller is a player, in the order Android lists them.
+- **Players**: "Players", below.
 - **Touch controls** step aside as soon as the controller is used, and come
   back when the screen is touched.
 - **PS / Home** opens the pause menu; the cross moves in it, the bottom
@@ -175,13 +175,33 @@ Part of the GameSir G8 Galileo work and moving around maOS.
 - `dock/pads.py`, `dock/bluetooth.py`: the same on the Dock, and the players' order.
 - `ui/js/pad.js`, `ui/js/controllers.js` (the app "Manettes").
 
+## Players
+
+One rule for every game and app, on the console (`Seats.java`) and on the TV
+(`dock/pads.py`, `seated`), checked against the same list (`tools/ci/seats.tsv`):
+
+- A controller is known **by what it is** (its address, Android's descriptor),
+  never by its place in a list. The console tells the Dock which one it is
+  (`maosAppPad`'s first argument, over the link), the Dock says whose it is.
+- Out of a game, players follow the list (on the TV, the order chosen).
+- **During a game everyone keeps their seat**, even cut or empty: back, it is
+  the same player. A newcomer takes the first seat nobody here has.
+- A controller that is nobody's (a fifth one, one not said) is ignored: never
+  given to player 1.
+- **Games do not manage controllers**: they are always given four, and never
+  open or count any. A controller may come at any time; a game that asks for
+  the number of players in its own menu takes a late one when it asks again.
+- One that goes lets its buttons go.
+- A new engine on the Dock is one more class in `tools/ci/dock-players-test.py`,
+  and goes through the same scenes.
+
 ## Linked to the Dock
 
 A controller may be linked to the console or to the Dock itself (Bluetooth or
 USB): it does the same. `dock/pads.py` reads the Dock's own in `/dev/input`,
 takes them for maOS alone, and sends the events above. Players: the console's
-controllers first, then the Dock's, or as chosen in the app Manettes; during a
-game everyone keeps their place, even one whose battery ran out and is back.
+controllers first, then the Dock's, or as chosen in the app Manettes. Linked by
+Bluetooth, it shows "Connexion…" there until its buttons are read.
 
 ## Writing
 

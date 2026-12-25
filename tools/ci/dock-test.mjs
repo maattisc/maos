@@ -285,7 +285,7 @@ try {
     const loading = await page.evaluate(() => window.gameStates[0]);
     check(loading === 'loading' && await page.evaluate(() => window.gameStates.includes('playing')), 'the TV prepares it, then it plays');
     check(logged(callsLog).some((m) => m.method === 'pad' && m.args[0] === 'game'), 'the game has every button of the console');
-    consoleP.stdin.write('maosAppPad [0, "east", true]\n');
+    consoleP.stdin.write('maosAppPad ["g8", "east", true]\n');
     await sleep(600);
     consoleP.stdin.write('maosPad ["home"]\n');
     await until(async () => page.isVisible('#dockgame-menu'), 10000, 'the pause menu');
@@ -322,7 +322,7 @@ try {
     let frame = null;
     await until(async () => { frame = page.frames().find((f) => f.url().startsWith(appOrigin)); return !!frame && (await frame.evaluate(() => document.readyState)) === 'complete'; }, 15000, 'the app');
     check(frame && (await frame.textContent('body')).includes("Bonjour de l'appli"), "an app carried in its package opens on the TV, from the console");
-    consoleP.stdin.write('maosAppPad [0, "south", true]\n');
+    consoleP.stdin.write('maosAppPad ["g8", "south", true]\n');
     await until(async () => frame.evaluate(() => window.got.some((m) => m.maos === 'pad')), 5000, 'the button in the app');
     check(await frame.evaluate(() => window.got.some((m) => m.maos === 'pad' && m.button === 'south' && m.pressed)), "the console's controller reaches the app");
     check(await frame.evaluate(() => window.got.some((m) => m.maos === 'pads')), 'the app is told how many controllers there are');

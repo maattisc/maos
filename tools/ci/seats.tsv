@@ -1,0 +1,21 @@
+# Who sits where: one rule, checked on the console (Seats.java) and on the Dock (dock/pads.py).
+# held (1: a game is on)	here now	the seats then. An empty line: a new start.
+0	a,b	a,b
+1	a	a,b
+1	a,b	a,b
+1	b	a,b
+1	b,c	c,b
+1	b,c,a	c,b,a
+0	b,a	b,a
+
+1	a	a
+1	-	a
+1	b	b
+1	b,a	b,a
+
+0	a	a
+1	a,b	a,b
+1	b,a,c,d,e	a,b,c,d,e
+1	b,c,d,e	a,b,c,d,e
+1	b,c,d,e,f	f,b,c,d,e
+0	-	-

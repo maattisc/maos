@@ -11,8 +11,8 @@ import java.util.Set;
 
 /**
  * The controllers in a game app (docs/CONTROLLERS.md, "In apps"): every
- * button of every controller, pressed and released, with its player
- * (Pads.port), as GameActivity gives them to the emulators. A button is told
+ * button of every controller, pressed and released, as GameActivity gives
+ * them to the emulators; whose it is, the listener says (Pads.port). A button is told
  * once when it goes down and once when it comes up, whether it comes as a key
  * (buttons, a cross sent as keys) or as a motion (the cross as a hat, the left
  * stick, the triggers).
@@ -20,9 +20,9 @@ import java.util.Set;
 final class AppPad {
 
     interface Listener {
-        void button(int player, String name, boolean pressed);
+        void button(int device, String name, boolean pressed);
         /** The sticks (-100 to 100, down and right positive) and triggers (0 to 100), when they moved. */
-        void axes(int player, int[] v);
+        void axes(int device, int[] v);
     }
 
     private final Listener listener;
@@ -52,7 +52,7 @@ final class AppPad {
             part(Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE))),
             part(Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))) };
         // Before the buttons: the left stick is also said as the cross, below.
-        if (!Arrays.equals(v, toldAxes.put(e.getDeviceId(), v))) listener.axes(Pads.port(e.getDeviceId()), v);
+        if (!Arrays.equals(v, toldAxes.put(e.getDeviceId(), v))) listener.axes(e.getDeviceId(), v);
         Set<String> now = get(axes, e.getDeviceId());
         now.clear();
         int[] d = Pads.direction(e);
@@ -71,6 +71,18 @@ final class AppPad {
         return Math.abs(p) < 4 ? 0 : p;
     }
 
+    /** A controller gone (off, out of reach): nothing stays pushed. */
+    void gone(int device) {
+        int[] v = toldAxes.remove(device);
+        if (v != null && !Arrays.equals(v, new int[6])) listener.axes(device, new int[6]);
+        keys.remove(device);
+        axes.remove(device);
+        if (told.containsKey(device)) changed(device);
+        keys.remove(device);
+        axes.remove(device);
+        told.remove(device);
+    }
+
     /** The app closed: everything starts again up. */
     void reset() {
         toldAxes.clear();
@@ -84,9 +96,8 @@ final class AppPad {
         now.addAll(get(axes, device));
         Set<String> before = get(told, device);
         if (now.equals(before)) return;
-        int player = Pads.port(device);
-        for (String b : before) if (!now.contains(b)) listener.button(player, b, false);
-        for (String b : now) if (!before.contains(b)) listener.button(player, b, true);
+        for (String b : before) if (!now.contains(b)) listener.button(device, b, false);
+        for (String b : now) if (!before.contains(b)) listener.button(device, b, true);
         told.put(device, now);
     }
 

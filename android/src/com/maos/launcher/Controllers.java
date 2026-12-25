@@ -119,13 +119,20 @@ final class Controllers {
     }
 
     /** The whole state, as JSON: {"bluetooth": on, "searching", "connected": [names],
+     *  "pads": [{id, name, player}] (player 0: a fifth one),
      *  "paired": [{name, address}], "found": [{name, address}]}. */
     String list() {
         JSONObject o = new JSONObject();
         try {
             JSONArray connected = new JSONArray();
-            for (InputDevice d : Pads.controllers()) connected.put(d.getName());
+            JSONArray pads = new JSONArray();
+            for (InputDevice d : Pads.controllers()) {
+                connected.put(d.getName());
+                pads.put(new JSONObject().put("id", Pads.id(d.getId())).put("name", d.getName())
+                        .put("player", Pads.port(d.getId()) + 1));
+            }
             o.put("connected", connected);
+            o.put("pads", pads);
             BluetoothAdapter a = adapter();
             o.put("bluetooth", a != null && a.isEnabled());
             o.put("searching", searching);

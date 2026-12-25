@@ -128,14 +128,13 @@ def tidy(files):
 class Dolphin:
     """The same face as maos-dock's Game: playing, pad, axes, pause, stop, menu."""
 
-    def __init__(self, dock, console, rom, profile, name, players):
+    def __init__(self, dock, console, rom, profile, name):
         self.dock, self.console, self.rom, self.profile = dock, console, rom, profile
         self.name = name
         self.game = COPIES / rom
         self.stopping = False
         self.card = {}                           # the memory card as last given to the console (or kept)
         self.base = ""                           # the console's own save, by its mark
-        self.players = max(1, min(PADS, players))
         self.user = USER
         self.fds = {}
         self.down = {}                           # per player: the buttons held, by maOS's names
@@ -163,7 +162,7 @@ class Dolphin:
                 os.mkfifo(p, 0o600)
             ini += f"[GCPad{i}]\n" + PIPE % i
         (self.user / "Config/GCPadNew.ini").write_text(ini)
-        return [6 if i < self.players else 0 for i in range(PADS)]    # a controller in the port, or none
+        return [6] * PADS                        # one in every port, always: who plays is maOS's to say (pads.py)
 
     def copy(self):
         """The game here, from the console the first time; what came already is kept."""
@@ -301,7 +300,7 @@ class Dolphin:
 
     def write(self, player, line):
         """One line to a controller's pipe; Dolphin not reading (yet): dropped."""
-        if not 0 <= player < self.players or self.done:
+        if not 0 <= player < PADS or self.done:
             return
         try:
             if player not in self.fds:
@@ -337,7 +336,7 @@ class Dolphin:
 
     def neutral(self):
         """Nothing stays pushed."""
-        for player in range(self.players):
+        for player in range(PADS):
             for b in list(self.down.get(player, ())):
                 self.pad(player, b, False)
             self.axes(player, 0, 0, 0, 0, 0, 0)

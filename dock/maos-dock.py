@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.9"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.10"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -76,7 +76,7 @@ import pads
 import saves
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.9"          # this shell, shown next to the interface's version
+VERSION = "0.5.10"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -242,7 +242,9 @@ class Console:
                         slot[0].set()
                 elif t == "event":
                     name, args = msg.get("name", ""), msg.get("args") or []
-                    self.dock.console_event(name, self.dock.pads.from_console(name, args))
+                    args = self.dock.pads.from_console(name, args)
+                    if args is not None:
+                        self.dock.console_event(name, args)
                 elif t == "ui":
                     self.dock.take_ui(msg.get("version", ""), base64.b64decode(msg.get("zip", "")))
         except (OSError, ValueError) as e:
@@ -384,6 +386,7 @@ class Dock:
         if old:
             shutil.rmtree(old, ignore_errors=True)
         print("link: the console left", flush=True)
+        self.pads.count([])
         game = self.game
         if isinstance(game, dolphin.Dolphin):
             game.left()                          # the Dock's own controllers go on
@@ -410,17 +413,24 @@ class Dock:
         return self.app_pad == "game"
 
     def console_pads(self):
-        """What the console says of its controllers (Controllers.list), or {}."""
+        """The console's controllers (Controllers.list): [{"id", "name"}]; None: it did not answer."""
         console = self.console
         try:
-            got = json.loads(console.call("listControllers", []) or "{}") if console else {}
+            got = json.loads(console.call("listControllers", []) or "null") if console else None
         except (ValueError, TypeError, OSError):
-            got = {}
-        return got if isinstance(got, dict) else {}
+            got = None
+        got = got.get("pads") if isinstance(got, dict) else None
+        return got if isinstance(got, list) else None
+
+    def recount(self):
+        """No answer is not "no controller": those known stay."""
+        got = self.console_pads()
+        if got is not None:
+            self.pads.count(got)
 
     def count_pads(self):
         """The console's are the first players (asked apart: its answer comes by the thread that asks)."""
-        threading.Thread(target=lambda: self.pads.count(self.console_pads().get("connected") or []), daemon=True).start()
+        threading.Thread(target=self.recount, daemon=True).start()
 
     def console_event(self, name, args):
         if name == "maosControllerEvent":
@@ -503,9 +513,13 @@ class Dock:
 
     def screen_listControllers(self):
         """Everyone connected, in the order of the players; pairing is the Dock's."""
-        self.pads.count(self.console_pads().get("connected") or [])
-        players = self.pads.players()
-        return json.dumps({"connected": [p["name"] for p in players], "players": players, **self.bluetooth.list()})
+        self.recount()
+        players, more = self.pads.players(), self.bluetooth.list()
+        # Linked by Bluetooth is not enough: "ready" once its buttons are read here.
+        ready = {p.address for _, _, p in self.pads.own()}
+        for p in more["paired"]:
+            p["ready"] = p["address"].upper() in ready
+        return json.dumps({"connected": [p["name"] for p in players], "players": players, **more})
 
     def screen_searchControllers(self):
         return self.bluetooth.search()
@@ -543,7 +557,7 @@ class Dock:
                 return "ok"                      # one game at a time: that one goes on
             name = name or rom.rsplit(".", 1)[0]
             if core == "dolphin":                # a GameCube disc
-                self.game = dolphin.Dolphin(self, console, rom, profile, name, len(self.pads.players()))
+                self.game = dolphin.Dolphin(self, console, rom, profile, name)
             else:
                 self.game = Game(self, console, core, rom, profile, name)
         threading.Thread(target=self.game.run, daemon=True).start()
