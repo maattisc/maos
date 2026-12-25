@@ -13,7 +13,7 @@
   var DOCK = [
     { id: 'settings', label: 'Paramètres', icon: M.ICONS.settings, action: M.openSettings },
     { id: 'sleep', label: 'Veille', icon: M.ICONS.sleep, action: sleep },
-  ].filter(function (item) { return !(M.place === 'dock' && item.id === 'sleep'); });   // the TV sleeps by itself
+  ].filter(function (item) { return item.id !== 'sleep' || M.place !== 'dock' || (M.alone && M.powerOptions().screen); });
 
   function renderDock() {
     var dock = $('dock');
@@ -38,6 +38,7 @@
   var taps = 0;
   var tapTimer = null;               // taps must follow each other quickly
   var idleTimer = null;              // lock screen left alone: back to black
+  var IDLE_MS = M.alone ? 300000 : 10000;   // the TV and a controller take their time to come back
 
   var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
@@ -124,7 +125,7 @@
   function sleepTap() {
     if (unlocking) return;
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(sleep, 10000);
+    idleTimer = setTimeout(sleep, IDLE_MS);
     if (lockEl.hidden) { showLock(); return; }
     clearTimeout(tapTimer);
     setTaps(taps + 1);
@@ -144,7 +145,7 @@
     if (unlocking) return;
     sleep(true);
     showLock(screenOff === true);
-    if (screenOff !== true) idleTimer = setTimeout(sleep, 10000);
+    if (screenOff !== true) idleTimer = setTimeout(sleep, IDLE_MS);
   }
   // ------------------------------------------------------ A game on the TV ----
   // On the Dock, a game plays in the Dock's own player over this page
@@ -219,8 +220,11 @@
   window.maosDocked = function (on) { if (on) docked(); };
   if (bridge && bridge.isDocked && bridge.isDocked()) docked();
 
-  window.maosScreenOff = function () { lockNow(true); };
-  window.maosScreenOn = function () { lockNow(false); };
+  window.maosScreenOff = function () {
+    if (M.alone) { if (gameEl.hidden) sleep(true); return; }   // the Kubb sleeps: black; a game waits behind its menu
+    lockNow(true);
+  };
+  window.maosScreenOn = function () { if (!M.alone || gameEl.hidden) lockNow(false); };
 
   // Auto sleep (Paramètres > Écran): after that long without a touch, sleep.
   // Never over an open app: its touches stay inside its frame, unseen here.

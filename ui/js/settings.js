@@ -164,7 +164,7 @@
               '<button class="switch' + (limit > 0 ? ' on' : '') + '" data-action="toggle-charge" role="switch" aria-checked="' + (limit > 0) + '"><span></span></button></div>'
           : '') +
         // One "Console" row, its two actions as buttons.
-        (M.place !== 'dock' && bridge && bridge.power && (M.powerOptions().reboot || M.powerOptions().off)
+        ((M.place !== 'dock' || M.alone) && bridge && bridge.power && (M.powerOptions().reboot || M.powerOptions().off)
           ? '<div class="row"><span>Console</span><span class="row-actions">' +
               (M.powerOptions().reboot ? '<button class="pill-btn row-btn" data-action="power" data-what="reboot">Redémarrer</button>' : '') +
               (M.powerOptions().off ? '<button class="pill-btn row-btn" data-action="power" data-what="off">Éteindre</button>' : '') +

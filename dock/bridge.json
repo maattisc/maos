@@ -218,11 +218,11 @@
    "key": true
   },
   "power": {
-   "kind": "hand",
+   "kind": "screen",
    "key": true
   },
   "powerOptions": {
-   "kind": "hand",
+   "kind": "screen",
    "key": false
   },
   "ready": {

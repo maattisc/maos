@@ -153,8 +153,8 @@ a call from the interface to a method that is not here.
 |---|---|---|---|
 | `isRooted` | → bool | console | The console is rooted |
 | `getRootState` | → `ok`, `denied`, `lost`, `none`, `checking` | console | Root still working |
-| `power` | `key, what` (`off`, `reboot`, `screen`) → bool | hand | Shuts down, restarts, or sleeps |
-| `powerOptions` | → JSON `{"screen", "reboot", "off"}` | hand | What this console can do |
+| `power` | `key, what` (`off`, `reboot`, `screen`) → bool | screen | Shuts down, restarts, or sleeps |
+| `powerOptions` | → JSON `{"screen", "reboot", "off"}` | screen | What this console can do |
 | `isKioskAvailable` | → bool | console | maOS can lock the phone (device owner) |
 | `isKioskPaused` | → bool | console | Maintenance is on |
 | `pauseKiosk` | `key` | hand | Maintenance: unlocks the phone, opens Android's settings |

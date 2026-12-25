@@ -84,11 +84,13 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
       - name: Lint the Dock's shell (pyflakes errors, bugbear)
-        run: pipx run ruff check --select F,E9,B dock/ tools/dock/console-on-tv.py tools/dock/full-range.py tools/ci/dock-fake-console.py tools/ci/play-test.py tools/ci/dock-saves-test.py tools/ci/dock-pads-test.py tools/ci/dock-players-test.py tools/ci/dock-local-test.py tools/ci/dock-alone-harness.py tools/ci/family-probe.py tools/ci/make-test-nes.py tools/cores/
+        run: pipx run ruff check --select F,E9,B dock/ tools/dock/console-on-tv.py tools/dock/full-range.py tools/ci/dock-fake-console.py tools/ci/play-test.py tools/ci/dock-saves-test.py tools/ci/dock-pads-test.py tools/ci/dock-players-test.py tools/ci/dock-local-test.py tools/ci/dock-power-test.py tools/ci/dock-alone-harness.py tools/ci/family-probe.py tools/ci/make-test-nes.py tools/cores/
       - name: No save is ever lost (a console that leaves, cannot read, was played meanwhile)
         run: python3 tools/ci/dock-saves-test.py
       - name: The Dock as a console of its own, with the real server, and its updates
         run: python3 tools/ci/dock-local-test.py
+      - name: Asleep, awake, off, and a frozen game
+        run: python3 tools/ci/dock-power-test.py
       - name: The players' order, and pairing a controller with the Dock
         run: python3 tools/ci/dock-pads-test.py
       - name: Several players, the same in every engine
