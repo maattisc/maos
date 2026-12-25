@@ -413,6 +413,9 @@ class LibraryTest(ServerCase):
     def test_add_list_cover_remove(self):
         key = self.console()
         self.assertEqual(self.owner("PUT", "library/tetris.mgame", package(cover=True))[0], 200)
+        self.assertEqual(self.owner("PUT", "library/z3ro.mapp", package("z3ro", "Z3RO", "app", extra={"dock": True}))[0], 200)
+        self.assertIs(next(i for i in m.library_items() if i["id"] == "z3ro")["dock"], True)   # for the TV only
+        m.library_remove("z3ro.mapp")
         self.assertEqual(self.owner("PUT", "library/elon.mapp", package("elon", "Elon", "app"))[0], 200)
         items = json.loads(self.v1("GET", "library", key)[2])["items"]
         self.assertEqual(sorted(i["file"] for i in items), ["elon.mapp", "tetris.mgame"])

@@ -160,9 +160,11 @@ opened on the TV:
 - **The controller**: as on the console (`setAppPad`, `maosAppPad`, the
   messages of docs/CONTROLLERS.md, "In apps"): the console sends the
   buttons, the page gives them to the app.
-- **Web apps** (an address, `"url"`) open as they are: they need the Dock to
-  reach that address (the home server's, the Internet), which the console's
-  direct network does not give. Not tried yet.
+- **Web apps** (an address, `"url"`) open as they are, through the console:
+  its direct network also passes the Dock on to the Wi-Fi the console is on
+  (Android's own sharing; `tools/dock/install-dock.sh` lets the Dock use it).
+  Without Wi-Fi on the console, maOS says so instead of opening them. The
+  Dock itself still needs neither the Internet nor the server.
 - Tested in CI (`dock-test.mjs --console java`): an app made for the test
   opened from the console's packages, a button from the console reaching it,
   a file of 3 MB whole, the app reaching neither the key nor the bridge nor

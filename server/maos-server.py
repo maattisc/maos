@@ -60,7 +60,7 @@ API, every call with "Authorization: Bearer <key>":
     GET    /v1/profiles                    the profiles JSON ([] if none)
     PUT    /v1/profiles                    body: the profiles JSON
     GET    /v1/library                     {"items": [{"id", "kind": "game"|"app", "file", "size", "name",
-                                           "platform", "year", "players", "colors", "icon", "cover"}]}
+                                           "platform", "year", "players", "colors", "icon", "dock", "cover"}]}
     GET    /v1/library/<file>              the package
     GET    /v1/library/<file>/cover        its cover.png
     GET    /v1/members                     the family: {"members", "unlocks", "avatars": [{"id", "size", "mtime"}]}
@@ -95,7 +95,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 26                       # maos-server update and the web page compare it with GitHub's
+VERSION = 27                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -284,7 +284,7 @@ def read_package(path, file):
     elif kind == "app" and not re.match(r"^https?://", str(info.get("url", ""))):
         raise ValueError("an app needs an http(s) url, or its pages in web/ (start)")
     item = {"id": pid, "kind": kind, "file": file, "size": os.path.getsize(path), "name": str(info["name"]), "cover": cover}
-    for k in ("platform", "year", "players", "colors", "icon"):
+    for k in ("platform", "year", "players", "colors", "icon", "dock"):
         if k in info:
             item[k] = info[k]
     return item

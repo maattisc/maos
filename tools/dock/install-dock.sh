@@ -145,7 +145,7 @@ systemctl enable -q --now NetworkManager
 nmcli connection delete maos-direct >/dev/null 2>&1 || true
 nmcli connection add type wifi ifname "$IFACE" con-name maos-direct ssid "$SSID" \
   wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PASS" 802-11-wireless.powersave 2 \
-  ipv4.never-default yes ipv4.ignore-auto-dns yes ipv6.method disabled \
+  ipv4.never-default no ipv4.ignore-auto-dns no ipv6.method disabled \
   connection.autoconnect yes connection.autoconnect-priority 10 connection.autoconnect-retries 0 >/dev/null
 
 echo "== Bluetooth (an address that changes)"
