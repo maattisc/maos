@@ -1225,6 +1225,10 @@ body:has(.page:not([hidden]), .app-view:not([hidden]), .sleep:not([hidden]), .do
   user-select: text;
 }
 .text-field:focus { border-color: var(--accent); }
+/* Manettes: a player's button stands by their number (controllers.js). */
+#controllers .save-info { margin-right: auto; }
+#controllers .row-btn + .row-value { margin-left: var(--s3); }
+
 /* Writing with a controller (keys.js): over the bottom, the page still seen above. */
 .keys {
   position: fixed;
