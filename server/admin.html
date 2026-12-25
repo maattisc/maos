@@ -394,6 +394,7 @@ async function showPair(name) {
 // A console on a TV asks to be linked: its QR code opened this page (#tv=<id>).
 async function showLink(id) {
   tab = "consoles"; view = { link: id };
+  nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   let k;
   try { k = await api("GET", "link/" + enc(id)); } catch (e) { k = null; }
   if (!k || k.accepted) { toast("Ce code a expiré.", true); view = null; return showConsoles(); }
