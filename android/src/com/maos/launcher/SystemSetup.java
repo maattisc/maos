@@ -272,6 +272,8 @@ final class SystemSetup {
             return run(what, true, commands);
         }
 
+        private static final long LIMIT_MS = 180000;     // the longest: installing maOS itself
+
         private static String run(String what, boolean quiet, String[] commands) {
             StringBuilder script = new StringBuilder();
             for (String c : commands) script.append(c).append('\n');
@@ -279,8 +281,19 @@ final class SystemSetup {
                 Process p = new ProcessBuilder("su", "-c", script.toString()).redirectErrorStream(true).start();
                 java.io.InputStream in = p.getInputStream();
                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[4096];
-                for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);   // drain: su stops if its output is closed
+                Thread reader = new Thread(() -> {
+                    byte[] buf = new byte[4096];
+                    try {
+                        for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);   // drain: su stops if its output is closed
+                    } catch (java.io.IOException e) { /* ended */ }
+                }, "maos-su");
+                reader.start();
+                reader.join(LIMIT_MS);           // one that hangs must not stop all that waits behind it
+                if (reader.isAlive()) {
+                    p.destroyForcibly();
+                    Log.w("maOS", what + ": no end after " + LIMIT_MS / 1000 + " s, given up");
+                    return null;
+                }
                 int code = p.waitFor();
                 if (!quiet || code != 0) Log.i("maOS", what + ": su exit " + code);
                 return code == 0 ? out.toString("UTF-8") : null;

@@ -41,12 +41,20 @@
   // change written back to it (docs/DOCKED.md, rule 2). The Dock keeps none.
   var onDock = M.place === 'dock';
   if (onDock) {
-    try {
-      var all = JSON.parse(M.bridge.getStorage(window.maosKey) || '{}');
-      Object.keys(all).forEach(function (k) {
-        try { cache[k] = JSON.parse(all[k]); } catch (e) { cache[k] = undefined; }
-      });
-    } catch (e) { /* nothing from the console */ }
+    // A console always has profiles: without them it did not answer, it is not
+    // a new one. Asked again; never started with nothing, which would be
+    // written over the family's profiles.
+    var all = null;
+    for (var tries = 0; tries < 10 && !(all && all['maos.profiles']); tries++) {
+      try { all = JSON.parse(M.bridge.getStorage(window.maosKey) || 'null'); } catch (e) { all = null; }
+    }
+    if (!(all && all['maos.profiles'])) {
+      setTimeout(function () { location.reload(); }, 1000);
+      throw new Error('no storage from the console');
+    }
+    Object.keys(all).forEach(function (k) {
+      try { cache[k] = JSON.parse(all[k]); } catch (e) { cache[k] = undefined; }
+    });
   }
   function load(key, fallback) {
     if (onDock) return cache[key] === undefined ? fallback : cache[key];

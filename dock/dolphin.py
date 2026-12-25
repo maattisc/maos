@@ -104,12 +104,25 @@ def look(card):
     return h.hexdigest()
 
 
+def whole(card):
+    """No file empty or cut short (a power cut): its header says how many blocks follow."""
+    return all(b and (len(b) < 64 or len(b) == 64 + 8192 * int.from_bytes(b[56:58], "big")) for b in card.values())
+
+
+def aside(card, rom, profile):
+    """A damaged card never goes over a good one: put aside, not erased."""
+    saves.write(saves.KEPT / f"{time.strftime('%Y%m%d-%H%M%S')}-{profile}-{rom}.damaged", pack(card))
+    print("game: dolphin: a damaged memory card, put aside", flush=True)
+
+
 def recover(console):
     """This shell stopped during a game: what the game wrote last was not sent."""
     try:
         out = json.loads(OUT.read_text())
         card = cards()
-        if card and look(card) != out["look"]:
+        if card and look(card) != out["look"] and not whole(card):
+            aside(card, out["rom"], out["profile"])
+        elif card and look(card) != out["look"]:
             saves.give(console, "srm", "dolphin", out["rom"], out["profile"], pack(card), out["base"])
             print("game: dolphin: the save of a game cut short is found again", flush=True)
         OUT.unlink()
@@ -208,8 +221,7 @@ class Dolphin:
         for name, data in self.card.items():
             region, file = name.split("/")
             f = self.user / "GC" / region / "Card A" / file
-            f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_bytes(data)
+            saves.write(f, data)
         self.note()
 
     def note(self):
@@ -221,6 +233,10 @@ class Dolphin:
         with self.saving:
             card = cards()
             if not card or card == self.card:
+                return
+            if not whole(card):
+                if self.proc.poll() is not None:     # else it is still being written
+                    aside(card, self.rom, self.profile)
                 return
             data = pack(card)
             if saves.give(self.console, "srm", "dolphin", self.rom, self.profile, data, self.base):

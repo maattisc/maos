@@ -4,6 +4,31 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — A sound base before two consoles
+
+**Decided** (the owner): the Dock's PC becomes a console of its own, joined to
+the handheld by the family's server (`docs/PLAN-DEUX-CONSOLES.md`, a plan).
+First, what an audit found that matters either way (server 29, shell 0.4.92,
+UI 0.9.107, Dock 0.5.12):
+- **No answer is not "nothing".** On the TV, a console slow to give its storage
+  passed for a new one, and "Joueur 1" was written over the family's profiles.
+  The page asks again, and never starts from nothing.
+- A console linked again keeps the players the server knew for "Récupérer",
+  before its own list replaces them there. Deleting a profile asks twice.
+- The server keeps past versions of saves (not of save states) and of the
+  profiles: the 10 newest, one an hour for a day, one a day for 30 days.
+- Saves are on the disk before they replace the last one, on the console and
+  on the server; one that fails is said on the screen. A damaged GameCube card
+  is put aside. 200 MB always stay free; a game that does not fit leaves nothing.
+- Releases are published after main's checks, not beside them. A shell waits
+  for the TV too, and is tried 3 times. An interface older than a broken one is
+  never taken; its trial does not run while the screen is off.
+- The page's process dying gives a new page, not the end of maOS; a root
+  command that hangs is given up after 3 minutes.
+
+**Left as is:** the link's own faults (a cut not seen, a frozen retro game): the
+link goes away with the second console.
+
 ## 2026-12-25 — The console's own controller is player 1; the made-up console refuses too
 
 **Decided** (shell 0.4.91, UI 0.9.106, Dock 0.5.11): the G8 is always player 1

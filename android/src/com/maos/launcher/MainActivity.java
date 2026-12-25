@@ -281,7 +281,7 @@ public class MainActivity extends Activity {
                 fetchDockCores();                 // while the console may still have the Internet
             } else {
                 // Back in hand: the page reads its storage again (the Dock may have changed it).
-                runOnUiThread(MainActivity.this::loadUi);
+                runOnUiThread(() -> { loadUi(); idleAgain(); });
             }
         }
         @Override public void log(String what) { android.util.Log.i("maOS", what); }
@@ -464,6 +464,15 @@ public class MainActivity extends Activity {
                 android.webkit.WebResourceResponse r = AppPackages.serve(request.getUrl(), request.getMethod());
                 return r != null ? r : super.shouldInterceptRequest(view, request);
             }
+
+            // The page's own process died (out of memory, a driver): a new page,
+            // instead of Android ending the whole of maOS.
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                CrashLog.write(MainActivity.this, "the page's process is gone (crash: " + detail.didCrash() + "): a new page");
+                recreate();
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient());
         bridge = new Bridge();
@@ -472,7 +481,7 @@ public class MainActivity extends Activity {
 
         // Update events are forwarded to the UI as window.maosUpdateEvent(json).
         updater = new Updater(this, json -> emit("maosUpdateEvent", json),
-                () -> fromGame || appOpen);   // a game or an app in use: no restart
+                this::inUse);   // a game, an app or the TV in use: no restart
         // Saves on the household's server: its events go to the UI as window.maosServerEvent(json).
         backup = new Backup(this, json -> emit("maosServerEvent", json));
         handler.postDelayed(() -> backup.backupAsync(), 30000);   // at start, once Wi-Fi is up
@@ -663,9 +672,14 @@ public class MainActivity extends Activity {
         appPad = "";
         Pads.hold(false);
         web.loadUrl(uiUrl());
-        handler.removeCallbacks(trialCheck);
-        if (updater.onTrial()) handler.postDelayed(trialCheck, Updater.TRIAL_MS);
+        watchTrial();
     }
+    // The page's timers stop with the screen (onStop): its time to start counts only while it is on.
+    private void watchTrial() {
+        handler.removeCallbacks(trialCheck);
+        if (started && updater.onTrial()) handler.postDelayed(trialCheck, Updater.TRIAL_MS);
+    }
+    private boolean started;
     private final Runnable trialCheck = () -> {
         if (!updater.onTrial()) return;
         updater.rollBack();                    // it did not start: the previous one
@@ -700,10 +714,14 @@ public class MainActivity extends Activity {
         super.onStart();
         web.onResume();
         web.resumeTimers();
+        started = true;
+        watchTrial();
     }
 
     @Override
     protected void onStop() {
+        started = false;
+        handler.removeCallbacks(trialCheck);
         web.onPause();
         web.pauseTimers();
         super.onStop();
@@ -712,9 +730,15 @@ public class MainActivity extends Activity {
     private volatile boolean fromGame;     // a game was started (its own process, see GameActivity)
     private volatile boolean appOpen;      // an app is open in the page (Bridge.setAppOpen)
 
+    /** A game or an app here, or maOS on the TV: not the moment to restart. */
+    private boolean inUse() {
+        Dock d = dock;
+        return fromGame || appOpen || (d != null && (d.docked() || d.joining()));
+    }
+
     /** Nothing in use any more: a shell update that waited installs now. */
     private void idleAgain() {
-        if (!fromGame && !appOpen && updater.shellWaiting()) handler.postDelayed(() -> updater.checkAsync(), 3000);
+        if (!inUse() && updater.shellWaiting()) handler.postDelayed(() -> updater.checkAsync(), 3000);
     }
 
     @Override
@@ -747,6 +771,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);   // periodic check, pending volume event
+        ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).unregisterInputDeviceListener(padListener);
         unregisterReceiver(screenReceiver);
         unregisterReceiver(volumeReceiver);
         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -1097,7 +1122,7 @@ public class MainActivity extends Activity {
             String got = page("(function(){var o={};for(var i=0;i<localStorage.length;i++){"
                     + "var k=localStorage.key(i);if(k.indexOf('maos')===0)o[k]=localStorage.getItem(k);}"
                     + "return JSON.stringify(o);})()");
-            return got == null ? "{}" : got;
+            return got;                    // null: the page did not answer, which is not "nothing kept"
         }
 
         /** One entry of that storage written by the Dock; null removes it. */

@@ -246,7 +246,14 @@ public class GameActivity extends Activity implements LifecycleOwner {
             if (ram == null || ram.length == 0 || java.util.Arrays.equals(ram, lastRam)) return;   // nothing new
             write(srm, ram);
             lastRam = ram;
-        } catch (Exception e) { Log.w("maOS", "save ram: " + e); }
+        } catch (Exception e) {
+            Log.w("maOS", "save ram: " + e);
+            notSaved();
+        }
+    }
+
+    private void notSaved() {
+        runOnUiThread(() -> android.widget.Toast.makeText(this, "Sauvegarde impossible", android.widget.Toast.LENGTH_LONG).show());
     }
     private byte[] lastRam;
 
@@ -272,7 +279,13 @@ public class GameActivity extends Activity implements LifecycleOwner {
 
     private static void write(File f, byte[] b) throws IOException {
         File tmp = new File(f.getPath() + ".part");
-        try (OutputStream out = new FileOutputStream(tmp)) { out.write(b); }
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(b);
+            out.getFD().sync();                     // on the disk before it takes the last one's place
+        } catch (IOException e) {
+            tmp.delete();
+            throw e;
+        }
         if (!tmp.renameTo(f)) throw new IOException("rename");
     }
 
@@ -339,6 +352,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
                 });
             } catch (Exception e) {
                 Log.w("maOS", "save state: " + e);
+                notSaved();
                 runOnUiThread(() -> lifecycle.setCurrentState(Lifecycle.State.STARTED));
             }
         }).start();

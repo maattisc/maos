@@ -335,6 +335,29 @@ class SavesTest(ServerCase):
         with open(os.path.join(self.data, "consoles/salon/previous/leo/zelda.srm"), "rb") as f:
             self.assertEqual(f.read(), b"one")
 
+    def test_past_versions(self):
+        key = self.console()
+        self.put_save(key, "leo/zelda.srm", b"one")
+        self.put_save(key, "leo/zelda.srm", b"two")
+        self.put_save(key, "leo/zelda.state", b"big")
+        self.put_save(key, "leo/zelda.state", b"bigger")
+        root = os.path.join(self.data, "consoles/salon/versions/leo")
+        self.assertEqual(os.listdir(root), ["zelda.srm"])
+        folder = os.path.join(root, "zelda.srm")
+        with open(os.path.join(folder, os.listdir(folder)[0]), "rb") as f:
+            self.assertEqual(f.read(), b"one")
+
+    def test_versions_thinned(self):
+        folder = os.path.join(self.data, "v")
+        start = datetime.datetime(2026, 1, 1)
+        for h in range(24 * 60):                        # one every half hour, two months... of 30 days
+            now = start + datetime.timedelta(minutes=30 * h)
+            m.keep_version(folder, b"x", now)
+        left = sorted(os.listdir(folder))
+        self.assertLess(len(left), 70)
+        self.assertGreaterEqual(len({n[:8] for n in left}), 30)
+        self.assertEqual(left[-1], now.strftime("%Y%m%d-%H%M%S"))
+
     def test_delete_keeps_aside_and_undelete(self):
         key = self.console()
         self.put_save(key, "leo/zelda.srm", b"one")
@@ -399,6 +422,10 @@ class SavesTest(ServerCase):
         self.assertEqual(self.v1("PUT", "profiles", key, [{"id": "leo", "name": "Léo"}])[0], 200)
         self.assertEqual(json.loads(self.v1("GET", "profiles", key)[2])[0]["name"], "Léo")
         self.assertEqual(self.v1("PUT", "profiles", key, {"not": "a list"})[0], 400)
+        self.v1("PUT", "profiles", key, [{"id": "x", "name": "Joueur 1"}])
+        folder = os.path.join(self.data, "consoles/salon/versions/profiles.json")
+        with open(os.path.join(folder, os.listdir(folder)[0]), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)[0]["name"], "Léo")
 
     def test_one_console_cannot_see_another(self):
         a, b = self.console("a"), self.console("b")

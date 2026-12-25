@@ -35,6 +35,7 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles.json                    {"<console>": {"key": sha256 of the key, "added": ...}}
     consoles/<console>/saves/<profile>/<file>
     consoles/<console>/previous/...  the copy each upload replaced
+    consoles/<console>/versions/...  its past versions, by date (saves but not states; profiles.json)
     consoles/<console>/deleted/...   saves deleted, on the console or in maOS Admin
     consoles/<console>/gone.json     those deleted in maOS Admin: the console drops its copy too
     consoles/<console>/profiles.json the console's profiles (names, colours, the member each is)
@@ -95,7 +96,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 28                       # maos-server update and the web page compare it with GitHub's
+VERSION = 29                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -104,6 +105,8 @@ PACKAGE = re.compile(r"^([a-z0-9][a-z0-9-]{0,63})\.(mgame|mapp)$")
 CONSOLE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 # Same rule as the console's own file names (Games.safeName).
 NAME = re.compile(r"^[A-Za-z0-9_.()\[\] -]+$")
+
+VERSION_NAME = re.compile(r"^\d{8}-\d{6}$")
 
 lock = threading.Lock()            # consoles.json and moves between folders
 
@@ -130,12 +133,30 @@ def write_consoles(consoles):
     os.chmod(consoles_file(), 0o600)
 
 
+def keep_version(folder, data, now=None):
+    """One more past version of a file, <folder>/<when>; the 10 newest stay, one
+    an hour for a day, one a day for 30 days."""
+    now = now or datetime.datetime.now()
+    os.makedirs(folder, exist_ok=True)
+    write_atomic(os.path.join(folder, now.strftime("%Y%m%d-%H%M%S")), data)
+    seen = set()
+    for n, name in enumerate(sorted((v for v in os.listdir(folder) if VERSION_NAME.match(v)), reverse=True)):
+        age = now - datetime.datetime.strptime(name, "%Y%m%d-%H%M%S")
+        hour, day = name[:11], name[:8]
+        kept = n < 10 or (age.days < 1 and hour not in seen) or (age.days < 30 and day not in seen)
+        seen |= {hour, day}
+        if not kept:
+            os.remove(os.path.join(folder, name))
+
+
 def write_atomic(path, data, mtime_ms=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".up-")
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
+            f.flush()
+            os.fsync(f.fileno())           # a power cut: the last one or this one, never half
         if mtime_ms is not None:
             os.utime(tmp, ns=(mtime_ms * 1_000_000, mtime_ms * 1_000_000))
         os.replace(tmp, path)
@@ -769,7 +790,14 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 self.close_connection = True
                 return self.fail(400, "profiles: a JSON list")
-            write_atomic(os.path.join(console_dir(console), "profiles.json"), data)
+            f = os.path.join(console_dir(console), "profiles.json")
+            with lock:
+                if os.path.isfile(f):
+                    with open(f, "rb") as old:
+                        was = old.read()
+                    if was != data:
+                        keep_version(os.path.join(console_dir(console), "versions", "profiles.json"), was)
+                write_atomic(f, data)
             return self.reply(200, {"ok": True})
         f = self.save_path(console, parts)
         if not f:
@@ -798,6 +826,9 @@ class Handler(BaseHTTPRequestHandler):
                 prev = os.path.join(console_dir(console), "previous", parts[1], parts[2])
                 os.makedirs(os.path.dirname(prev), exist_ok=True)
                 shutil.copy2(f, prev)
+                if ".state" not in parts[2]:    # save states are 40 times bigger, and one emulator's
+                    with open(f, "rb") as old:
+                        keep_version(os.path.join(console_dir(console), "versions", parts[1], parts[2]), old.read())
             write_atomic(f, data, mtime)
         note_seen(console, upload=True)
         return self.reply(200, {"ok": True})
@@ -1570,7 +1601,10 @@ def read_json(path, default):
         with open(path, encoding="utf-8") as f:
             v = json.load(f)
         return v if isinstance(v, type(default)) else default
-    except (OSError, ValueError):
+    except ValueError:
+        shutil.copy2(path, path + ".damaged")      # the next write must not be the end of it
+        return default
+    except OSError:
         return default
 
 
