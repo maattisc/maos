@@ -7,9 +7,11 @@ it goes off, the game ends properly. What the system allows is set once, by
 tools/dock/power.sh.
 
 And what makes it come back by itself: a TV page that is gone is started
-again, and systemd hears every 20 s that this shell answers."""
+again, a TV picture in another mode is put back, and systemd hears every 20 s
+that this shell answers."""
 import json
 import os
+import pathlib
 import re
 import signal
 import socket
@@ -21,6 +23,8 @@ import urllib.request
 LOGIN = ("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager")
 ACTIONS = {"screen": "Suspend", "reboot": "Reboot", "off": "PowerOff"}
 PAGE_GONE_S = 90
+PICTURE_S = 5
+WAKE_S = 2
 KIOSK = re.compile(rb"/chromium\0.*--kiosk\0")
 
 
@@ -45,9 +49,10 @@ class Power:
         self.dock = dock
         self.held = None
         self.can, self.asked = {}, 0.0
+        self.drawing = threading.Lock()          # one at a time changes the TV's mode
 
     def start(self, port):
-        for work in (self.listen, self.watch_page, lambda: self.answer(port)):
+        for work in (self.listen, self.watch_page, self.watch_picture, lambda: self.answer(port)):
             threading.Thread(target=work, daemon=True).start()
 
     # ------------------------------------------------------ The interface ----
@@ -116,6 +121,7 @@ class Power:
         print("power: awake", flush=True)
         self.dock.to_pages("maosScreenOn", [])
         self.hold()
+        threading.Timer(WAKE_S, self.renew).start()
         if self.dock.local:
             threading.Timer(8, self.dock.local.server.backup).start()       # the network is back by then
 
@@ -149,6 +155,46 @@ class Power:
             until(lambda: not local.server.running, 5)
 
     # ------------------------------------------------------------ By itself ----
+    def picture(self, again=False):
+        """The TV's mode, as kiosk.sh chose it: a screen back from sleep, or
+        plugged in again, comes in the one it prefers (4K, black on some).
+        What it shows when that is wrong, else None."""
+        try:
+            r = subprocess.run(["wlr-randr"], capture_output=True, text=True, timeout=5)
+            want = pathlib.Path.home() / "dock/mode"
+            want = want.read_text().strip() if want.is_file() else "1920x1080"
+            now = re.search(r"^ +(\d+x\d+) px.*\bcurrent\)", r.stdout, re.M)
+            if again or "Enabled: no" in r.stdout:
+                name = r.stdout.split()[0]
+                if again:
+                    subprocess.run(["wlr-randr", "--output", name, "--off"], capture_output=True, timeout=5)
+                    time.sleep(1)
+                subprocess.run(["wlr-randr", "--output", name, "--on", "--mode", want], capture_output=True, timeout=5)
+                return "off"
+            if not now or now[1] == want.split("@")[0] or not re.search(rf"^ +{want.split('@')[0]} px", r.stdout, re.M):
+                return None
+            subprocess.run(["wlr-randr", "--output", r.stdout.split()[0], "--mode", want], capture_output=True, timeout=5)
+            return now[1]
+        except (OSError, IndexError, subprocess.TimeoutExpired):
+            return None
+
+    def renew(self):
+        """After sleep the link to the TV can stay black although all says it
+        is on: the output goes off and on again."""
+        with self.drawing:
+            print(f"picture: renewed after sleep ({self.picture(again=True) or 'no screen'})", flush=True)
+
+    def watch_picture(self):
+        tries = 0
+        while True:
+            with self.drawing:
+                wrong = self.picture()
+            tries = tries + 1 if wrong else 0
+            if wrong and tries <= 3:
+                print(f"picture: {wrong}, put back", flush=True)
+            # A TV that refuses it is not asked every few seconds.
+            time.sleep(PICTURE_S if tries < 3 else 60)
+
     def kiosk(self):
         """The TV's browser: its process, if it runs."""
         for d in os.listdir("/proc"):
