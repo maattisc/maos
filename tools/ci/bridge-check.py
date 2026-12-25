@@ -114,6 +114,11 @@ def main():
     for name, where in sorted(ui_calls().items()):
         if name not in methods:
             problems.append(f"method {name}: called by ui/js/{where}, not in docs/BRIDGE.md")
+    # What the Dock's shell asks by itself: the console refuses all that is not its own.
+    for f in sorted((ROOT / "dock").glob("*.py")):
+        for name in re.findall(r"console\.call\(\"(\w+)\"", f.read_text(encoding="utf-8")):
+            if methods.get(name, ("",))[0] != "console":
+                problems.append(f"method {name}: asked of the console by dock/{f.name}, but its kind is {methods.get(name, ('none',))[0]}: refused")
     if not DOCK.is_file() or DOCK.read_text(encoding="utf-8") != want:
         problems.append("dock/bridge.json: not what docs/BRIDGE.md says (python3 tools/ci/bridge-check.py --write)")
     for p in problems:

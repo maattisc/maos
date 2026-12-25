@@ -98,6 +98,7 @@ public class MainActivity extends Activity {
         @Override public void onInputDeviceAdded(int id) {
             android.view.InputDevice d = android.view.InputDevice.getDevice(id);
             if (Pads.isController(d)) {
+                Pads.look(MainActivity.this);
                 // quiet: the USB controller is back after standby (PadPower), no toast.
                 try { controllerEvent(new JSONObject().put("state", "connected").put("name", d.getName())
                         .put("quiet", PadPower.quiet()).toString()); }
@@ -493,6 +494,7 @@ public class MainActivity extends Activity {
         // the UI as window.maosControllerEvent(json).
         controllers = new Controllers(this, on -> runOnUiThread(() -> kiosk.allowPairingDialog(on)), this::controllerEvent);
         ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(padListener, handler);
+        Pads.look(this);
         PadPower.restore();   // a USB controller's power, cut by an earlier run (PadPower)
         dock = new Dock(key -> {
             fetchDockCores();                     // a Dock is set up: its cores before it is needed
@@ -1138,6 +1140,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String listControllers() {
             return controllers.list();
+        }
+
+        /** The console's controllers, asked by the Dock (dock/pads.py), which
+         *  answers listControllers itself. Shell 0.4.91+. */
+        @JavascriptInterface
+        public String listPads() {
+            try { return Pads.list().toString(); } catch (org.json.JSONException e) { return "[]"; }
         }
 
         /** Look for Bluetooth controllers in pairing mode (30 s). */

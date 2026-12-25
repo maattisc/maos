@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.10"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.11"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -76,7 +76,7 @@ import pads
 import saves
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.10"          # this shell, shown next to the interface's version
+VERSION = "0.5.11"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -413,13 +413,12 @@ class Dock:
         return self.app_pad == "game"
 
     def console_pads(self):
-        """The console's controllers (Controllers.list): [{"id", "name"}]; None: it did not answer."""
+        """The console's controllers (Pads.list): [{"id", "name", "own"}]; None: it did not answer."""
         console = self.console
         try:
-            got = json.loads(console.call("listControllers", []) or "null") if console else None
+            got = json.loads(console.call("listPads", []) or "null") if console else None
         except (ValueError, TypeError, OSError):
             got = None
-        got = got.get("pads") if isinstance(got, dict) else None
         return got if isinstance(got, list) else None
 
     def recount(self):
@@ -531,7 +530,10 @@ class Dock:
         return self.bluetooth.disconnect(address)
 
     def screen_forgetController(self, address):
-        return self.bluetooth.forget(address)
+        done = self.bluetooth.forget(address)
+        if done:
+            self.pads.forget(address)
+        return done
 
     def screen_movePlayer(self, player):
         return self.pads.move(player)
@@ -552,6 +554,7 @@ class Dock:
         console = self.console
         if console is None or not all(isinstance(x, str) and SAFE.match(x) and ".." not in x for x in (core, rom, profile)):
             return "no-rom"
+        self.recount()                           # who is there, before the seats are kept
         with self.lock:
             if self.game and not self.game.done:
                 return "ok"                      # one game at a time: that one goes on

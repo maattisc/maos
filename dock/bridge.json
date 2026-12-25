@@ -177,6 +177,10 @@
    "kind": "console",
    "key": false
   },
+  "listPads": {
+   "kind": "console",
+   "key": false
+  },
   "listSaves": {
    "kind": "console",
    "key": false

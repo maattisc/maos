@@ -74,6 +74,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
         CrashLog.install(this, "game");
         running = true;
         generation++;                          // a game ending just before keeps the process for this one
+        Pads.look(this);
         Pads.hold(true);                       // everyone keeps their seat until it ends
         ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(padListener, null);
         Games.home = getExternalFilesDir(null);   // its own process: maOS's folder is set here too
@@ -444,7 +445,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
     private final java.util.Map<Integer, java.util.Set<Integer>> pushed = new java.util.HashMap<>();
     private final android.hardware.input.InputManager.InputDeviceListener padListener =
             new android.hardware.input.InputManager.InputDeviceListener() {
-        @Override public void onInputDeviceAdded(int id) { }
+        @Override public void onInputDeviceAdded(int id) { Pads.look(GameActivity.this); }
         @Override public void onInputDeviceChanged(int id) { }
         @Override public void onInputDeviceRemoved(int id) {
             java.util.Set<Integer> keys = pushed.remove(id);

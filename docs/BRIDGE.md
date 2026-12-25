@@ -126,6 +126,7 @@ a call from the interface to a method that is not here.
 
 | Method | Arguments → answer | Kind | What |
 |---|---|---|---|
+| `listPads` | → JSON | console | The console's own controllers, asked by the Dock's shell: `[{id, name, own}]`, `own` the one it wears (the G8, on USB) (shell 0.4.91+) |
 | `listControllers` | → JSON | screen | Connected, paired and found controllers. On the Dock: everyone (`players`: `id`, `name`, `where`, `player`, `battery`, `charging`), and the Dock's own Bluetooth |
 | `searchControllers` | `key` → bool | screen | Looks for Bluetooth controllers (30 s) |
 | `pairController` | `key, address` → bool | screen | Pairs one |
@@ -161,7 +162,7 @@ a call from the interface to a method that is not here.
 | Event | Arguments | Kind | When |
 |---|---|---|---|
 | `maosPad` | `word` (`up`, `ok`, `back`, `home`…) | buttons | The controller, in menus (`docs/CONTROLLERS.md`) |
-| `maosAppPad` | `player, button, pressed` | buttons | The controller, in an app or game that took it. Over the link to the Dock, the first is the controller's id (`listControllers`, `pads`), not a player |
+| `maosAppPad` | `player, button, pressed` | buttons | The controller, in an app or game that took it. Over the link to the Dock, the first is the controller's id (`listPads`), not a player |
 | `maosAppAxes` | `player, lx, ly, rx, ry, l2, r2` | buttons | The sticks (-100 to 100, right and down positive) and triggers (0 to 100), to the Dock only, for its games (shell 0.4.86+) |
 | `maosBack` | | buttons | Android's back button |
 | `maosScreenOff` | | screen | The screen went off (the lock screen comes) |

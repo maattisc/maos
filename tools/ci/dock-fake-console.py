@@ -51,10 +51,13 @@ ANSWERS = {
     "getChargeLimit": -1,
     "listGames": "[]",
     "listApps": "[]",
-    "listControllers": json.dumps({"connected": ["Manette"], "pads": [{"id": "g8", "name": "Manette", "player": 1}]}),
+    "listPads": json.dumps([{"id": "g8", "name": "Manette", "own": True}]),
     "listLockedPacks": "[]",
     "listSaves": "[]",
 }
+
+
+METHODS = json.loads((ROOT / "dock/bridge.json").read_text(encoding="utf-8"))["methods"]
 
 
 def proof(key, who, n1, n2):
@@ -137,7 +140,8 @@ def main():
                     storage[args[1]] = args[2]
                 value = True
             else:
-                value = ANSWERS.get(m)
+                # As the real one (DockLink.call): what is not its own is refused.
+                value = ANSWERS.get(m) if METHODS.get(m, {}).get("kind") == "console" else None
             send({"t": "answer", "id": msg["id"], "value": value})
         elif msg.get("t") == "file":
             send({"t": "answer", "id": msg["id"], "data": None})

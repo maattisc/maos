@@ -33,6 +33,7 @@ def load(name, file):
 
 shell, play = load("maos_dock", "maos-dock.py"), load("maos_play", "maos-play.py")
 SOUTH = 0x130
+G8 = {"id": "g8", "name": "G8", "own": True}
 
 
 class Rule(unittest.TestCase):
@@ -42,8 +43,8 @@ class Rule(unittest.TestCase):
             if not line.strip():
                 seats = []
             elif not line.startswith("#"):
-                held, here, want = ([] if w == "-" else w.split(",") for w in line.split("\t"))
-                seats = pads.seated(seats, here, held == ["1"])
+                held, here, want, *own = ([] if w == "-" else w.split(",") for w in line.split("\t"))
+                seats = pads.seated(seats, here, held == ["1"], own[0][0] if own else None)
                 self.assertEqual(seats, want, line)
                 checked += 1
         self.assertGreater(checked, 10)
@@ -56,7 +57,7 @@ class Scenes:
         self.dock = shell.Dock(b"k")
         self.pads = self.dock.pads
         self.pads.wanted = []
-        self.pads.count([{"id": "g8", "name": "G8"}])
+        self.pads.count([G8])
 
     def link(self, address):
         """A controller of the Dock's own comes."""
@@ -111,6 +112,22 @@ class Scenes:
         self.assertEqual(self.down(), {0})
         self.push(mine)
         self.assertEqual(self.down(), {0, 1})
+
+    def test_the_consoles_own_is_player_1(self):
+        self.pads.count([])
+        self.pads.wanted = ["console Old name 0", "dock AA:01"]        # an order from before
+        mine = self.link("AA:01")
+        self.pads.count([G8])                                          # the last to come
+        self.assertFalse(self.pads.move("dock AA:01"))
+        self.start()
+        self.push(mine)
+        self.assertEqual(self.down(), {1})
+        self.pads.count([])                                            # cut: its seat waits
+        self.push(self.link("AA:02"))
+        self.assertEqual(self.down(), {1, 2})
+        self.pads.count([G8])
+        self.console("g8")
+        self.assertEqual(self.down(), {0, 1, 2})
 
     def test_never_two_for_one_player(self):
         self.pads.count([])                                            # not listed (yet)
