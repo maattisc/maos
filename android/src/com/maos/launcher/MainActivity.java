@@ -483,7 +483,10 @@ public class MainActivity extends Activity {
         updater = new Updater(this, json -> emit("maosUpdateEvent", json),
                 this::inUse);   // a game, an app or the TV in use: no restart
         // Saves on the household's server: its events go to the UI as window.maosServerEvent(json).
-        backup = new Backup(this, json -> emit("maosServerEvent", json));
+        backup = new Backup(this, json -> emit("maosServerEvent", json), () -> {
+            Dock d = dock;                 // a game on the TV has read the save: it stays as it is
+            return d == null || !(d.docked() || d.joining());
+        });
         handler.postDelayed(() -> backup.backupAsync(), 30000);   // at start, once Wi-Fi is up
         if (!fromGame) SystemSetup.gameProfile(false);   // a game profile left on (maOS restarted meanwhile)
         readToken(getIntent());
@@ -727,6 +730,7 @@ public class MainActivity extends Activity {
         super.onStop();
     }
 
+    private volatile boolean launching;    // a game is about to start (its save is asked to the server)
     private volatile boolean fromGame;     // a game was started (its own process, see GameActivity)
     private volatile boolean appOpen;      // an app is open in the page (Bridge.setAppOpen)
 
@@ -747,6 +751,11 @@ public class MainActivity extends Activity {
         PadPower.screenOn();               // the screen is on: a USB controller cut meanwhile gets its power back
         castPicking = false;               // back from the mirroring list, TV or not
         kiosk.apply();
+        FamilySaves.playing = null;        // maOS is in front: no game is
+        if (!fromGame) {                   // screen on: what the other consoles played, once Wi-Fi is up
+            handler.removeCallbacks(backupSoon);
+            handler.postDelayed(backupSoon, 8000);
+        }
         if (fromGame) {                    // back from a game: did its emulator crash?
             fromGame = false;
             CrashLog.collectNative(this);
@@ -1034,12 +1043,34 @@ public class MainActivity extends Activity {
             if (!Games.safeName(core) || !Games.safeName(rom) || !Games.safeName(profile)) return "no-rom";
             String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
             String title = name != null && !name.trim().isEmpty() ? name.trim() : base.replace('-', ' ').replace('_', ' ');
-            fromGame = true;
-            SystemSetup.gameProfile(true);         // clocks and GPU up while it plays (as root)
-            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, GameActivity.class)
-                    .putExtra("core", core).putExtra("game", rom)
-                    .putExtra("profile", profile).putExtra("title", title)));
+            if (launching) return "ok";            // tapped twice
+            launching = fromGame = true;
+            new Thread(() -> {
+                String choice = backup.beforeGame(profile, rom);   // the family's newest save, if it can be had at once
+                if (choice != null) {              // two consoles moved on: the page asks which one
+                    launching = fromGame = false;
+                    emit("maosSaveChoice", choice);
+                    return;
+                }
+                SystemSetup.gameProfile(true);     // clocks and GPU up while it plays (as root)
+                runOnUiThread(() -> {
+                    launching = false;
+                    fromGame = true;
+                    FamilySaves.playing = profile + "/" + base;
+                    startActivity(new Intent(MainActivity.this, GameActivity.class)
+                            .putExtra("core", core).putExtra("game", rom)
+                            .putExtra("profile", profile).putExtra("title", title));
+                });
+            }, "maos-game-start").start();
             return "ok";
+        }
+
+        /** The save to go on with, when two consoles moved on (maosSaveChoice);
+         *  the answer comes as maosSaveChoice. Shell 0.4.93+. */
+        @JavascriptInterface
+        public void chooseSave(String key, String profile, String rom, String version, String from) {
+            if (!allowed(key) || !Games.safeName(rom) || version == null || from == null) return;
+            backup.chooseAsync(profile, rom, version, from, json -> emit("maosSaveChoice", json));
         }
 
         /** A profile's game saves, as JSON (see Games.listSaves). */

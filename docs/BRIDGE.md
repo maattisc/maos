@@ -93,6 +93,7 @@ a call from the interface to a method that is not here.
 | `gameMenu` | `key, action` → bool | dock | The TV's pause menu: `resume`, `save`, `load` (the pause menu's save), `quit` |
 | `listSaves` | `profile` → JSON | console | A profile's saves |
 | `deleteSave` | `key, profile, path` → bool | console | Deletes one |
+| `chooseSave` | `key, profile, rom, version, from` | console | The save to go on with, of those of `maosSaveChoice` (shell 0.4.93+) |
 | `hasGame` | `file` → bool | console | A downloadable game's file is there |
 | `downloadGame` | `key, id, url, file, sha256` → bool | console | Downloads a free game; progress as `maosDownloadEvent` |
 | `deleteGame` | `key, file` → bool | console | Removes a downloaded game |
@@ -170,6 +171,7 @@ a call from the interface to a method that is not here.
 | `maosVolumeEvent` | `percent` | screen | The volume changed |
 | `maosUpdateEvent` | JSON | console | An update's progress |
 | `maosServerEvent` | JSON | console | The server: linked, backup done, profiles, family |
+| `maosSaveChoice` | JSON | console | A game's save moved on on two consoles: `{"rom", "from", "versions"}`; then the choice's answer, `{"rom", "chosen"}` or `{"rom", "error"}` |
 | `maosWifiEvent` | JSON | console | Wi-Fi changes and scan results |
 | `maosDownloadEvent` | JSON | console | A download's progress |
 | `maosLibraryEvent` | JSON | console | The server's games and apps |

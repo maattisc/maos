@@ -4,6 +4,24 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — The console's profiles play their member's saves
+
+**Decided** (shell 0.4.93, UI 0.9.108; step 3 of `docs/PLAN-DEUX-CONSOLES.md`):
+a profile linked to a member has its games' own saves in step with the
+family's server (`FamilySaves.java`). Nothing moves on the console: the same
+files in the same folders, and the copy each console sends stays as before.
+- The newest save is taken when a game starts (2.5 s at most: no network, no
+  waiting, it plays with the one it has), at maOS's start, when the screen
+  comes on and after a game.
+- Taken only over a save the server already has, never the one of the game being
+  played, never while the console is on the Dock (a game there has read it).
+- When two consoles moved on, the game's start asks which save goes on, on one
+  page with the two; Retour leaves both as they are.
+- Only the games installed are concerned: the game's file says its system.
+
+**Tested** with the shell's own code against the real server, two consoles,
+cuts and restarts (`tools/ci/family-test.py`).
+
 ## 2026-12-25 — A save belongs to a member, and no console wins over another
 
 **Decided** (server 30; step 2 of `docs/PLAN-DEUX-CONSOLES.md`): beside each

@@ -292,17 +292,69 @@
     paint(savesContent);
   }
 
+  // Two consoles moved on in this game (shell 0.4.93+): the game starts once
+  // one of the saves is chosen; the other stays in the server's history.
+  var choice = null;                   // {rom, from, versions}, while asked
+
+  function renderChoice() {
+    var app = savesGame;
+    $('saves-title').textContent = 'Deux parties';
+    savesContent.innerHTML =
+      '<div class="saves-head">' + cover(app, 'saves-cover') +
+        '<div><small class="detail-cat">' + M.esc(app.category || '') + '</small>' +
+        '<h2 class="saves-name">' + M.esc(app.name) + '</h2>' +
+        '<span class="saves-who">' + M.avatar(M.currentProfile(), 'small') + M.esc(M.currentProfile().name) + '</span></div>' +
+      '</div>' +
+      '<div class="saves-list">' + choice.versions.map(function (v) {
+        return '<div class="row"><span class="save-info">' + (v.here ? 'Cette console' : M.esc(v.console || 'Autre console')) +
+            '<small>' + when(v.time) + ' · ' + fileSize(v.size || 0) + '</small></span>' +
+          '<button class="pill-btn row-btn" data-choose-save="' + M.esc(v.id) + '">Continuer</button></div>';
+      }).join('') + '</div>';
+    paint(savesContent);
+  }
+
+  window.maosSaveChoice = function (json) {
+    var c;
+    try { c = JSON.parse(json); } catch (e) { return; }
+    var app = M.CATALOG.filter(function (a) { return a.game && a.game.rom === c.rom; })[0];
+    if (!app) return;
+    if (c.versions) {
+      choice = c;
+      savesGame = app;
+      renderChoice();
+      if (savesPage.hidden) M.openPage(savesPage);
+    } else if (choice && choice.rom === c.rom) {        // else the page was left meanwhile
+      if (c.error) {
+        M.haptic(30);
+        M.showToast('<span>Impossible de joindre le <b>serveur</b></span>');
+        renderChoice();
+        return;
+      }
+      M.closeSaves();
+      M.openApp(app);
+    }
+  };
+
   function openSaves(app, from) {
+    choice = null;
     savesGame = app;
     renderSaves();
     M.origin = from;                   // grows from the round button
     M.openPage(savesPage);
   }
   M.isSavesOpen = function () { return !savesPage.hidden; };
-  M.closeSaves = function () { M.closePage(savesPage); };
+  M.closeSaves = function () { choice = null; M.closePage(savesPage); };
   M.setupBackButton('saves-back', M.closeSaves);
 
   savesContent.addEventListener('click', function (e) {
+    var pick = e.target.closest('[data-choose-save]');
+    if (pick && choice) {
+      M.sfx.select();
+      M.haptic(10);
+      savesContent.querySelectorAll('[data-choose-save]').forEach(function (b) { b.disabled = true; });
+      bridge.chooseSave(window.maosKey, M.currentProfile().id, choice.rom, pick.getAttribute('data-choose-save'), choice.from);
+      return;
+    }
     var del = e.target.closest('[data-delete-save]');
     if (!del) return;
     if (confirmFirst(del)) return;

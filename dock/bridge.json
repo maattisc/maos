@@ -21,6 +21,10 @@
    "kind": "console",
    "key": false
   },
+  "chooseSave": {
+   "kind": "console",
+   "key": true
+  },
   "connectWifi": {
    "kind": "console",
    "key": true
@@ -305,6 +309,7 @@
   "maosPad": "buttons",
   "maosRootEvent": "hand",
   "maosRootState": "console",
+  "maosSaveChoice": "console",
   "maosScreenOff": "screen",
   "maosScreenOn": "screen",
   "maosServerEvent": "console",

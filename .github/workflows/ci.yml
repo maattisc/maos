@@ -101,6 +101,8 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends libsdl2-2.0-0
       - name: The same with the console's real link (android DockLink.java, on the JVM), and a game on the TV
         run: node tools/ci/dock-test.mjs --console java
+      - name: The family's saves on two consoles (android FamilySaves.java, on the JVM), with the real server
+        run: python3 tools/ci/family-test.py
       - name: The Dock's player, with a pinned core and a game made for the test
         run: python3 tools/ci/play-test.py
 
