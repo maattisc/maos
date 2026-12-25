@@ -30,6 +30,9 @@ SAID = WORK / "said"
 for name, body in {
         "busctl": f'echo "$5 $6 $7" >> {SAID}\ncase "$5" in CanReboot) echo \'s "no"\';; Can*) echo \'s "yes"\';; esac',
         "systemd-inhibit": f'echo hold >> {SAID}\ncat\necho free >> {SAID}',
+        "wlr-randr": f'[ -n "$1" ] && {{ echo "$*" >> {SAID}; [ "$3" = --off ] || echo 1920x1080 > {WORK}/mode; exit; }}\nm=$(cat {WORK}/mode)\n'
+                     'echo "DP-1 \\"LG TV\\""\necho "  Modes:"\nfor s in 3840x2160 1920x1080; do\n'
+                     '[ $s = $m ] && echo "    $s px, 60.000000 Hz (preferred, current)" || echo "    $s px, 60.000000 Hz"; done',
         "dbus-monitor": f"tail -n +1 -f {WORK}/bus"}.items():
     (BIN / name).write_text("#!/bin/sh\n" + body + "\n")
     (BIN / name).chmod(0o755)
@@ -62,6 +65,7 @@ class Server:
 class PowerTest(unittest.TestCase):
     def setUp(self):
         SAID.write_text("")
+        (WORK / "mode").write_text("1920x1080\n")
         (WORK / "bus").write_text("")
         self.dock = shell.Dock(b"k" * 32)
         self.dock.local = self.dock.console = type("Local", (), {"local": True, "server": Server(), "timing": lambda self: None})()
@@ -124,8 +128,17 @@ class PowerTest(unittest.TestCase):
         self.bus("PrepareForSleep", "false")
         self.assertTrue(power.until(lambda: self.said().count("hold") == 2, 3))
         self.assertIn(("maosScreenOn", None), self.events)
+        self.assertTrue(power.until(lambda: "--output DP-1 --on --mode 1920x1080" in self.said(), 6))
+        self.assertIn("--output DP-1 --off", self.said())
         self.assertTrue(g.menu("resume"))
         self.assertTrue(g.playing())
+
+    def test_the_tv_back_in_its_mode(self):
+        (WORK / "mode").write_text("3840x2160\n")
+        self.assertEqual(self.power.picture(), "3840x2160")
+        self.assertIn("--output DP-1 --mode 1920x1080", self.said())
+        self.assertIsNone(self.power.picture())          # right: nothing more is asked
+        self.assertEqual(len([s for s in self.said() if "--mode" in s]), 1)
 
     def test_off_ends_the_game_first(self):
         g = self.game()

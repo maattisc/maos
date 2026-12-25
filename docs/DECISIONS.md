@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — The Kubb puts the TV's mode back itself
+
+**Seen**: the first real sleep. The controller woke the Kubb, but the TV stayed
+black. The screen was in the TV's preferred 4K at 60 Hz, and still black once back
+in 1080p; the picture came when the output was switched off and on (the owner
+pressed Cross at about the same time, so this is likely, not proven).
+**Decided** (Dock 0.6.3): 2 s after waking, the shell switches the output off and
+on; and it looks at the mode every 5 s and puts 1080p (or `dock/mode`) back.
+
 ## 2026-12-25 — Games are played from the home only
 
 **Decided** (UI 0.9.111): in the Bibliothèque, ok or a second tap on an
