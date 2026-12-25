@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.8"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.9"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -76,7 +76,7 @@ import pads
 import saves
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.8"          # this shell, shown next to the interface's version
+VERSION = "0.5.9"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -512,6 +512,9 @@ class Dock:
 
     def screen_pairController(self, address):
         return self.bluetooth.pair(address)
+
+    def screen_disconnectController(self, address):
+        return self.bluetooth.disconnect(address)
 
     def screen_forgetController(self, address):
         return self.bluetooth.forget(address)

@@ -35,6 +35,8 @@
       '<h2 class="section-title section-gap">Bluetooth du Dock</h2>' +
       (paired.map(function (p) {
         return '<div class="row"><span>' + M.esc(padName(p.name)) + '</span>' +
+          (p.connected && bridge.disconnectController
+            ? '<button class="pill-btn row-btn" data-action="disconnect" data-address="' + M.esc(p.address) + '" data-name="' + M.esc(padName(p.name)) + '">Déconnecter</button>' : '') +
           '<button class="pill-btn row-btn" data-action="forget" data-address="' + M.esc(p.address) + '">Oublier</button></div>';
       }).join('') || '<div class="row"><span class="row-value">Aucune manette associée</span></div>') +
       (c.searching
@@ -68,6 +70,13 @@
     pair: function (row) {
       M.sfx.select();
       if (!bridge.pairController(window.maosKey, row.getAttribute('data-address'))) failed('L\'association n\'a pas marché : réessayer');
+      render();
+    },
+    // Off, but still paired (Dock 0.5.9+).
+    disconnect: function (btn) {
+      if (!bridge.disconnectController(window.maosKey, btn.getAttribute('data-address'))) { failed('La manette ne répond pas'); render(); return; }
+      M.sfx.back();
+      M.showToast('<span><b>' + M.esc(btn.getAttribute('data-name')) + '</b> est déconnectée, son bouton PS la reconnecte</span>');
       render();
     },
     forget: function (btn) {

@@ -130,6 +130,7 @@ a call from the interface to a method that is not here.
 | `listControllers` | → JSON | screen | Connected, paired and found controllers. On the Dock: everyone (`players`: `id`, `name`, `where`, `player`, `battery`, `charging`), and the Dock's own Bluetooth |
 | `searchControllers` | `key` → bool | screen | Looks for Bluetooth controllers (30 s) |
 | `pairController` | `key, address` → bool | screen | Pairs one |
+| `disconnectController` | `key, address` → bool | dock | Turns off a controller paired with the Dock, still paired (Dock 0.5.9+) |
 | `forgetController` | `key, address` → bool | screen | Forgets one |
 | `movePlayer` | `key, id` → bool | dock | A controller changes places with the player before it (not during a game) |
 
