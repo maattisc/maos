@@ -12,6 +12,7 @@ import subprocess
 import threading
 import time
 
+DOLPHIN = "/usr/games/dolphin-emu"               # Debian's place, not in a service's PATH
 PADS = 4
 # By place, as on a DualShock: Cross accelerates, Square brakes.
 BUTTONS = {"south": "A", "west": "B", "east": "X", "north": "Y", "r1": "Z", "start": "START",
@@ -112,7 +113,7 @@ class Dolphin:
     def run(self):
         try:
             kinds = self.setup()
-            args = ["dolphin-emu", "-b", "-u", str(self.user), "-e", str(self.game), "-v", "Vulkan"]
+            args = [DOLPHIN, "-b", "-u", str(self.user), "-e", str(self.game), "-v", "Vulkan"]
             for k, v in (("Dolphin.Analytics.PermissionAsked", True), ("Dolphin.Analytics.Enabled", False),
                          ("Dolphin.Display.Fullscreen", True), ("Dolphin.Interface.ConfirmStop", False),
                          ("Dolphin.Input.BackgroundInput", True), ("GFX.Settings.InternalResolution", 3),
