@@ -84,7 +84,7 @@ import saves
 import updates
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.6.1"          # this shell, shown next to the interface's version
+VERSION = "0.6.2"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -274,6 +274,7 @@ class Dock:
     def __init__(self, key, alone=False):
         self.key = key
         self.page_key = secrets.token_hex(16)    # the maOS page's only (window.maosKey)
+        self.run = secrets.token_hex(4)          # this start: a page of the one before has an old key
         self.console = None
         self.ui_dir = None                       # the console's interface, unpacked
         self.ui_tmp = None                       # the folder that holds it
@@ -992,8 +993,8 @@ def handler(dock, port):
                 if dock.updates and dock.console is dock.local:
                     dock.updates.shown()
                 # The bridge before the interface's own scripts, with the page's key.
-                shim = ('<script>window.maosKey = %s;</script><script src="/dock/bridge.js"></script>'
-                        % json.dumps(dock.page_key)).encode()
+                shim = ('<script>window.maosKey = %s; window.maosRun = %s;</script><script src="/dock/bridge.js"></script>'
+                        % (json.dumps(dock.page_key), json.dumps(dock.run))).encode()
                 body = body.replace(b"<head>", b"<head>" + shim, 1)
             ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
             if ctype.startswith("text/") or ctype.endswith("javascript"):
@@ -1020,6 +1021,8 @@ def handler(dock, port):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             dock.pages.append(q)
+            if not self.path.endswith("?run=" + dock.run):   # it was open before this start: every call of its would be refused
+                q.put({"name": "__reload", "args": []})
             game = dock.game
             if game and not game.done and getattr(game, "last", None):
                 q.put({"name": "maosDockGame", "args": [game.last]})    # a page loaded again during a game

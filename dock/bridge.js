@@ -40,7 +40,7 @@
   // (Chromium keeps *.localhost on this machine); the shell serves it there.
   window.maosAppOrigin = function (id) { return 'http://' + id + '.apps.localhost:' + location.port; };
 
-  var events = new EventSource('/events');
+  var events = new EventSource('/events?run=' + window.maosRun);   // of an earlier start: told to load again
   events.onmessage = function (e) {
     var d;
     try { d = JSON.parse(e.data); } catch (err) { return; }

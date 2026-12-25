@@ -1,8 +1,9 @@
 // library.js: the Bibliothèque page, the one place to manage games and apps.
 // On the left, the covers: what is on the console first ("Sur la console"),
 // then what can be installed, by console (NES, Game Boy...). On the right, a
-// third of the screen for the game in focus: play or install it, its details
-// and pictures, its saves for the profile playing now, uninstall it.
+// third of the screen for the game in focus: install it, its details and
+// pictures, its saves for the profile playing now, uninstall it. Games are
+// played from the home only.
 //
 // Installing a free game downloads it (the shell, maosDownloadEvent below);
 // apps that ship with maOS play a short progress animation.
@@ -37,20 +38,17 @@
     return M.appById(id) || serverApps.filter(function (a) { return a.id === id; })[0];
   }
 
-  // ------------------------------------------------- Install/play button ----
+  // ------------------------------------------------------ Install button ----
   // Several buttons can show the same app (card and its page): each carries
   // data-get="<id>" and is refreshed from the app's state.
 
-  function playLabel(app) { return app.open === 'game' ? 'Jouer' : 'Ouvrir'; }
-  function buttonState(app) {
-    return installing[app.id] != null ? 'busy' : M.isInstalled(app.id) ? 'open' : '';
-  }
+  function buttonState(app) { return installing[app.id] != null ? 'busy' : ''; }
   function buttonInner(app) {
     var p = installing[app.id];
     if (p != null) {
       return '<span class="get-fill" style="width:' + p + '%"></span><span class="get-label">' + p + ' %</span>';
     }
-    return '<span class="get-label">' + (M.isInstalled(app.id) ? playLabel(app) : 'Installer') + '</span>';
+    return '<span class="get-label">Installer</span>';
   }
   function getButton(app, extraClass) {
     return '<button class="get-btn ' + buttonState(app) + ' ' + (extraClass || '') + '" data-get="' + app.id + '">' +
@@ -475,7 +473,7 @@
 
 
   // A card: the cover, the name, the console under it. A tap shows the game
-  // in the panel on the right; a second tap plays it (like the home).
+  // in the panel on the right.
   function card(app) {
     return '<button class="lib-card' + (app.id === selectedId ? ' selected' : '') + '" data-select="' + app.id + '">' + cover(app) +
       '<strong class="lib-name">' + M.esc(app.name) + '</strong>' +
@@ -491,21 +489,16 @@
   var SAVES_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">' +
     '<path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>';
 
-  // The controller's Menu button (Options on a DualShock): it goes to the panel (pad.js).
-  var MENU_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
-
   // The panel: the game in focus, whole on the screen (it never scrolls).
   // Its cover, console, name, year and players; one button that installs it,
   // or once installed uninstalls it; and, for an installed game, a round
-  // button for its saves (their own page). Playing: a second tap on its cover,
-  // as on the home.
+  // button for its saves (their own page).
   function panel(app) {
     var on = M.isInstalled(app.id);
     var busy = installing[app.id] != null;
     var details = meta('Année', app.year) + meta('Joueurs', app.players) +
       (app.dock ? '<span class="panel-dock"><b>Jouable sur Dock</b></span>' : '');
-    return '<span class="panel-hint">' + MENU_ICON + 'Options</span>' +
-      '<div class="panel-head">' + cover(app, 'panel-cover') +
+    return '<div class="panel-head">' + cover(app, 'panel-cover') +
         '<div class="panel-title">' +
           '<small class="detail-cat">' + M.esc(app.category || 'Application') + '</small>' +
           '<h2 class="panel-name">' + M.esc(app.name) + '</h2>' +
@@ -598,7 +591,7 @@
     var get = e.target.closest('[data-get]');
     if (get) {
       var app = find(get.getAttribute('data-get'));
-      if (M.isInstalled(app.id)) M.openApp(app, get); else install(app);
+      install(app);
       return;
     }
     var un = e.target.closest('[data-uninstall]');
@@ -616,11 +609,7 @@
     var c = e.target.closest('[data-select]');
     if (c) {
       var id = c.getAttribute('data-select');
-      if (id === selectedId) {          // second tap: play it, like the home
-        var a = find(id);
-        if (M.isInstalled(id)) M.openApp(a, c);
-        return;
-      }
+      if (id === selectedId) return;
       M.sfx.select();
       M.haptic(10);
       select(id);
