@@ -47,6 +47,9 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles/<console>/unlocked.json the packs this console opened with a code
     library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
     members.json, unlocks.json       the family's members and what they unlocked (docs/MEMBERS.md)
+    family-saves/<member>/<system>/<file>/   a member's save: its versions and index.json
+    family-saves-removed/...         those of members removed
+    consoles/<console>/profiles-back.json   deleted profiles put back in maOS Admin, not taken yet
     avatars/<id>.png|jpg|webp        the vault's pictures (members' faces): owner and consoles only
 
 API, every call with "Authorization: Bearer <key>":
@@ -66,6 +69,14 @@ API, every call with "Authorization: Bearer <key>":
     GET    /v1/library/<file>/cover        its cover.png
     GET    /v1/members                     the family: {"members", "unlocks", "avatars": [{"id", "size", "mtime"}]}
     GET    /v1/avatars/<id>                a picture of the family (worn, a member's own, or unlocked)
+    GET    /v1/family/saves                the members' saves, the same for every console: {"saves": [{"member",
+                                           "system", "file", "head", "conflicts": [versions], "deleted"}]}
+                                           (a version: {"id", "from", "console", "size", "mtime", "when", "sha"})
+    GET    /v1/family/saves/<member>/<system>/<file>[/<version>]   the current one (or that one); X-Version, X-Mtime
+    PUT    /v1/family/saves/<member>/<system>/<file>   header X-Version: the version it was made from (none: new)
+                                           -> {"state": "saved"|"same"|"conflict"|"behind", "version", "head"}
+    POST   /v1/family/saves/<member>/<system>/<file>   body {"version", "from"}: that version is the current one
+    DELETE /v1/family/saves/<member>/<system>/<file>   header X-Version (409: it moved on meanwhile)
     POST   /v1/unlocks                     body {"member", "kind", "item", "from"}: an unlock given by a brick
     POST   /v1/members/<id>/avatar         body {"avatar"}: one of the member's avatars, or null
 
@@ -73,7 +84,9 @@ The owner's routes for the family (and maOS Admin's, under /admin/api/):
 GET members (with the consoles' linked profiles), POST members {name, color},
 POST members/<id> {name, color, avatar}, DELETE members/<id>; PUT, GET and
 DELETE avatars/<id> (a PNG, JPEG or WebP, 4 MB at most); POST unlocks
-{member, kind, item} and unlocks/remove.
+{member, kind, item} and unlocks/remove; GET members/<id>/saves (with their
+versions) and members/<id>/saves/<system>/<file>/<version>, POST
+members/<id>/saves {system, file, version, from}.
 """
 
 import argparse
@@ -96,7 +109,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 29                       # maos-server update and the web page compare it with GitHub's
+VERSION = 30                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -107,6 +120,7 @@ CONSOLE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 NAME = re.compile(r"^[A-Za-z0-9_.()\[\] -]+$")
 
 VERSION_NAME = re.compile(r"^\d{8}-\d{6}$")
+VERSIONS_NEWEST = 10
 
 lock = threading.Lock()            # consoles.json and moves between folders
 
@@ -133,20 +147,27 @@ def write_consoles(consoles):
     os.chmod(consoles_file(), 0o600)
 
 
+def kept_versions(names, now):
+    """Those that stay, of versions named by their date (YYYYMMDD-HHMMSS...):
+    the 10 newest, one an hour for a day, one a day for 30 days."""
+    seen, kept = set(), set()
+    for n, name in enumerate(sorted(names, reverse=True)):
+        age = now - datetime.datetime.strptime(name[:15], "%Y%m%d-%H%M%S")
+        hour, day = name[:11], name[:8]
+        if n < VERSIONS_NEWEST or (age.days < 1 and hour not in seen) or (age.days < 30 and day not in seen):
+            kept.add(name)
+        seen |= {hour, day}
+    return kept
+
+
 def keep_version(folder, data, now=None):
-    """One more past version of a file, <folder>/<when>; the 10 newest stay, one
-    an hour for a day, one a day for 30 days."""
+    """One more past version of a file, <folder>/<when>; the old ones are thinned."""
     now = now or datetime.datetime.now()
     os.makedirs(folder, exist_ok=True)
     write_atomic(os.path.join(folder, now.strftime("%Y%m%d-%H%M%S")), data)
-    seen = set()
-    for n, name in enumerate(sorted((v for v in os.listdir(folder) if VERSION_NAME.match(v)), reverse=True)):
-        age = now - datetime.datetime.strptime(name, "%Y%m%d-%H%M%S")
-        hour, day = name[:11], name[:8]
-        kept = n < 10 or (age.days < 1 and hour not in seen) or (age.days < 30 and day not in seen)
-        seen |= {hour, day}
-        if not kept:
-            os.remove(os.path.join(folder, name))
+    names = [v for v in os.listdir(folder) if VERSION_NAME.match(v)]
+    for name in set(names) - kept_versions(names, now):
+        os.remove(os.path.join(folder, name))
 
 
 def write_atomic(path, data, mtime_ms=None):
@@ -231,6 +252,11 @@ def console_of_device(device):
 
 def stamp():
     return datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def stamp_ms(when):
+    """That moment in ms: a browser elsewhere does not know this machine's hour."""
+    return int(datetime.datetime.strptime(when, "%Y%m%d-%H%M%S").timestamp() * 1000)
 
 
 # ------------------------------------------------------------ Last seen ----
@@ -732,6 +758,48 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return os.path.join(console_dir(console), "saves", parts[1], parts[2])
 
+    def family_save(self, parts):
+        """The folder of <member>/<system>/<file>, or None."""
+        return family_save_dir(*parts) if len(parts) == 3 else None
+
+    def family_version(self, parts):
+        """GET <member>/<system>/<file>[/<version>]: the current version, or that one."""
+        folder = self.family_save(parts[:3])
+        with lock:
+            index = read_family_save(folder) if folder and is_member(parts[0]) else {"versions": [], "head": None}
+            wanted = parts[3] if len(parts) == 4 else index["head"]
+            v = next((v for v in index["versions"] if v["id"] == wanted), None) if len(parts) in (3, 4) else None
+            if v:
+                with open(os.path.join(folder, v["id"]), "rb") as fh:
+                    data = fh.read()
+        if not v:
+            return self.fail(404, "no such save")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Disposition", 'attachment; filename="%s"' % parts[2])
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Version", v["id"])
+        self.send_header("X-Mtime", str(v["mtime"]))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def choose_version(self, member, system, file, args):
+        """POST {"version", "from": the current one as the caller knew it}."""
+        folder = family_save_dir(member, str(system), str(file))
+        if not folder:
+            return self.fail(404, "no such save")
+        try:
+            with lock:
+                if not is_member(member):
+                    raise KeyError("no such member")
+                choose_family_save(folder, str(args.get("version")), args.get("from"))
+        except KeyError as e:
+            return self.fail(404, e.args[0])
+        except Moved as e:
+            return self.fail(409, str(e))
+        return self.reply(200, {"ok": True})
+
     def do_GET(self):
         r = self.route()
         if not r:
@@ -764,11 +832,21 @@ class Handler(BaseHTTPRequestHandler):
             gone = [dict(g, path=path) for path, g in sorted(gone_saves(console).items())]
             return self.reply(200, {"files": files, "gone": gone})
         if parts == ["profiles"]:
+            # And the deleted ones put back in maOS Admin, until the console has them.
+            back = read_json(os.path.join(console_dir(console), "profiles-back.json"), [])
             f = os.path.join(console_dir(console), "profiles.json")
+            if back:
+                return self.reply(200, read_json(f, []) + back)
             if not os.path.isfile(f):
                 return self.reply(200, b"[]")
             with open(f, "rb") as fh:
                 return self.reply(200, fh.read())
+        if parts == ["family", "saves"]:
+            with lock:
+                found = family_saves()
+            return self.reply(200, {"saves": found})
+        if parts[:2] == ["family", "saves"]:
+            return self.family_version(parts[2:])
         f = self.save_path(console, parts)
         if not f:
             return self.fail(404, "not found")
@@ -798,8 +876,14 @@ class Handler(BaseHTTPRequestHandler):
                     if was != data:
                         keep_version(os.path.join(console_dir(console), "versions", "profiles.json"), was)
                 write_atomic(f, data)
+                back = os.path.join(console_dir(console), "profiles-back.json")
+                if os.path.isfile(back):
+                    has = {p.get("id") for p in json.loads(data) if isinstance(p, dict)}
+                    left = [p for p in read_json(back, []) if p.get("id") not in has]
+                    write_atomic(back, json.dumps(left).encode("utf-8"))
             return self.reply(200, {"ok": True})
-        f = self.save_path(console, parts)
+        family = parts[:2] == ["family", "saves"]
+        f = self.family_save(parts[2:]) if family else self.save_path(console, parts)
         if not f:
             self.close_connection = True
             return self.fail(404, "not found")
@@ -812,6 +896,15 @@ class Handler(BaseHTTPRequestHandler):
         if data is None:
             self.close_connection = True
             return self.fail(413, "too big or incomplete")
+        if family:
+            if not 0 <= mtime < 2 ** 42:
+                return self.fail(400, "X-Mtime: the file's time, in ms")
+            with lock:
+                if not is_member(parts[2]):
+                    return self.fail(404, "no such member")
+                done = put_family_save(f, console, self.headers.get("X-Version") or None, mtime, data)
+            note_seen(console, upload=True)
+            return self.reply(200, done)
         with lock:
             gone = gone_saves(console)
             was = gone.get(parts[1] + "/" + parts[2])
@@ -838,6 +931,16 @@ class Handler(BaseHTTPRequestHandler):
         if not r:
             return
         console, parts = r
+        if parts[:2] == ["family", "saves"]:
+            f = self.family_save(parts[2:])
+            if not f:
+                return self.fail(404, "not found")
+            try:
+                with lock:
+                    delete_family_save(f, console, self.headers.get("X-Version") or None)
+            except Moved as e:
+                return self.fail(409, str(e))
+            return self.reply(200, {"ok": True})
         f = self.save_path(console, parts)
         if not f:
             return self.fail(404, "not found")
@@ -980,13 +1083,19 @@ def update_member(mid, args):
 
 
 def remove_member(mid):
-    """The member, their unlocks and their own avatar (the one named after them) go."""
+    """The member, their unlocks and their own avatar (the one named after them) go;
+    their saves are kept aside in family-saves-removed/."""
     with lock:
         members = read_members()
         if not any(x["id"] == mid for x in members):
             raise KeyError("no such member")
         write_private(members_file(), {"members": [x for x in members if x["id"] != mid]})
         write_private(unlocks_file(), {"unlocks": [u for u in read_unlocks() if u.get("member") != mid]})
+        folder = os.path.join(DATA, "family-saves", mid)
+        if os.path.isdir(folder):
+            gone = os.path.join(DATA, "family-saves-removed", stamp(), mid)
+            os.makedirs(os.path.dirname(gone), exist_ok=True)
+            os.replace(folder, gone)
     remove_avatar(mid)
 
 
@@ -1092,6 +1201,168 @@ def family(owner):
         return {"members": members, "unlocks": unlocks, "avatars": avatar_list(), "profiles": member_profiles(),
                 "colors": list(MEMBER_COLORS)}
     return {"members": members, "unlocks": unlocks, "avatars": avatar_list(family_avatar_ids())}
+
+
+# --------------------------------------------------------- Family saves ----
+# A member's game goes on from one console to another. A save belongs to a
+# member, a system and a file (two games of the same name on two systems stay
+# apart); every console reads and writes the same one. A console says which
+# version it started from: when another console moved on meanwhile, both are
+# kept and the family chooses. Save states stay with their console: they are
+# one emulator's. A folder per save, in family-saves/<member>/<system>/<file>/:
+# its versions, each a file, and index.json.
+
+SYSTEM = re.compile(r"^[a-z0-9]{1,16}$")
+SAVE_VERSION = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{8}(-\d+)?$")
+
+
+class Moved(Exception):
+    """The save is no longer at the version the caller knew."""
+
+
+def family_save_dir(member, system, file):
+    if not (ITEM.match(member) and SYSTEM.match(system) and safe(file) and re.search(r"[^.]\.(srm|sav)$", file)):
+        return None
+    return os.path.join(DATA, "family-saves", member, system, file)
+
+
+def is_member(mid):
+    return any(x["id"] == mid for x in read_members())
+
+
+def read_family_save(folder):
+    """{"head": the current version or None, "versions": oldest first,
+    "conflicts": those another console waits with, "deleted"}."""
+    try:
+        with open(os.path.join(folder, "index.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, ValueError):
+        pass
+    # No index, or a damaged one: made again from the versions themselves.
+    versions = []
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if SAVE_VERSION.match(name):
+            path = os.path.join(folder, name)
+            with open(path, "rb") as f:
+                sha = hashlib.sha256(f.read()).hexdigest()
+            info = file_info(path, name)
+            versions.append({"id": name, "from": None, "console": "", "mtime": info["mtime"], "size": info["size"],
+                             "sha": sha, "when": info["mtime"]})
+    return {"head": versions[-1]["id"] if versions else None, "versions": versions, "conflicts": [], "deleted": None}
+
+
+def write_family_save(folder, index):
+    """The index, then the versions it no longer needs leave."""
+    asked = {index["head"], *index["conflicts"], (index["deleted"] or {}).get("version")}
+    kept = kept_versions([v["id"] for v in index["versions"]], datetime.datetime.now()) | asked
+    index["versions"] = [v for v in index["versions"] if v["id"] in kept]
+    write_atomic(os.path.join(folder, "index.json"), json.dumps(index).encode("utf-8"))
+    for name in os.listdir(folder):
+        if SAVE_VERSION.match(name) and name not in kept:
+            os.remove(os.path.join(folder, name))
+
+
+def put_family_save(folder, console, base, mtime, data):
+    """A console's save, made from the version base (None: from nothing).
+    "saved": it is the current one. "same": it was already. "conflict": another
+    console moved on, both are kept. "behind": received before (the answer was
+    lost), and another console moved on since."""
+    sha = hashlib.sha256(data).hexdigest()
+    index = read_family_save(folder)
+    head, versions, waiting = index["head"], index["versions"], index["conflicts"]
+    known = {v["id"]: v for v in versions}
+    if head and known[head]["sha"] == sha:
+        return {"state": "same", "version": head, "head": head}
+    for c in waiting:
+        if known[c]["sha"] == sha:
+            return {"state": "conflict", "version": c, "head": head}
+    if base != head and base not in waiting:
+        for v in versions:
+            if v["sha"] == sha and v["from"] == base:
+                return {"state": "behind", "version": v["id"], "head": head}
+    vid = first = "%s-%s" % (stamp(), sha[:8])
+    n = 1
+    while vid in known or os.path.exists(os.path.join(folder, vid)):
+        n += 1
+        vid = "%s-%d" % (first, n)
+    write_atomic(os.path.join(folder, vid), data, mtime)
+    versions.append({"id": vid, "from": base, "console": console, "mtime": mtime, "size": len(data), "sha": sha,
+                     "when": int(time.time() * 1000)})
+    if head is None or base == head:         # a deleted save played since comes back
+        index["head"], index["deleted"], state = vid, None, "saved"
+    else:                                    # the same console again: its newer one waits instead
+        index["conflicts"], state = [c for c in waiting if c != base] + [vid], "conflict"
+    write_family_save(folder, index)
+    return {"state": state, "version": vid, "head": index["head"]}
+
+
+def choose_family_save(folder, version, base):
+    """A past version, or one that waits, becomes the current one. The others stay in the history."""
+    index = read_family_save(folder)
+    if version not in {v["id"] for v in index["versions"]}:
+        raise KeyError("no such version")
+    if base != index["head"]:
+        raise Moved("this save moved on meanwhile")
+    index.update(head=version, conflicts=[], deleted=None)
+    write_family_save(folder, index)
+
+
+def delete_family_save(folder, console, base):
+    """Deleted for the member, everywhere; its history stays."""
+    index = read_family_save(folder)
+    if index["head"] is None:
+        return
+    if base != index["head"] or index["conflicts"]:
+        raise Moved("this save moved on meanwhile")
+    index.update(head=None, deleted={"version": base, "console": console, "when": int(time.time() * 1000)})
+    write_family_save(folder, index)
+
+
+def family_saves(member=None, history=False):
+    """Every save of the family, or of one member; history: with its versions, newest first."""
+    out = []
+    for m in [member] if member else [x["id"] for x in read_members()]:
+        root = os.path.join(DATA, "family-saves", m)
+        for system in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+            for file in sorted(os.listdir(os.path.join(root, system))):
+                folder = family_save_dir(m, system, file)
+                index = read_family_save(folder) if folder else None
+                if not index or not index["versions"]:
+                    continue
+                known = {v["id"]: v for v in index["versions"]}
+                item = {"member": m, "system": system, "file": file, "head": known.get(index["head"]),
+                        "conflicts": [known[c] for c in index["conflicts"]], "deleted": index["deleted"]}
+                if history:
+                    item["versions"] = index["versions"][::-1]
+                out.append(item)
+    return out
+
+
+def lost_profiles(console):
+    """The profiles its past lists had and that it no longer has: [{"id", "name",
+    "last": the newest list with it (ms), "back": put back, not taken yet}]."""
+    base = console_dir(console)
+    seen = {p.get("id") for p in read_json(os.path.join(base, "profiles.json"), []) if isinstance(p, dict)}
+    back = {p.get("id") for p in read_json(os.path.join(base, "profiles-back.json"), [])}
+    folder = os.path.join(base, "versions", "profiles.json")
+    out = []
+    for when in sorted(os.listdir(folder), reverse=True) if os.path.isdir(folder) else []:
+        for p in read_json(os.path.join(folder, when), []) if VERSION_NAME.match(when) else []:
+            if isinstance(p, dict) and isinstance(p.get("id"), str) and p["id"] not in seen:
+                seen.add(p["id"])
+                out.append({"id": p["id"], "name": p.get("name"), "last": stamp_ms(when), "back": p["id"] in back, "profile": p})
+    return out
+
+
+def profile_back(console, pid):
+    """A deleted profile, given again to the console at its next "Récupérer"."""
+    with lock:
+        found = next((p["profile"] for p in lost_profiles(console) if p["id"] == pid), None)
+        if not found:
+            raise KeyError("no such profile")
+        path = os.path.join(console_dir(console), "profiles-back.json")
+        back = [p for p in read_json(path, []) if p.get("id") != pid] + [found]
+        write_atomic(path, json.dumps(back).encode("utf-8"))
 
 
 # ------------------------------------------------------------- Consoles ----
@@ -1235,7 +1506,8 @@ def console_files(name):
             for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
                 if os.path.isfile(os.path.join(pdir, f)):
                     deleted.append(dict(file_info(os.path.join(pdir, f), when + "/" + profile + "/" + f),
-                                        profile=profile, name=f, deleted=when))
+                                        profile=profile, name=f, deleted=when,
+                                        when=stamp_ms(when) if VERSION_NAME.match(when) else None))
     try:
         with open(os.path.join(base, "profiles.json"), encoding="utf-8") as fh:
             profiles = {p.get("id"): p for p in json.load(fh) if isinstance(p, dict)}
@@ -1304,6 +1576,14 @@ class AdminHandler(Handler):
             return self.reply(200, consoles_summary())
         if p == ["api", "members"]:
             return self.reply(200, family(True))
+        if len(p) >= 4 and p[:2] == ["api", "members"] and p[3] == "saves":
+            if len(p) > 4:
+                return self.family_version([p[2]] + p[4:])
+            if not is_member(p[2]):
+                return self.fail(404, "no such member")
+            with lock:
+                found = family_saves(p[2], history=True)
+            return self.reply(200, {"saves": found})
         if len(p) == 3 and p[:2] == ["api", "avatars"]:
             path, kind = avatar_path(p[2])
             return self.send_file(path, kind) if path else self.fail(404, "no such avatar")
@@ -1311,7 +1591,8 @@ class AdminHandler(Handler):
             return self.reply(200, [pack_summary(pid) for pid in pack_ids()])
         if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "files":
             if self.console(p[2]):
-                self.reply(200, console_files(p[2]))
+                lost = [{k: x[k] for k in ("id", "name", "last", "back")} for x in lost_profiles(p[2])]
+                self.reply(200, dict(console_files(p[2]), lost=lost))
             return
         # /api/consoles/<name>/download/<area>/<path...>
         if len(p) >= 6 and p[:2] == ["api", "consoles"] and p[3] == "download":
@@ -1347,6 +1628,8 @@ class AdminHandler(Handler):
         # The family (docs/MEMBERS.md): a new member; a member changed; unlocks given or taken back.
         if not isinstance(args, dict):
             return self.fail(400, "JSON body")
+        if len(p) == 4 and p[:2] == ["api", "members"] and p[3] == "saves":
+            return self.choose_version(p[2], args.get("system"), args.get("file"), args)
         try:
             if p == ["api", "members"]:
                 return self.reply(200, add_member(args.get("name"), args.get("color")))
@@ -1389,6 +1672,15 @@ class AdminHandler(Handler):
                 delete_save(p[2], args.get("path", ""))
             except ValueError as e:
                 return self.fail(404, str(e))
+            return self.reply(200, {"ok": True})
+        # A deleted profile, back on the console with "Récupérer".
+        if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "profile-back":
+            if not self.console(p[2]):
+                return
+            try:
+                profile_back(p[2], args.get("id"))
+            except KeyError as e:
+                return self.fail(404, e.args[0])
             return self.reply(200, {"ok": True})
         # Put a deleted save back: a console that lacks it gets it with "Récupérer".
         if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "undelete":
@@ -2188,6 +2480,8 @@ class PublicHandler(AdminHandler):
         args = self.json_body()
         if args is None:
             return self.fail(400, "JSON body")
+        if len(parts) == 5 and parts[:2] == ["family", "saves"]:
+            return self.choose_version(*parts[2:], args)
         try:
             if parts == ["unlocks"]:
                 return self.reply(200, add_unlock(args.get("member"), args.get("kind"), args.get("item"),

@@ -4,6 +4,26 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — A save belongs to a member, and no console wins over another
+
+**Decided** (server 30; step 2 of `docs/PLAN-DEUX-CONSOLES.md`): beside each
+console's own saves, untouched, the server keeps the members' saves, the same
+for every console: `/v1/family/saves/<member>/<system>/<file>`.
+- A console says which version it started from. When another one moved on
+  meanwhile, both are kept: the first to arrive stays the current one, the
+  other waits, and one is chosen in maOS Admin (or on a console). Never by the
+  clock: two consoles' clocks may disagree, and a later save is not a better one.
+- An answer lost on the way is not a conflict: the same save sent again is
+  known by its content and the version it came from.
+- Past versions are thinned like the others (10 newest, hourly, daily for 30
+  days); the current one and those that wait never are. Any can be put back.
+- Deleting is refused to a console that does not know the newest version, and
+  a save played since comes back. A member removed: their saves are kept aside.
+- Save states stay with their console: they are one emulator's.
+- A profile deleted on a console can be given back, from the lists it sent before.
+
+**Not yet:** no console uses it. The Redmi comes first (step 3).
+
 ## 2026-12-25 — A sound base before two consoles
 
 **Decided** (the owner): the Dock's PC becomes a console of its own, joined to

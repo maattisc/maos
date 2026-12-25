@@ -12,6 +12,7 @@ import importlib.util
 import io
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -24,6 +25,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from http.server import ThreadingHTTPServer
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.join(os.path.dirname(HERE), "maos-server.py")
@@ -432,6 +434,310 @@ class SavesTest(ServerCase):
         self.put_save(a, "leo/zelda.srm", b"a's")
         self.assertEqual(json.loads(self.v1("GET", "saves", b)[2])["files"], [])
         self.assertEqual(self.v1("GET", "saves/leo/zelda.srm", b)[0], 404)
+
+
+# ----------------------------------------------------------- Family saves ----
+
+class Console:
+    """A console as step 3 of docs/PLAN-DEUX-CONSOLES.md makes them: its own
+    copy of each save, the version it comes from, and the rule: send what was
+    played, take what is newer, never write over what was not sent."""
+
+    def __init__(self, case, name, member):
+        self.case, self.key, self.member = case, case.console(name), member
+        self.files, self.base, self.sent = {}, {}, {}      # system/file -> bytes, version, bytes sent or taken
+
+    def call(self, method, path, *a, **k):
+        return self.case.v1(method, "family/saves" + path, self.key, *a, **k)
+
+    def path(self, save):
+        return "/%s/%s" % (self.member, save)
+
+    def play(self, save, data):
+        self.files[save] = data
+
+    def sync(self, cut=None):
+        """cut: "sent", the save arrives and the answer is lost; "before", nothing goes."""
+        for save, data in list(self.files.items()):
+            if data == self.sent.get(save):
+                continue
+            if cut == "before":
+                return
+            h = {"X-Mtime": "1764590000000"}
+            if self.base.get(save):
+                h["X-Version"] = self.base[save]
+            status, _, body = self.call("PUT", self.path(save), data, h)
+            self.case.assertEqual(status, 200, body)
+            if cut == "sent":
+                return
+            self.base[save], self.sent[save] = json.loads(body)["version"], data
+        for s in json.loads(self.call("GET", "")[2])["saves"]:
+            save = s["system"] + "/" + s["file"]
+            if s["member"] != self.member or self.files.get(save) != self.sent.get(save):
+                continue
+            if any(v["id"] == self.base.get(save) for v in s["conflicts"]):
+                continue                                    # its own waits for the family's choice
+            if not s["head"]:
+                self.files.pop(save, None)
+                self.sent.pop(save, None)
+                self.base.pop(save, None)
+            elif s["head"]["id"] != self.base.get(save):
+                status, headers, body = self.call("GET", self.path(save))
+                self.case.assertEqual(status, 200)
+                self.files[save] = self.sent[save] = body
+                self.base[save] = headers["X-Version"]
+
+
+class FamilySavesTest(ServerCase):
+    SAVE = "gc/mario-kart.srm"
+
+    def setUp(self):
+        super().setUp()
+        self.member = m.add_member("Léa", "pink")["id"]
+
+    def item(self, save=SAVE):
+        found = [s for s in m.family_saves(self.member, history=True) if s["system"] + "/" + s["file"] == save]
+        return found[0] if found else None
+
+    def content(self, vid, save=SAVE):
+        return self.owner("GET", "members/%s/saves/%s/%s" % (self.member, save, vid), change=False)[2]
+
+    def choose(self, version, base, save=SAVE):
+        system, file = save.split("/")
+        return self.owner("POST", "members/%s/saves" % self.member,
+                          {"system": system, "file": file, "version": version, "from": base})[0]
+
+    def two(self):
+        return Console(self, "salon", self.member), Console(self, "redmi", self.member)
+
+    def test_a_game_goes_on_elsewhere(self):
+        a, b = self.two()
+        a.play(self.SAVE, b"one")
+        a.sync()
+        b.sync()
+        self.assertEqual(b.files[self.SAVE], b"one")
+        b.play(self.SAVE, b"two")
+        b.sync()
+        a.sync()
+        self.assertEqual(a.files[self.SAVE], b"two")
+        self.assertEqual([v["console"] for v in self.item()["versions"]], ["redmi", "salon"])
+        self.assertEqual(self.item()["conflicts"], [])
+
+    def test_same_name_on_two_systems(self):
+        a, b = self.two()
+        a.play("gb/tetris.srm", b"gb")
+        a.play("nes/tetris.srm", b"nes")
+        a.sync()
+        b.sync()
+        self.assertEqual(b.files, {"gb/tetris.srm": b"gb", "nes/tetris.srm": b"nes"})
+
+    def test_both_moved_on(self):
+        a, b = self.two()
+        a.play(self.SAVE, b"one")
+        a.sync()
+        b.sync()
+        a.play(self.SAVE, b"a's")
+        b.play(self.SAVE, b"b's")
+        a.sync()
+        b.sync()
+        a.sync()
+        s = self.item()
+        self.assertEqual((self.content(s["head"]["id"]), [self.content(c["id"]) for c in s["conflicts"]]), (b"a's", [b"b's"]))
+        self.assertEqual((a.files[self.SAVE], b.files[self.SAVE]), (b"a's", b"b's"))      # each plays on with its own
+        b.play(self.SAVE, b"b's, later")
+        b.sync()
+        s = self.item()
+        self.assertEqual([self.content(c["id"]) for c in s["conflicts"]], [b"b's, later"])    # still one to choose
+        # It cannot be deleted before the choice; a choice made on an old view is refused.
+        self.assertEqual(a.call("DELETE", a.path(self.SAVE), None, {"X-Version": s["head"]["id"]})[0], 409)
+        self.assertEqual(self.choose(s["conflicts"][0]["id"], "20260101-000000-00000000"), 409)
+        self.assertEqual(self.choose(s["conflicts"][0]["id"], s["head"]["id"]), 200)
+        a.sync()
+        b.sync()
+        self.assertEqual((a.files[self.SAVE], b.files[self.SAVE]), (b"b's, later",) * 2)
+        self.assertIn(b"a's", [self.content(v["id"]) for v in self.item()["versions"]])
+
+    def test_a_console_chooses(self):
+        a, b = self.two()
+        a.play(self.SAVE, b"a's")
+        b.play(self.SAVE, b"b's")
+        a.sync()
+        b.sync()
+        s = self.item()
+        self.assertEqual(b.call("POST", b.path(self.SAVE), {"version": s["conflicts"][0]["id"], "from": s["head"]["id"]})[0], 200)
+        a.sync()
+        self.assertEqual(a.files[self.SAVE], b"b's")
+
+    def test_answer_lost(self):
+        a, b = self.two()
+        a.play(self.SAVE, b"one")
+        a.sync(cut="sent")
+        a.sync()
+        self.assertEqual(len(self.item()["versions"]), 1)          # sent twice, there once
+        b.sync()
+        a.play(self.SAVE, b"two")
+        a.sync(cut="sent")
+        b.sync()
+        b.play(self.SAVE, b"three")
+        b.sync()
+        a.sync()                                                   # not a conflict: b went on from it
+        self.assertEqual(a.files[self.SAVE], b"three")
+        self.assertEqual(self.item()["conflicts"], [])
+
+    def test_past_version_put_back(self):
+        a, b = self.two()
+        for data in (b"one", b"two", b"three"):
+            a.play(self.SAVE, data)
+            a.sync()
+        b.sync()
+        s = self.item()
+        old = next(v["id"] for v in s["versions"] if self.content(v["id"]) == b"one")
+        self.assertEqual(self.choose(old, s["head"]["id"]), 200)
+        a.sync()
+        b.sync()
+        self.assertEqual((a.files[self.SAVE], b.files[self.SAVE]), (b"one", b"one"))
+        a.play(self.SAVE, b"four")
+        a.sync()
+        self.assertEqual((self.item()["conflicts"], len(self.item()["versions"])), ([], 4))
+
+    def test_deleted_everywhere_unless_played(self):
+        a, b = self.two()
+        a.play(self.SAVE, b"one")
+        a.sync()
+        b.sync()
+        self.assertEqual(a.call("DELETE", a.path(self.SAVE), None, {"X-Version": a.base[self.SAVE]})[0], 200)
+        b.sync()
+        self.assertNotIn(self.SAVE, b.files)
+        self.assertEqual(self.choose(self.item()["versions"][0]["id"], None), 200)      # and back
+        b.sync()
+        self.assertEqual(b.files[self.SAVE], b"one")
+        a.sync()
+        b.play(self.SAVE, b"two")
+        self.assertEqual(a.call("DELETE", a.path(self.SAVE), None, {"X-Version": a.base[self.SAVE]})[0], 200)
+        b.sync()
+        a.sync()
+        self.assertEqual(a.files[self.SAVE], b"two")
+        # A console that does not know the newest cannot delete it.
+        self.assertEqual(a.call("DELETE", a.path(self.SAVE), None, {"X-Version": "old"})[0], 409)
+
+    def test_index_damaged(self):
+        a, b = self.two()
+        for data in (b"one", b"two"):
+            a.play(self.SAVE, data)
+            a.sync()
+        folder = m.family_save_dir(self.member, *self.SAVE.split("/"))
+        for damage in ("{", None):
+            index = os.path.join(folder, "index.json")
+            os.remove(index)
+            if damage:
+                with open(index, "w") as f:
+                    f.write(damage)
+            self.assertLessEqual({b"one", b"two"}, {self.content(v["id"]) for v in self.item()["versions"]})
+            a.play(self.SAVE, b"after " + str(damage).encode())
+            a.sync()
+            self.assertEqual(len(m.read_family_save(folder)["versions"]), 3 if damage else 4)
+
+    def test_thinned_but_never_what_counts(self):
+        a, b = self.two()
+        a.play(self.SAVE, b"first")
+        a.sync()
+        b.play(self.SAVE, b"waits")
+        b.sync()
+        for n in range(30):
+            a.play(self.SAVE, b"%d" % n)
+            a.sync()
+        s = self.item()
+        self.assertLess(len(s["versions"]), 15)
+        self.assertEqual([self.content(c["id"]) for c in s["conflicts"]], [b"waits"])
+        folder = m.family_save_dir(self.member, *self.SAVE.split("/"))
+        self.assertEqual(len(os.listdir(folder)), len(s["versions"]) + 1)
+
+    def test_refused(self):
+        a, _ = self.two()
+        ok = {"X-Mtime": "1"}
+        for path in ("/%s/gc/a.state" % self.member, "/%s/gc/a.srm.png" % self.member, "/%s/../a.srm" % self.member,
+                     "/%s/GC/a.srm" % self.member, "/%s/gc/.srm" % self.member, "/m-nobody/gc/a.srm", "/%s/a.srm" % self.member):
+            self.assertEqual(a.call("PUT", path, b"x", ok)[0], 404, path)
+        self.assertEqual(a.call("PUT", a.path(self.SAVE), b"x", {"X-Mtime": str(2 ** 70)})[0], 400)
+        self.assertEqual(a.call("PUT", a.path(self.SAVE), b"x")[0], 400)
+        self.assertEqual(call("GET", self.pub + "/v1/family/saves", None, {"Authorization": "Bearer no"})[0], 401)
+        self.assertEqual(self.choose("x", None), 404)
+        self.assertFalse(os.path.exists(os.path.join(self.data, "family-saves")))
+
+    def test_member_removed_saves_aside(self):
+        a, _ = self.two()
+        a.play(self.SAVE, b"one")
+        a.sync()
+        m.remove_member(self.member)
+        self.assertEqual(json.loads(a.call("GET", "")[2])["saves"], [])
+        aside = os.path.join(self.data, "family-saves-removed")
+        self.assertTrue(os.path.isdir(os.path.join(aside, os.listdir(aside)[0], self.member, self.SAVE)))
+
+    def test_todays_consoles_unchanged(self):
+        a, _ = self.two()
+        a.play(self.SAVE, b"one")
+        a.sync()
+        self.put_save(a.key, "leo/zelda.srm", b"x")
+        self.assertEqual([f["path"] for f in json.loads(self.v1("GET", "saves", a.key)[2])["files"]], ["leo/zelda.srm"])
+
+    def test_two_consoles_for_long(self):
+        """Any order of plays, syncs, cuts, choices and deletions: nothing sent is
+        ever lost, nothing played is ever written over, and all agree at the end."""
+        saves = ("gc/a.srm", "gb/a.srm", "nds/b.sav")
+        with mock.patch.object(m, "VERSIONS_NEWEST", 10 ** 6):
+            for seed in range(12):
+                rng = random.Random(seed)
+                self.member = m.add_member("Membre %d" % seed, "blue")["id"]
+                pair = [Console(self, "s%d-%d" % (seed, i), self.member) for i in (0, 1)]
+                arrived = set()
+                for n in range(60):
+                    c, save = rng.choice(pair), rng.choice(saves)
+                    act = rng.choice(("play", "play", "sync", "sync", "sent", "before", "choose", "delete"))
+                    if act == "play":
+                        c.play(save, b"%d/%d" % (seed, n))
+                    elif act == "choose" and self.item(save):
+                        s = self.item(save)
+                        self.choose(rng.choice(s["versions"])["id"], s["head"] and s["head"]["id"], save)
+                    elif act == "delete" and c.base.get(save) and c.files.get(save) == c.sent.get(save):
+                        if c.call("DELETE", c.path(save), None, {"X-Version": c.base[save]})[0] == 200:
+                            c.files.pop(save), c.sent.pop(save), c.base.pop(save)
+                    elif act in ("sync", "sent", "before"):
+                        unsent = {k: v for k, v in c.files.items() if v != c.sent.get(k)}
+                        c.sync(None if act == "sync" else act)
+                        for k, v in unsent.items():
+                            self.assertTrue(c.files.get(k) == v or c.sent.get(k) == c.files.get(k), (seed, n))
+                            if act == "sync":
+                                arrived.add((k, v))
+                kept = {(k, self.content(v["id"], k)) for k in saves if self.item(k) for v in self.item(k)["versions"]}
+                self.assertLessEqual(arrived, kept, seed)
+                for c in pair:
+                    c.sync()
+                for save in saves:
+                    s = self.item(save)
+                    if s and s["conflicts"]:
+                        self.assertEqual(self.choose(s["conflicts"][0]["id"], s["head"]["id"], save), 200)
+                for c in pair:
+                    c.sync()
+                self.assertEqual(pair[0].files, pair[1].files, seed)
+
+
+class LostProfileTest(ServerCase):
+    def test_deleted_profile_back(self):
+        key = self.console()
+        leo, tom = {"id": "leo", "name": "Léo"}, {"id": "tom", "name": "Tom", "color": "blue"}
+        self.v1("PUT", "profiles", key, [leo, tom])
+        self.v1("PUT", "profiles", key, [leo])
+        def lost():
+            return [(p["id"], p["back"]) for p in json.loads(self.owner("GET", "consoles/salon/files", change=False)[2])["lost"]]
+        self.assertEqual(lost(), [("tom", False)])
+        self.assertEqual(self.owner("POST", "consoles/salon/profile-back", {"id": "nobody"})[0], 404)
+        self.assertEqual(self.owner("POST", "consoles/salon/profile-back", {"id": "tom"})[0], 200)
+        self.assertEqual(lost(), [("tom", True)])
+        self.v1("PUT", "profiles", key, [dict(leo, color="red")])       # not taken yet: still offered
+        self.assertEqual(json.loads(self.v1("GET", "profiles", key)[2])[1], tom)
+        self.v1("PUT", "profiles", key, [leo, tom])
+        self.assertEqual(lost(), [])
+        self.assertEqual(json.loads(self.v1("GET", "profiles", key)[2]), [leo, tom])
 
 
 # ---------------------------------------------------------------- Library ----

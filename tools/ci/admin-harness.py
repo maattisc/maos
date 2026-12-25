@@ -50,6 +50,18 @@ m.add_unlock(lea, "avatar", "heros", "admin")
 m.write_atomic(os.path.join(m.console_dir("salon"), "profiles.json"),
                json.dumps([{"id": "leo", "name": "Léo", "color": "pink", "member": lea}]).encode("utf-8"))
 
+# Léa's games: one with a past version, one that two consoles moved on.
+def family_save(file, console, base, data):
+    return m.put_family_save(m.family_save_dir(lea, "gb", file), console, base, 1764590000000, data)["version"]
+
+
+family_save("tetris.srm", "salon", family_save("tetris.srm", "salon", None, b"1"), b"2")
+first = family_save("zelda.srm", "salon", None, b"1")
+family_save("zelda.srm", "salon", first, b"2")
+family_save("zelda.srm", "chambre", first, b"3")
+m.keep_version(os.path.join(m.console_dir("salon"), "versions", "profiles.json"),
+               json.dumps([{"id": "tom", "name": "Tom", "color": "blue"}]).encode("utf-8"))
+
 m.PublicHandler.log_message = lambda *a: None       # quiet: the test prints its own lines
 server = ThreadingHTTPServer(("127.0.0.1", port), m.PublicHandler)
 print(m.new_admin_link("http://127.0.0.1:%d" % port), flush=True)
