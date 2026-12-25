@@ -65,6 +65,7 @@ import re
 import secrets
 import subprocess
 import shutil
+import signal
 import socket
 import sys
 import tempfile
@@ -78,11 +79,12 @@ import bluetooth                          # these, beside this file
 import dolphin
 import local
 import pads
+import power
 import saves
 import updates
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.6.0"          # this shell, shown next to the interface's version
+VERSION = "0.6.1"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -107,7 +109,6 @@ HAND = {
     "castScan": False,
     "castConnect": False,
     "stopCast": False,
-    "power": False,
     "powerOptions": json.dumps({"screen": False, "reboot": False, "off": False}),
     "pauseKiosk": None,
     "resumeKiosk": None,
@@ -280,6 +281,7 @@ class Dock:
         self.game = None                         # the game on the TV, if any
         self.files = {}                          # the console's files asked by the page
         self.files_size = 0                      # of the apps' files kept
+        self.power = power.Power(self)
         self.pages = []                          # one queue per open page (its events)
         self.volume = 50
         self.volume_at = -9.0                    # when it was last looked at
@@ -647,9 +649,19 @@ class Dock:
         finally:
             console.after_game()
 
+    def screen_powerOptions(self):
+        """Only as a console of its own: with another here, that one's buttons."""
+        return json.dumps(self.power.options() if self.screen_isAlone() else dict.fromkeys(power.ACTIONS, False))
+
+    def screen_power(self, what):
+        return self.screen_isAlone() and self.power.ask(what)
+
     def screen_gameMenu(self, action):
         game = self.game
         return bool(game and game.menu(action))
+
+
+FROZEN_S = 6
 
 
 class Game:
@@ -670,6 +682,7 @@ class Game:
         self.has_state = False
         self.logged = None
         self.stopping = False
+        self.frozen = False
         self.tmp = None
         self.marks = {}                   # the console's saves, by their marks
         self.frame = None                 # the picture behind the pause menu (BMP)
@@ -749,7 +762,10 @@ class Game:
                 self.heard(line.split(), tmp)
             self.proc.wait()
             self.give_back("srm", tmp)                   # the last of it
-            self.tell("ended")
+            if self.frozen:
+                self.tell("ended", error="Le jeu ne répondait plus")
+            else:
+                self.tell("ended")
         except (OSError, ValueError, zipfile.BadZipFile) as e:
             print(f"game: {e}", flush=True)
             self.tell("ended", error="Ce jeu ne peut pas démarrer sur la télé")
@@ -810,6 +826,14 @@ class Game:
         self.send("pause")
         self.pad_mode("")                                 # the menu's words, to the page
         self.send(f"frame {self.tmp / 'frame.bmp'}")      # then hidden, the page in front
+        threading.Timer(FROZEN_S, self.unstick, [self.frames]).start()
+
+    def unstick(self, frames):
+        """No answer to the pause: the game is frozen, Home gets out of it all the same."""
+        if self.state == "pausing" and self.frames == frames and self.proc and self.proc.poll() is None:
+            print("game: frozen, stopped", flush=True)
+            self.frozen = True
+            self.proc.kill()
 
     def resume(self):
         self.frame = None
@@ -1030,6 +1054,13 @@ def main():
     srv = ThreadingHTTPServer(("127.0.0.1", a.page), handler(dock, a.page))
     srv.daemon_threads = True
     dock.pads.start()
+    dock.power.start(a.page)
+
+    def leave():
+        dock.power.finish()
+        os._exit(0)
+    # The service stops: the game ends first, its save written.
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=leave, daemon=True).start())
     print(f"page: http://127.0.0.1:{a.page}/", flush=True)
     if dock.local:
         dock.own()

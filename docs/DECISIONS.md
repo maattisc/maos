@@ -4,6 +4,17 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — The Kubb sleeps, for this household only
+
+**Decided** (Dock 0.6.1, UI 0.9.110; step 5 of `docs/PLAN-DEUX-CONSOLES.md`):
+- The Kubb sleeps (it was forbidden: "The Dock never sleeps"), from maOS and by
+  its button. All the ways to sleep or go off pass by logind, which waits for
+  maOS: one place puts the game away (`dock/power.py`).
+- A game sleeps where it is, in memory; its own save is written and sent first.
+  The save state is not touched: it is the player's.
+- maOS is made for one household. No first installation guided on the TV; what
+  serves other homes or devices leaves the repository, in a change of its own.
+
 ## 2026-12-25 — The Dock is a console of its own
 
 **Decided** (Dock 0.6.0, UI 0.9.109, server 31; step 4 of

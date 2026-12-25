@@ -63,8 +63,9 @@ cat > /etc/systemd/system/getty@tty1.service.d/autologin.conf <<A
 ExecStart=
 ExecStart=-/sbin/agetty --autologin $U --noclear %I \$TERM
 A
-# The Dock never sleeps; its services run from the start.
-systemctl mask -q sleep.target suspend.target hibernate.target hybrid-sleep.target
+# Its services run from the start. Sleep and power: tools/dock/power.sh.
+KIOSK_USER="$U" sh "$REPO/tools/dock/power.sh"
+systemctl mask -q hibernate.target hybrid-sleep.target
 loginctl enable-linger "$U"
 
 # A desktop already installed: its login screen would take the TV from the

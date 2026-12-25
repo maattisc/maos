@@ -148,7 +148,7 @@ la partie continue ensuite sur le Redmi.
   enregistrée avant.
 - Il se rétablit seul après un plantage de l'affichage, un jeu figé ou une
   coupure de courant.
-- Première installation guidée à l'écran, à la manette.
+- Pas de première installation guidée : maOS ne sert que ce foyer (décidé le 2026-12-25).
 
 **Fini quand :** une semaine d'usage familial sans intervention d'un PC.
 

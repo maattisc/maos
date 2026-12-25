@@ -15,6 +15,11 @@ ExecStart=/usr/bin/python3 %h/maos/dock/maos-dock.py --key-file %h/dock/link.key
 Environment=WAYLAND_DISPLAY=wayland-0 SDL_VIDEODRIVER=wayland
 Restart=always
 RestartSec=2
+# Started again when it no longer answers (dock/power.py); stopped, it ends the game first.
+WatchdogSec=90
+NotifyAccess=main
+KillMode=mixed
+TimeoutStopSec=20
 
 [Install]
 WantedBy=default.target
