@@ -140,7 +140,7 @@ It also warns about a linked console not seen for more than 7 days.
 ## From a phone: the web page
 
 The server has its own page, `https://<your server>/admin/`, made for a
-phone: the server's state, the consoles (last contact, saves, put a deleted
+phone: the server's state, the consoles (last contact, saves, delete one, put a deleted
 one back, remove a console), the games (add one from the phone's files,
 remove one) and the settings (alerts, signed-in devices).
 
@@ -217,7 +217,10 @@ and the check says so until a webhook is set.
   save file the server does not have, or has older, is sent; the profiles
   (names, colours) too. A save deleted on the console is deleted on the
   server, which keeps it aside in `deleted/`. Each upload keeps the copy it
-  replaces in `previous/`.
+  replaces in `previous/`. A save deleted in maOS Admin (server 26+) is kept
+  aside the same way, and the console deletes its copy at its next backup
+  (shell 0.4.85+), unless it was played since; an older console keeps its
+  copy, which the server does not take again.
 - **Library:** every linked console sees the server's games and apps in its
   Bibliothèque, under "Sur le serveur" (the ones it does not have), and
   installs them over Wi-Fi (shell 0.4.49+). Packages: `library/`.
@@ -226,7 +229,7 @@ and the check says so until a webhook is set.
   overwritten.
 
 Data: `/var/lib/maos-server/consoles/<console>/` (`saves/<profile>/`,
-`previous/`, `deleted/`, `profiles.json`, `seen.json`). The keys are stored hashed in
+`previous/`, `deleted/`, `gone.json`, `profiles.json`, `seen.json`). The keys are stored hashed in
 `consoles.json`.
 
 The APIs are described at the top of `maos-server.py`.

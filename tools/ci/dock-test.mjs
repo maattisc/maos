@@ -141,7 +141,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   await until(async () => { try { return (await fetch(URL + 'state')).ok; } catch { return false; } }, 10000, 'the Dock starts');
   await page.goto(URL);
-  check((await page.textContent('body')).includes('Allumez la console'), 'before the console: the waiting page');
+  check((await page.textContent('body')).includes('En attente de la console'), 'before the console: the waiting page');
 
   // The wrong key first: refused, and the page still waits.
   const wrongLog = join(work, 'wrong.jsonl');
@@ -348,8 +348,8 @@ try {
 
   // The console leaves: the waiting page comes back.
   consoleP.kill();
-  await until(async () => { try { return (await page.textContent('body')).includes('Allumez la console'); } catch { return false; } }, 10000, 'the waiting page');
-  check((await page.textContent('body')).includes('Allumez la console'), 'the console left: the waiting page again');
+  await until(async () => { try { return (await page.textContent('body')).includes('En attente de la console'); } catch { return false; } }, 10000, 'the waiting page');
+  check((await page.textContent('body')).includes('En attente de la console'), 'the console left: the waiting page again');
 
   // In hand: the console's own page while it is on the Dock ("Diffusion").
   const hand = await browser.newPage({ viewport: { width: 900, height: 420 } });
@@ -362,6 +362,7 @@ try {
       powerOptions: '{"screen":true,"reboot":true,"off":true}' };
     window.MaOS = new Proxy({}, { get: (t, name) => (...args) => {
       window.calls.push([name].concat(args));
+      if (name === 'getDockState') return window.dockState || '';
       return name in answers ? answers[name] : (name.startsWith('is') ? false : '');
     } });
     window.maosKey = 'hand-key';
@@ -393,9 +394,17 @@ try {
   await sleep(700);
   check(await hand.isVisible('#docked'), 'docked: the console shows "Diffusion"');
   await hand.screenshot({ path: join(work, 'hand-docked.png') });
+  await sleep(5500);
+  check(!(await hand.isVisible('#docked-leave')), 'docked: the console goes black after 5 s');
   check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'setBrightness' && c[2] === 0.02)), 'docked: the console dims its screen');
+  await hand.mouse.click(450, 210);
+  check(!(await hand.evaluate(() => window.calls.some((c) => c[0] === 'leaveDock'))), 'black: a first touch stops nothing');
   await hand.click('#docked-leave');
-  check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'leaveDock' && c[1] === 'hand-key')), '"Reprendre" leaves the Dock');
+  check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'leaveDock' && c[1] === 'hand-key')), '"Arrêter" leaves the Dock');
+  // Then the Diffusion page brings it back.
+  await hand.evaluate(() => { document.getElementById('docked').hidden = true; window.dockState = 'held'; window.maos.openCast(); });
+  await hand.click('#cast-content [data-action="dock"]');
+  check(await hand.evaluate(() => window.calls.some((c) => c[0] === 'joinDock' && c[1] === 'hand-key')), 'Diffusion, "Diffuser" goes back to the Dock');
   check(handErrors.length === 0, 'no error in the console\'s page' + (handErrors.length ? ': ' + handErrors.join(' | ') : ''));
 } finally {
   await browser.close();

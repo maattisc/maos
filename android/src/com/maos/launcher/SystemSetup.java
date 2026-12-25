@@ -46,6 +46,9 @@ final class SystemSetup {
         // Android's location indicator: a blue dot top right whenever an app
         // uses location, so for good with maOS (Wi-Fi network names).
         "device_config put privacy location_indicators_enabled false",
+        // Recent Androids close an app's connections 5 s after it leaves the screen:
+        // the link to the Dock fell each time the console's screen went off.
+        "cmd deviceidle whitelist +%1$s >/dev/null 2>&1",
     };
 
     // Phone apps a console never uses, frozen ("pm disable-user": still

@@ -21,7 +21,7 @@ and its files (covers, pictures) stay in memory, and are gone when the
 console leaves. It never talks to the server.
 
 The link: one JSON object per line, both ways.
-  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.1"}
+  Dock:    {"t": "hello", "v": 1, "nonce": n1, "shell": "0.5.2"}
   console: {"t": "hello", "v": 1, "nonce": n2, "proof": HMAC(key, "console n1 n2")}
   Dock:    {"t": "ok", "proof": HMAC(key, "dock n1 n2")}   (or "refused", with "why")
   console: {"t": "ui", "version": "...", "zip": base64}      its interface
@@ -71,7 +71,7 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.5.1"          # this shell, shown next to the interface's version
+VERSION = "0.5.2"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
@@ -101,7 +101,7 @@ HAND = {
     "pauseKiosk": None,
     "resumeKiosk": None,
     "isDocked": False,
-    "leaveDock": None,
+    "joinDock": None,
 }
 
 
@@ -462,12 +462,16 @@ class Game:
         self.state = "loading"
         self.done = False
         self.has_state = False
+        self.logged = None
         self.stopping = False
         self.tmp = None
         self.frame = None                 # the picture behind the pause menu (BMP)
         self.frames = 0
 
     def tell(self, state, **more):
+        if state != self.logged:                          # what happened, for the journal (docs/KUBB.md, row 4)
+            self.logged = state
+            print(f"game: {self.core} {state}", flush=True)
         self.state = state
         self.dock.to_pages("maosDockGame", [json.dumps(dict(state=state, name=self.name, **more))])
 
@@ -619,10 +623,19 @@ class Game:
         self.send("quit")
 
 
+# The console's own start screen (ui/css/maos.css, .boot-logo): the logo beside
+# the name, the same sizes; its blue dot slowly pulses. One line, no order.
 WAITING = """<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>maOS</title>
-<style>html{height:100%;background:#F4F5F8;color:#1c2030;font:500 40px system-ui,sans-serif}
-body{height:100%;margin:0;display:flex;align-items:center;justify-content:center}</style>
-<body><p>Allumez la console près du Dock</p>
+<style>html,body{margin:0;height:100%;overflow:hidden;cursor:none}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f4f5f8;
+color:#6b7080;font:500 4.1vh Inter,Roboto,system-ui,sans-serif}
+.logo{display:flex;align-items:center;gap:.3em;font-size:9vh;letter-spacing:-.03em;line-height:1;color:#1d2028}
+.logo svg{width:.92em;height:.92em;overflow:visible}b{font-weight:500;color:#36b9e8}p{margin:6vh 0 0}
+.top{animation:pulse 2.4s cubic-bezier(.22,1,.36,1) infinite alternate}@keyframes pulse{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.top{animation:none}}</style>
+<body><div class="logo"><svg viewBox="0 0 40 40" fill="#1d2028" aria-hidden="true"><circle class="top" cx="20" cy="8" r="6" fill="#36b9e8"/>
+<circle cx="8" cy="20" r="6"/><circle cx="32" cy="20" r="6"/><circle cx="20" cy="32" r="6"/></svg>
+<span>ma<b>OS</b></span></div><p>En attente de la console</p>
 <script>setInterval(function(){fetch('/state').then(function(r){return r.json()})
 .then(function(s){if(s.console)location.reload()}).catch(function(){})},2000)</script>"""
 

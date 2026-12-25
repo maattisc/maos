@@ -131,9 +131,9 @@ Every bridge method is of one kind:
 - **Guarded**: the bridge answers only requests to the kiosk's own name
   (`127.0.0.1:8480`, so another name pointed at the machine cannot use it)
   that carry the page's key, which apps never get.
-- **Before the console, and after it leaves**: "Allumez la console près du
-  Dock". The interface comes as soon as the console gives it, and goes with
-  it.
+- **Before the console, and after it leaves**: "En attente de la
+  console", under the logo and the name drawn as on the console. The interface comes as soon as the
+  console gives it, and goes with it.
 - **Tested** by `tools/ci/dock-test.mjs` (CI job "maOS on the Dock"): the
   shell, a made-up console (`tools/ci/dock-fake-console.py`) and the
   interface in Chromium; 19 checks.
@@ -274,13 +274,19 @@ libretro frontend in Python 3 (standard library) with the system's SDL2
   Maintenance. The TV keeps its own screen; the console keeps its own kiosk.
 - **On the console**, once linked (`maosDocked(true)`, or `isDocked()` when
   the page loads again): a black "Diffusion" screen above everything,
-  dimmed, the screen off after a minute. Its screen may sleep: the network,
+  dimmed. Its screen stays on (UI 0.9.98): Android gives an app no button of
+  the controller while the screen is off. If the power button turns it off, the network,
   the link and the controller's power stay (`Dock.screenOff`,
   `PadPower.screenOff` skipped while docked). The direct network keeps the
-  CPU awake as before (its wake lock).
-- **Leaving**: "Reprendre" (`leaveDock`) takes the network down; the
+  CPU awake as before (its wake lock). Android closes the connections of an
+  app off the screen for 5 s, unless it is exempt from battery saving: maOS
+  is (`SystemSetup`, shell 0.4.85). A screen that goes off while the Dock is
+  being joined (the lock screen left alone, 10 s) does not stop it
+  (`Dock.joining`).
+- **Leaving**: "Arrêter" (`leaveDock`; on the TV in the Diffusion app, on
+  the console after a touch) takes the network down; the
   console does not go back to the Dock until its screen goes off and on
-  again. Taking the console away does the same by itself (the Dock leaves its
+  again, or "Diffuser" on the Dock's row of the Diffusion page (`joinDock`). Taking the console away does the same by itself (the Dock leaves its
   network after a few seconds). Either way, maOS's page loads again in hand.
 
 ## The console's half (built: step 3, shell 0.4.77)
@@ -317,7 +323,9 @@ same code runs on a PC in CI against the Dock's shell
 
 ## On the console while it is on the Dock
 
-- Its screen says "Diffusion", dimmed; a button "Reprendre".
+- Its screen is black, dimmed but on; a touch shows "Diffusion" and a button
+  "Arrêter" for 5 s (also when it goes on the Dock). On the TV, the Diffusion
+  app has the same button.
 - The controller stays powered: being on the Dock counts as awake for
   `PadPower` (USB controllers sleep with the screen today).
 - **Leaving the Dock** (the button, the link lost, or the TV unplugged): a

@@ -16,8 +16,12 @@ want=$(cat "$D/mode" 2>/dev/null)
   done ) &
 # A fresh profile each time: never a "restore the tabs?" after a power cut.
 rm -rf "$D/chromium"
+# No "translate this page?" bubble: --disable-features=Translate is not enough
+# (Debian's Chromium still offered it, its own language being English).
+mkdir -p "$D/chromium/Default"
+echo '{"translate":{"enabled":false}}' > "$D/chromium/Default/Preferences"
 url=$(cat "$D/url" 2>/dev/null)
-exec chromium --kiosk --ozone-platform=wayland --user-data-dir="$D/chromium" \
+exec chromium --kiosk --lang=fr --ozone-platform=wayland --user-data-dir="$D/chromium" \
   --no-first-run --noerrdialogs --disable-session-crashed-bubble --disable-infobars \
   --password-store=basic --autoplay-policy=no-user-gesture-required \
   --overscroll-history-navigation=0 --disable-pinch --disable-features=Translate,MediaRouter \

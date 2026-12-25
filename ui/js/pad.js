@@ -208,7 +208,7 @@
     if (!el) return;
     var picks = el.matches(SHELVED) && !el.matches(PICKED);   // selecting it already makes the sound
     ring(el);
-    if (!picks || el.matches('.menu-item')) M.sfx.select();
+    if (!picks) M.sfx.select();
   }
 
   // Bibliothèque: from a game to its panel (Installer, Désinstaller, its

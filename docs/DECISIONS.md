@@ -4,6 +4,41 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-25 — Saves deleted in maOS Admin
+
+**Decided** (server version 26, shell 0.4.85): a console's page in maOS Admin
+deletes a save. The console keeps its own copy, and would send it again after
+the next game: the server therefore remembers what was deleted (`gone.json`:
+its size and time) and gives the list with the saves; the console deletes
+that very copy at its next backup. A save played since is another one: kept,
+and sent. Nothing is lost: the server keeps the deleted save aside, and
+"Remettre" puts it back.
+
+## 2026-12-25 — The Kubb's first real installation: what it changed
+
+**Built** (shell 0.4.85, Dock 0.5.2): the repository is cloned in
+`~/maos-repo` (`~/maos` is the Dock's shell's own place, and the script now
+refuses it); the installer keeps the clock right (systemd-timesyncd), as a
+Kubb that had forgotten the date refused Debian's packages;
+`pair-console.ps1` takes down the console's network and kills maOS as root:
+Android refuses `am force-stop` for it, and the network made with the old
+password stayed up, so the Dock could never join it. Chromium no longer
+offers to translate maOS. maOS is exempt from Android's battery saving, which
+cut the link 5 s after the console's screen went off, and a screen going off
+while the Dock is being joined no longer stops it. The controller's buttons are sent to
+the Dock from a thread of their own: Android refuses the network on its main
+thread, so none ever arrived (CI, on a PC, could not see it). While on the Dock, the console's screen stays on, dark,
+instead of going off after a minute (UI 0.9.98): Android gives an app no
+button while the screen is off. It is black: a touch
+shows "Arrêter" (no longer "Reprendre") for 5 s, so that there is a way out
+when the TV or the controller is off, and taking the console in hand stops
+nothing. The usual way is "Arrêter" in the Diffusion app on the TV, and the Diffusion page brings it back to the Dock ("Diffuser").
+The rings are as thick on the TV, for its
+size, as on the console.
+**Decided:** the TV's waiting page says "En attente de la console", no
+longer "Allumez la console près du Dock". **Why:** the owner's choice: the
+interface does not give orders.
+
 ## 2026-12-24 — The Kubb set up by one script, its Wi-Fi card the console's
 
 **Built** (`docs/KUBB.md`, `tools/dock/install-dock.sh`,

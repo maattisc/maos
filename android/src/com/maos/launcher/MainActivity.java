@@ -872,8 +872,21 @@ public class MainActivity extends Activity {
             return dock != null && dock.docked();
         }
 
-        /** "Reprendre": the console leaves the Dock, until its screen
-         *  goes off and on again (Dock.leave). Shell 0.4.78+. */
+        /** The Dock (Dock.state): "", "on", "held" or "looking". Shell 0.4.85+. */
+        @JavascriptInterface
+        public String getDockState() {
+            return dock == null ? "" : dock.state();
+        }
+
+        /** Diffusion, "Diffuser": back to the Dock after "Arrêter". Shell 0.4.85+. */
+        @JavascriptInterface
+        public void joinDock(String key) {
+            if (!allowed(key) || dock == null) return;
+            dock.join();
+        }
+
+        /** "Arrêter": the console leaves the Dock, until its screen goes off
+         *  and on again, or joinDock (Dock.leave). Shell 0.4.78+. */
         @JavascriptInterface
         public void leaveDock(String key) {
             if (!allowed(key) || dock == null) return;

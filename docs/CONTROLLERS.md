@@ -62,7 +62,7 @@ keys.
 
 | Controller                 | Word  | In maOS                                   |
 |----------------------------|-------|-------------------------------------------|
-| Cross, left stick          | up, down, left, right | moves the blue ring to the nearest button that way (held: repeats) |
+| Cross, left stick          | up, down, left, right | moves the blue ring to the nearest button that way (held: repeats; the stick from 0.55, until back under 0.35) |
 | Bottom button (Cross, A)   | ok    | taps what the ring is on                  |
 | Right button (Circle, B)   | back  | the Android back button                   |
 | PS / Home                  | home  | back to the home                          |

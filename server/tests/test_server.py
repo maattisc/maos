@@ -348,6 +348,35 @@ class SavesTest(ServerCase):
         deleted = m.console_files("salon")["deleted"]
         self.assertEqual(self.owner("POST", "consoles/salon/undelete", {"path": deleted[0]["path"]})[0], 409)
 
+    def test_owner_deletes_a_save(self):
+        key = self.console()
+        path = "leo/zelda.srm"
+        def gone():
+            return [g["path"] for g in json.loads(self.v1("GET", "saves", key)[2])["gone"]]
+        def delete():
+            return self.owner("POST", "consoles/salon/delete-save", {"path": path})[0]
+        self.assertEqual(delete(), 404)
+        self.put_save(key, path, b"one")
+        self.put_save(key, path + ".png", b"picture")
+        self.assertEqual(delete(), 200)
+        self.assertEqual(self.v1("GET", "saves/" + path, key)[0], 404)
+        self.assertEqual(gone(), [path, path + ".png"])
+        # An older console sends its same copy again: it does not come back.
+        self.assertEqual(self.put_save(key, path, b"one")[0], 200)
+        self.assertEqual(self.v1("GET", "saves/" + path, key)[0], 404)
+        # Put back, with its picture: the console is no longer told to delete it.
+        aside = [d["path"] for d in m.console_files("salon")["deleted"] if d["name"] == "zelda.srm"]
+        self.assertEqual(self.owner("POST", "consoles/salon/undelete", {"path": aside[0]})[0], 200)
+        self.assertEqual(self.v1("GET", "saves/" + path + ".png", key)[2], b"picture")
+        self.assertEqual(gone(), [])
+        # Deleted, then played since on the console: a new save, kept.
+        self.assertEqual(delete(), 200)
+        self.assertEqual(self.put_save(key, path, b"newer")[0], 200)
+        self.assertEqual(self.v1("GET", "saves/" + path, key)[2], b"newer")
+        self.assertNotIn(path, gone())
+        for bad in ("../x/y.srm", "leo/../../consoles.json", "zelda.srm", ""):
+            self.assertEqual(self.owner("POST", "consoles/salon/delete-save", {"path": bad})[0], 404, bad)
+
     def test_unsafe_paths_refused(self):
         key = self.console()
         for path in ("../x/y.srm", "leo/../../consoles.json", ".hidden/a.srm", "leo/.a", "a/b/c.srm", "leo/a%2Fb"):

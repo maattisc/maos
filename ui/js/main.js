@@ -59,7 +59,9 @@
     sleepEl.classList.remove('unlocking');
     sleepEl.hidden = false;
     M.shellBrightness(0.02);
-    if (screenStays !== true && bridge && bridge.power && M.powerOptions().screen) {
+    // On the Dock the screen stays on, dark: Android gives an app no button of
+    // the controller while the screen is off.
+    if (screenStays !== true && dockedEl.hidden && bridge && bridge.power && M.powerOptions().screen) {
       bridge.power(window.maosKey, 'screen');
     }
   }
@@ -185,23 +187,28 @@
 
   // ------------------------------------------------------- On the Dock ----
   // The console went on the Dock (shell 0.4.78+): the TV shows maOS, this
-  // page waits, its screen goes off after a minute. "Reprendre"
-  // leaves the Dock; the shell then loads this page again.
+  // page waits, black but on: the controller needs it (sleep, above). A touch
+  // shows "Arrêter" for a few seconds, which leaves the Dock (the way out when
+  // the TV or the controller is off; else Diffusion on the TV, cast.js); the
+  // shell then loads this page again.
   var dockedEl = $('docked');
-  var dockedTimer = null;
   function docked() {
     if (M.place === 'dock' || !dockedEl.hidden) return;
     dockedEl.hidden = false;
-    M.shellBrightness(0.02);
-    dockedDim();
+    dockedShow();                      // what is going on, then black
   }
-  function dockedDim() {
+  var dockedTimer = null;
+  function dockedShow() {
+    dockedEl.classList.add('shown');
+    M.shellBrightness(0.2);
     clearTimeout(dockedTimer);
     dockedTimer = setTimeout(function () {
-      if (bridge && bridge.power && M.powerOptions().screen) bridge.power(window.maosKey, 'screen');
-    }, 60000);
+      dockedEl.classList.remove('shown');
+      M.shellBrightness(0.02);
+    }, 5000);
   }
-  dockedEl.addEventListener('pointerdown', dockedDim, true);
+  // Black, the button is not there: the first touch never stops anything.
+  dockedEl.addEventListener('click', dockedShow);
   $('docked-leave').addEventListener('click', function () {
     M.haptic(18);
     $('docked-leave').disabled = true;

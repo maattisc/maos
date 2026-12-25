@@ -18,6 +18,9 @@ platform tools).
    and a keyboard): `sudo apt-get install -y openssh-server`.
 2. `sudo true` must work for that user. If not: `su -`, then
    `usermod -aG sudo <user>`, then log out and in again.
+   Its clock must be right (`date`): with an old date, Debian refuses its own
+   packages ("Not live until..."). If it is wrong:
+   `sudo date -s "$(curl -sI http://deb.debian.org | sed -n 's/^[Dd]ate: //p')"`.
 3. As it is now is fine:
    - **Its Wi-Fi at home** stays its home network while the console is
      away: if it is set in `/etc/network/interfaces` (a Debian without a
@@ -39,8 +42,8 @@ On the Kubb, over SSH:
 
 ```sh
 sudo apt-get install -y git
-git clone https://github.com/maattisc/maos
-cd maos
+git clone https://github.com/maattisc/maos ~/maos-repo   # not ~/maos: the Dock's shell goes there
+cd ~/maos-repo
 sudo sh tools/dock/install-dock.sh
 sudo reboot
 ```
@@ -53,7 +56,7 @@ announcement and the console's network), the key and the network's password
 again (after a `git pull`) without changing the key or the network.
 
 After the restart, the TV (plugged in by HDMI) shows maOS's waiting page:
-"Allumez la console".
+"En attente de la console".
 
 ## 3. The console knows its Dock (from the PC)
 
@@ -63,7 +66,8 @@ The console on USB, rooted (Magisk: allow the shell when asked):
 powershell -ExecutionPolicy Bypass -File tools/dock/pair-console.ps1 -Dock dock@kubb.local
 ```
 
-It copies the Kubb's `~/dock/console-dock.cfg` (the network's name and
+With another device in `adb devices`, name the console first:
+`$env:ANDROID_SERIAL = "..."`. It copies the Kubb's `~/dock/console-dock.cfg` (the network's name and
 password, the link's key) into the console's `/data/adb/maos/dock.cfg` (root
 only, 600), without keeping it on the PC, and restarts maOS. If the old
 `maos-dock.sh` (scrcpy, before maOS 0.4.74) is still in
@@ -83,11 +87,11 @@ to look at if it does not:
 | 1 | The console's screen on | within about 15 s, maOS on the TV; "Diffusion" on the console | Kubb: `journalctl --user -u console-on-tv -u maos-dock -f`; console: `adb logcat -s maOS` |
 | 2 | The controller: move, open the Bibliothèque | the ring moves at once on the TV | `curl -s 127.0.0.1:8480/state` on the Kubb: `calls.median_ms` (a few ms expected, under 20 fine) |
 | 3 | Sound: a game, a menu sound | from the TV | `pactl list short sinks` (the HDMI one must be the default: `pactl set-default-sink …`) |
-| 4 | A NES game | "Préparation du jeu…", then the game in front, full screen | `~/dock/kiosk.log`; the player's lines in `journalctl --user -u maos-dock` |
+| 4 | A NES game | "Préparation du jeu…", then the game in front, full screen | `~/dock/kiosk.log`; the `game:` lines in `journalctl --user -u maos-dock` |
 | 5 | Home in the game | the pause menu in front of the frozen game | the window stacking in cage (see below) |
 | 6 | "Sauvegarder la partie", then "Quitter le jeu" | back on maOS; the save on the console (the game shows "Reprendre la sauvegarde" next time) | `journalctl --user -u maos-dock` (`put`) |
 | 7 | An app carried in its package | it opens, the controller works in it | |
-| 8 | "Reprendre" on the console | the console back in hand, the TV on the waiting page | |
+| 8 | "Arrêter" in Diffusion on the TV, or on the console after a touch; then Diffusion, Dock, "Diffuser" | the console back in hand, the TV on the waiting page; then maOS on the TV again | |
 | 9 | The TV off, then on | the kiosk comes back by itself | `~/dock/kiosk.log` |
 | 10 | HDMI-CEC: `cec-client -l` | an adapter listed | most Intel mini PCs have none: the TV is then turned on by hand |
 

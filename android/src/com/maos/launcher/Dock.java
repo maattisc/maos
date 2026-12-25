@@ -63,7 +63,7 @@ final class Dock {
     private volatile boolean ap;            // the network is up, or on its way
     private volatile long apSince, dockSeen, retryAfter;
     private volatile boolean checking;
-    private volatile boolean held;          // "Reprendre": no Dock until the next screen on
+    private volatile boolean held;          // "Arrêter": no Dock until the next screen on
     private boolean scanning, askedBluetooth;   // main thread
 
     /** makeLink: the link to the Dock's shell, for the key of dock.cfg (KEY=). */
@@ -88,7 +88,7 @@ final class Dock {
     void screenOff() {
         handler.post(() -> {
             screen = false;
-            if (docked()) return;
+            if (docked() || joining()) return;
             handler.removeCallbacks(tick);
             stopScan();
             if (ap) one.execute(this::stopAp);
@@ -101,7 +101,27 @@ final class Dock {
         return l != null && l.linked();
     }
 
-    /** "Reprendre" (Bridge.leaveDock): the console leaves the Dock,
+    /** On its way to maOS on the Dock: the lock screen, left alone, turns the
+     *  screen off after 10 s, before the link is there. It then goes on, for
+     *  JOIN_MS at most. */
+    private boolean joining() {
+        return link != null && ap && !held && SystemClock.elapsedRealtime() - apSince < JOIN_MS;
+    }
+
+    /** The Dock, for the Diffusion page (Bridge.getDockState): "" none set
+     *  up, "on" maOS is on it, "held" left with "Arrêter", else "looking". */
+    String state() {
+        if (link == null) return "";
+        return docked() ? "on" : held ? "held" : "looking";
+    }
+
+    /** Diffusion, "Diffuser" (Bridge.joinDock): back to the Dock after "Arrêter". */
+    void join() {
+        held = false;                        // the next tick looks for it again
+        retryAfter = 0;
+    }
+
+    /** "Arrêter" (Bridge.leaveDock): the console leaves the Dock,
      *  and does not go back to it until its screen goes off and on again. */
     void leave() {
         held = true;
@@ -156,7 +176,7 @@ final class Dock {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (ssid == null) return;
-            if (!screen && !docked()) {          // the console left the Dock, screen off
+            if (!screen && !docked() && !joining()) {          // the console left the Dock, screen off
                 if (ap) one.execute(Dock.this::stopAp);
                 return;
             }
@@ -270,7 +290,7 @@ final class Dock {
             retryAfter = SystemClock.elapsedRealtime() + 4 * RETRY_MS;
             return;
         }
-        if (!screen) stopAp();       // the screen went off meanwhile
+        if (!screen && !joining()) stopAp();       // the screen went off meanwhile
     }
 
     /** While the network is up: is the Dock on it? */

@@ -85,6 +85,13 @@ final class DockLink {
     int port = PORT;                             // another one for tests only (DockLinkProbe)
     private final ExecutorService calls = Executors.newFixedThreadPool(3);
     private final Object sending = new Object();   // one message at a time on the link
+    // The events, in their order: they come from Android's main thread (the
+    // controller's buttons), where it refuses any use of the network.
+    private final ExecutorService outbox = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "maos-dock-events");
+        t.setDaemon(true);
+        return t;
+    });
     private volatile Socket socket;
     private volatile OutputStream out;
     private volatile boolean linked;
@@ -343,13 +350,24 @@ final class DockLink {
     /** One of maOS's events (MainActivity.emit): only the console's and the controller's go. */
     void event(String name, Object... args) {
         if (!linked || events == null || !events.contains(name)) return;
+        final OutputStream to = out;         // this link only: never late, on the next one
+        final JSONObject msg;
         try {
             JSONArray a = new JSONArray();
             for (Object o : args) a.put(o == null ? JSONObject.NULL : o);
-            send(new JSONObject().put("t", "event").put("name", name).put("args", a));
+            msg = new JSONObject().put("t", "event").put("name", name).put("args", a);
         } catch (Exception e) {
             host.log("dock link: event " + e);
+            return;
         }
+        outbox.execute(() -> {
+            if (!linked || out != to) return;
+            try {
+                send(msg);
+            } catch (IOException e) {
+                host.log("dock link: event " + e);
+            }
+        });
     }
 
     private void send(JSONObject msg) throws IOException {

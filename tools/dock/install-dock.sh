@@ -24,6 +24,8 @@ U=${SUDO_USER:?run it with sudo, as the kiosk user}
 H=$(getent passwd "$U" | cut -d: -f6)
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 [ -f "$REPO/dock/maos-dock.py" ] || { echo "run it from the maOS repository"; exit 1; }
+# maOS's shell goes in ~/maos/dock: a copy of the repository there would be copied onto itself.
+[ "$REPO" != "$H/maos" ] || { echo "move this copy of the repository: ~/maos is where the Dock's shell goes (e.g. ~/maos-repo)"; exit 1; }
 as_user() { sudo -u "$U" "$@"; }
 
 echo "== packages"
@@ -36,6 +38,10 @@ apt-get install -y -q --no-install-recommends \
   pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils \
   openssh-server avahi-daemon git curl ca-certificates
 apt-get install -y -q --no-install-recommends cec-utils || true    # HDMI-CEC, if the machine has it
+# The clock kept right while on the home network (a Kubb whose battery is worn
+# out forgets it when unplugged), unless something already does.
+if [ "$(timedatectl show -p CanNTP --value)" != yes ]; then apt-get install -y -q systemd-timesyncd; fi
+timedatectl set-ntp true || true
 
 echo "== the kiosk's user"
 for g in video render input audio bluetooth netdev; do
@@ -70,6 +76,9 @@ echo "== the files"
 as_user mkdir -p "$H/maos/dock" "$H/dock" "$H/.config/systemd/user/default.target.wants"
 for f in "$REPO"/dock/*; do as_user cp "$f" "$H/maos/dock/"; done
 for f in session.sh kiosk.sh console-on-tv.py; do as_user cp "$REPO/tools/dock/$f" "$H/dock/"; done
+# maOS's font, for the waiting page (the console brings its own with the interface).
+as_user mkdir -p "$H/.local/share/fonts"
+for f in "$REPO"/ui/fonts/*.woff2; do as_user cp "$f" "$H/.local/share/fonts/"; done
 as_user cp "$REPO/dock/maos-dock.service" "$H/.config/systemd/user/maos-dock.service"
 as_user sh -c "cat > '$H/.config/systemd/user/console-on-tv.service'" <<'S'
 # maOS Dock (docs/KUBB.md): the Bluetooth announcement and the console's network.
@@ -90,8 +99,9 @@ for s in maos-dock console-on-tv; do
   as_user ln -sf "../$s.service" "$H/.config/systemd/user/default.target.wants/$s.service"
 done
 # The kiosk at login, on tty1 only (never over SSH).
+# bash reads ~/.bash_profile instead of ~/.profile: a new one reads it too.
 P="$H/.bash_profile"
-as_user touch "$P"
+[ -e "$P" ] || as_user sh -c "echo '[ -f ~/.profile ] && . ~/.profile' > '$P'"
 grep -q 'dock/session.sh' "$P" || as_user sh -c "printf '%s\n' '[ \"\$(tty)\" = /dev/tty1 ] && exec sh \"\$HOME/dock/session.sh\"' >> '$P'"
 
 echo "== the key and the console's network"

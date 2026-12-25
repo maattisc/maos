@@ -48,6 +48,7 @@ h2 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: u
 .big .ring.WARN { background: var(--warn); } .big .ring.FAIL { background: var(--danger); } .big .ring.wait { background: var(--surface-2); color: var(--text-3); }
 .big .t { font-size: 19px; font-weight: 600; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.saves { flex-wrap: wrap; } .saves .main { flex: 1 1 180px; }
 button, .btn { font: inherit; font-weight: 500; font-size: 15px; border: 0; border-radius: 999px; padding: 0 18px; height: 44px;
   background: var(--surface-2); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
   text-decoration: none; white-space: nowrap; }
@@ -401,11 +402,12 @@ function paintConsole(name, files, list) {
     '">Dernière sauvegarde reçue : ' + when(c.upload) + '</div></div></div></div>';
   html += '<h2>Sauvegardes</h2><div class="card">' + (saves.length ? saves.map((s, i) => {
     const d = describe(s.name);
-    return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · ' + when(s.mtime) + (d[1] ? ' · ' + d[1] : '') + '</div></div>' +
+    return '<div class="row saves"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · ' + when(s.mtime) + (d[1] ? ' · ' + d[1] : '') + '</div></div>' +
       '<div class="btns"><a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/saves/' + encPath(s.path) + '">Télécharger</a>' +
-      (s.previous ? '<a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/previous/' + encPath(s.path) + '">Précédente</a>' : '') + '</div></div>';
+      (s.previous ? '<a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/previous/' + encPath(s.path) + '">Précédente</a>' : '') +
+      '<button class="small danger" data-delete="' + esc(s.path) + '" data-name="' + esc(d[0]) + '">Supprimer</button></div></div>';
   }).join("") : '<div class="empty">Aucune sauvegarde</div>') + '</div>';
-  if (deleted.length) html += '<h2>Supprimées sur la console</h2><div class="card">' + deleted.map((s, i) => {
+  if (deleted.length) html += '<h2>Supprimées</h2><div class="card">' + deleted.map((s, i) => {
     const d = describe(s.name);
     return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · supprimée ' + stamp(s.deleted) + '</div></div>' +
       '<button class="small" data-undelete="' + esc(s.path) + '">Remettre</button></div>';
@@ -415,6 +417,13 @@ function paintConsole(name, files, list) {
   shell(html);
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
   document.getElementById("relink").onclick = () => showPair(name);
+  app.querySelectorAll("[data-delete]").forEach(b => b.onclick = async () => {
+    if (!confirm("Supprimer la sauvegarde de « " + b.dataset.name + " » ? Elle disparaîtra aussi de la console, sauf si une partie plus récente y a été jouée. Une copie reste ici, dans « Supprimées ».")) return;
+    b.disabled = true;
+    try { await api("POST", "consoles/" + enc(name) + "/delete-save", { path: b.dataset.delete }); toast("Sauvegarde supprimée."); }
+    catch (e) { toast(e, true); }
+    showConsole(name);
+  });
   app.querySelectorAll("[data-undelete]").forEach(b => b.onclick = async () => {
     b.disabled = true;
     try { await api("POST", "consoles/" + enc(name) + "/undelete", { path: b.dataset.undelete }); toast("Sauvegarde remise."); }
