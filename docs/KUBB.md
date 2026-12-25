@@ -112,13 +112,23 @@ anything that differed.
 - **The resolution**: 1920×1080 when the TV offers it; another one in
   `~/dock/mode` (e.g. `1280x720`), then turn the TV off and on.
 
+## A TV that is off
+
+Off, an LG TV still says it is plugged in: the Dock would call the console
+all the same. It now calls it only while the TV is on (`tools/dock/tv_on.py`):
+the cable says "unplugged" for a second when the TV goes on, and a TV that is
+on answers on the home network (webOS, port 3000). The TV's address is kept in
+`~/dock/tv` once seen. A TV never seen there, or no home network, counts as
+on. "Diffuser" on the console works in every case. Turned off while the
+console is on the Dock, the TV does not send it back: "Arrêter" does.
+
 ## Where things are on the Kubb
 
 | What | Where |
 |---|---|
 | The home Wi-Fi, before the script (if it was there) | `/etc/network/interfaces.before-maos` |
 | maOS's shell (kept up to date by the console) | `~/maos/dock/` |
-| The starter, the kiosk | `~/dock/console-on-tv.py`, `~/dock/session.sh`, `~/dock/kiosk.sh`, `~/dock/full-range.py` (the TV's colours) |
+| The starter, the kiosk | `~/dock/console-on-tv.py`, `~/dock/tv_on.py`, `~/dock/session.sh`, `~/dock/kiosk.sh`, `~/dock/full-range.py` (the TV's colours) |
 | Their services | `~/.config/systemd/user/maos-dock.service`, `console-on-tv.service` |
 | The key, the network (secret) | `~/dock/link.key`, `~/dock/direct.cfg`, `~/dock/console-dock.cfg` |
 | The cores (nobody's, from the console) | `~/.cache/maos-dock/cores/` |
