@@ -63,6 +63,17 @@
     if (selected) selected.click();
   });
 
+  // ----------------------------------------------------- Logos far behind ----
+  // [across (%), size (vh), seconds to rise, already risen (0-1), aside (vh), turn (deg)]
+  var DRIFT = [[4, 17, 70, 0.62, 9, 50], [16, 6, 118, 0.2, -5, -40], [27, 10, 92, 0.85, 6, 70], [38, 23, 60, 0.12, -10, -35],
+    [49, 5, 126, 0.5, 4, 60], [57, 12, 86, 0.33, 8, -60], [67, 7, 110, 0.74, -6, 45], [75, 19, 66, 0.45, 7, 40],
+    [87, 9, 98, 0.05, -7, -70], [94, 14, 78, 0.9, -9, 55]];
+  $('drift').innerHTML = DRIFT.map(function (d, i) {
+    return '<svg class="maos-logo" viewBox="0 0 40 40" style="left:' + d[0] + '%;width:' + d[1] + 'vh;height:' + d[1] + 'vh;opacity:' + (0.03 + d[1] * 0.0018).toFixed(3) +
+      ';animation-duration:' + d[2] + 's;animation-delay:-' + Math.round(d[2] * d[3]) + 's;--aside:' + d[4] + 'vh;--from:' + (i * 37 % 90 - 45) + 'deg;--to:' + (i * 37 % 90 - 45 + d[5]) + 'deg">' +
+      '<circle class="maos-logo-a" cx="20" cy="8" r="6"/><circle cx="8" cy="20" r="6"/><circle cx="32" cy="20" r="6"/><circle cx="20" cy="32" r="6"/></svg>';
+  }).join('');
+
   // ------------------------------------------------------------ App view ----
   // Opens above everything, growing from the element that was tapped.
 
