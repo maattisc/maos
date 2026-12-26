@@ -49,9 +49,6 @@ Copy-Item -Recurse "$root\ui" "$out\assets\ui"
 # The root keeper: a maOS that has root puts it in place itself (SystemSetup.java).
 Copy-Item "$root\tools\magisk-grant\maos-root.sh" "$out\assets\maos-root.sh"
 Copy-Item "$root\tools\cores\cores.json" "$out\assets\cores.json"   # the pinned emulators (Cores.java)
-Copy-Item "$root\dock\bridge.json" "$out\assets\bridge.json"   # the bridge's kinds (DockLink.java)
-New-Item -ItemType Directory -Force "$out\assets\dock" | Out-Null   # the Dock's shell: the console brings it
-Copy-Item "$root\dock\*.py", "$root\dock\bridge.js", "$root\dock\bridge.json", "$root\dock\maos-dock.service", "$root\tools\cores\cores.json" "$out\assets\dock"
 
 Step 'Unpacking the libraries (android\libs: LibretroDroid and what it needs)'
 # Fetched by tools/fetch-libs.ps1 (checked against tools/libs.sha256). A JAR is
@@ -186,7 +183,7 @@ if ($Install) {
   # Games (RetroArch) follow the system rotation: landscape, like maOS.
   Run 'adb' @('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
   Run 'adb' @('shell', 'settings', 'put', 'system', 'user_rotation', '1')
-  # Even screens that ask for portrait (Android's Cast list, its settings) stay landscape.
+  # Even screens that ask for portrait (Android's settings) stay landscape.
   & adb shell "wm set-fix-to-user-rotation enabled 2>/dev/null; true"   # gone in recent Android (crDroid 17): harmless
   # maOS puts these settings back by itself at every start, no root needed.
   Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.WRITE_SECURE_SETTINGS')

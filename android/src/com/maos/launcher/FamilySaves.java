@@ -14,7 +14,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.BooleanSupplier;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -64,16 +63,13 @@ final class FamilySaves {
     private final File saves;
     private final File[] roms;
     private final Server server;
-    private final BooleanSupplier mayTake;
     private final ReentrantLock turn = new ReentrantLock();
     private JSONObject known;
 
-    /** mayTake: false while something else may be using the saves (a game on the TV). */
-    FamilySaves(File home, File oldHome, Server server, BooleanSupplier mayTake) {
+    FamilySaves(File home, File oldHome, Server server) {
         this.saves = new File(home, "saves");
         this.roms = new File[] { new File(home, "roms"), new File(oldHome, "roms") };
         this.server = server;
-        this.mayTake = mayTake;
     }
 
     // -------------------------------------------------------- From outside ----
@@ -262,7 +258,7 @@ final class FamilySaves {
     }
 
     private boolean free(String path) {
-        return mayTake.getAsBoolean() && !(game(path)).equals(playing);
+        return !game(path).equals(playing);
     }
 
     // --------------------------------------------------------------- Pieces ----

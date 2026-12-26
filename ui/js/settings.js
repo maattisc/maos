@@ -123,7 +123,7 @@
           '</span></div>';
       // Brightness, then volume (the phone's: always; the interface sounds'
       // own: while they are on), sleep last.
-      // On the Dock: the TV's own brightness and sleep, not the console's.
+      // On the Kubb: the TV's own brightness and sleep, not the console's.
       var onDock = M.place === 'dock';
       return (onDock ? '' : '<div class="row slider-row"><span>Luminosité</span>' +
         '<span class="slider-wrap">' + SUN.small +
@@ -164,7 +164,7 @@
               '<button class="switch' + (limit > 0 ? ' on' : '') + '" data-action="toggle-charge" role="switch" aria-checked="' + (limit > 0) + '"><span></span></button></div>'
           : '') +
         // One "Console" row, its two actions as buttons.
-        ((M.place !== 'dock' || M.alone) && bridge && bridge.power && (M.powerOptions().reboot || M.powerOptions().off)
+        (bridge && bridge.power && (M.powerOptions().reboot || M.powerOptions().off)
           ? '<div class="row"><span>Console</span><span class="row-actions">' +
               (M.powerOptions().reboot ? '<button class="pill-btn row-btn" data-action="power" data-what="reboot">Redémarrer</button>' : '') +
               (M.powerOptions().off ? '<button class="pill-btn row-btn" data-action="power" data-what="off">Éteindre</button>' : '') +
@@ -208,7 +208,7 @@
     return '<div class="row"><span>' + label + '</span>' +
       '<button class="pill-btn row-btn" data-action="server-scan">Scanner</button></div>';
   }
-  // The Dock's own console (Dock 0.6.0+) has no camera: the server's address
+  // The Kubb has no camera: the server's address
   // is typed once, then the TV shows a QR code that opens maOS Admin.
   var linking = null;                  // {address} asked, then {code, svg}
   function renderLink() {
@@ -226,7 +226,7 @@
   }
   function renderServer() {
     var s = serverState();
-    if (M.alone && (linking || !s.linked)) return renderLink();
+    if (M.place === 'dock' && (linking || !s.linked)) return renderLink();
     if (!s.linked) {
       return '<div class="row"><span>Aucun serveur</span></div>' + scanRow('Relier avec un QR code');
     }
@@ -240,7 +240,7 @@
         '<button class="pill-btn row-btn" data-action="server-backup"' + (s.busy ? ' disabled' : '') + '>Sauvegarder</button></div>' +
       '<div class="row"><span>Récupérer les sauvegardes</span>' +
         '<button class="pill-btn row-btn" data-action="server-restore"' + (s.busy ? ' disabled' : '') + '>Récupérer</button></div>' +
-      (M.alone ? '' : scanRow('Changer de serveur'));
+      (M.place === 'dock' ? '' : scanRow('Changer de serveur'));
   }
   // From the shell (Backup.java): a backup or restore started or ended.
   window.maosServerEvent = function (json) {
@@ -433,7 +433,7 @@
 
   // ------------------------------------------------------------ Root ----
   // The rooted console (shell 0.4.14+) adds the battery limit and the power
-  // rows to Système. The TV moved to its own app: Diffusion (cast.js).
+  // rows to Système.
 
   var rooted = M.isRooted;
 

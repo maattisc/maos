@@ -496,8 +496,7 @@
   function panel(app) {
     var on = M.isInstalled(app.id);
     var busy = installing[app.id] != null;
-    var details = meta('Année', app.year) + meta('Joueurs', app.players) +
-      (app.dock ? '<span class="panel-dock"><b>Jouable sur Dock</b></span>' : '');
+    var details = meta('Année', app.year) + meta('Joueurs', app.players);
     return '<div class="panel-head">' + cover(app, 'panel-cover') +
         '<div class="panel-title">' +
           '<small class="detail-cat">' + M.esc(app.category || 'Application') + '</small>' +
@@ -529,7 +528,7 @@
       if (!g) others.push(g = { name: name, apps: [] });
       g.apps.push(a);
     });
-    var fromServer = serverApps.filter(function (a) { return !M.isInstalled(a.id) || installing[a.id] != null; });
+    var fromServer = serverApps.filter(function (a) { return M.canRun(a) && (!M.isInstalled(a.id) || installing[a.id] != null); });
     var apps = mine.concat(fromServer, M.CATALOG.filter(function (a) { return !a.system && !M.isInstalled(a.id); }))
       .filter(function (a) { return !isGame(a); });
     return [{ name: 'Sur la console', apps: mine.filter(isGame) }, { name: 'Disponible', apps: fromServer.filter(isGame) }]

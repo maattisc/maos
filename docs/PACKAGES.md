@@ -20,7 +20,7 @@ digits and dashes. Both kinds are made in one folder, `packages/` (git-ignored);
 | Entry        | What                                                              |
 |--------------|-------------------------------------------------------------------|
 | `game.json`  | the game's info (below), required                                 |
-| `<id>.<ext>` | the game itself: `.nes`, `.gb`, `.gbc`, `.gba`, `.sfc`, `.smc`, `.md`, `.sms`, `.gg`, `.nds`, `.rvz` and `.iso` (GameCube, on the Dock only); required |
+| `<id>.<ext>` | the game itself: `.nes`, `.gb`, `.gbc`, `.gba`, `.sfc`, `.smc`, `.md`, `.sms`, `.gg`, `.nds`, `.rvz` and `.iso` (GameCube, on the Kubb only); required |
 | `cover.png`  | its box art (jaquette); the title screen when there is no box art |
 | `title.png`  | its title screen (optional)                                       |
 | `snap.png`   | a screenshot (optional)                                           |
@@ -95,8 +95,7 @@ of maOS's drawings (`smile`, `globe`); with neither `icon` nor a picture,
 the tile shows the name's first letter. `pad` gives the app the controller
 (`docs/CONTROLLERS.md`, "In apps"): `"menu"` or `"game"`; without it, the
 controller only does back and home there. `"dock": true` (UI 0.9.101+) keeps
-the app for the TV (maOS on the Dock): the console alone lists it, says
-"jouable sur Dock" and does not open it. `"profiles": true` (UI 0.9.102+)
+the app for the Kubb: the portable console does not offer it. `"profiles": true` (UI 0.9.102+)
 gives it the console's players, names and colours only
 (`docs/CONTROLLERS.md`, "In apps"): for the family's own apps, since the
 names leave the console when the app is an address.

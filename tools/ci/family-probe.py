@@ -35,9 +35,6 @@ family = FamilySaves(home, call)
 for line in sys.stdin:
     c, out = json.loads(line), {}
     now = {"cut": c.get("cut"), "during": c.get("during")}
-    was = family.playing
-    if c.get("docked"):                          # the Dock has no such state: a game is being played
-        family.playing = "p1/mario-kart"
     try:
         if c["do"] == "sync":
             out["removed"] = family.sync(c["members"])
@@ -48,11 +45,9 @@ for line in sys.stdin:
         elif c["do"] == "deleted":
             family.deleted(c["profile"], c["file"])
         elif c["do"] == "playing":
-            family.playing = was = c["game"]
+            family.playing = c["game"]
         elif c["do"] == "systems":
             out["systems"] = SYSTEMS
     except OSError as e:
         out["error"] = str(e)
-    if c.get("docked"):
-        family.playing = was
     print(json.dumps(out), flush=True)

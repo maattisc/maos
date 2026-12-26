@@ -10,8 +10,7 @@ import android.util.Log;
  * restart or an Android reset never undoes them:
  *
  *   - landscape, fixed: games follow it, and screens that ask for portrait
- *     (Android's Cast list) stay landscape too
- *   - wireless display on: maOS can connect the TV (see CastHelper)
+ *     stay landscape too
  *   - location on: needed to see Wi-Fi network names
  *
  * Two ways in, no root needed: the maOS installer grants maOS the right to
@@ -38,7 +37,7 @@ final class SystemSetup {
     };
 
     private static final String[] OTHERS = {
-        "settings put global wifi_display_on 1",
+        "settings put global wifi_display_on 0",
         "settings put secure location_mode 3",
         "pm grant %1$s android.permission.ACCESS_FINE_LOCATION",
         "pm grant %1$s android.permission.READ_EXTERNAL_STORAGE",
@@ -47,7 +46,7 @@ final class SystemSetup {
         // uses location, so for good with maOS (Wi-Fi network names).
         "device_config put privacy location_indicators_enabled false",
         // Recent Androids close an app's connections 5 s after it leaves the screen:
-        // the link to the Dock fell each time the console's screen went off.
+        // the server's saves would stop there.
         "cmd deviceidle whitelist +%1$s >/dev/null 2>&1",
     };
 
@@ -260,21 +259,11 @@ final class SystemSetup {
             new Thread(() -> run(what, commands)).start();
         }
 
+        private static final long LIMIT_MS = 180000;     // the longest: installing maOS itself
+
         /** Blocking; returns the output (stderr included), or null when root is
          *  unavailable, refused, or the last command failed. */
         static String run(String what, String... commands) {
-            return run(what, false, commands);
-        }
-
-        /** As run(), without a log line when it works: for a command run
-         *  every few seconds (Dock's check). */
-        static String runQuiet(String what, String... commands) {
-            return run(what, true, commands);
-        }
-
-        private static final long LIMIT_MS = 180000;     // the longest: installing maOS itself
-
-        private static String run(String what, boolean quiet, String[] commands) {
             StringBuilder script = new StringBuilder();
             for (String c : commands) script.append(c).append('\n');
             try {
@@ -295,7 +284,7 @@ final class SystemSetup {
                     return null;
                 }
                 int code = p.waitFor();
-                if (!quiet || code != 0) Log.i("maOS", what + ": su exit " + code);
+                Log.i("maOS", what + ": su exit " + code);
                 return code == 0 ? out.toString("UTF-8") : null;
             } catch (Exception e) {
                 Log.i("maOS", what + " skipped (not rooted): " + e);

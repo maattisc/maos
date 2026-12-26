@@ -216,9 +216,8 @@ final class AppPackages {
         }
     }
 
-    /** A file of an app carried in its package (apps/<id>/web/<rel>), or null:
-     *  for the WebView here, and for the Dock (DockLink, "read" of kind "app"). */
-    static File webFile(String id, String rel) throws IOException {
+    /** A file of an app carried in its package (apps/<id>/web/<rel>), or null. */
+    private static File webFile(String id, String rel) throws IOException {
         if (!validId(id) || !validPath(rel)) return null;
         File web = new File(new File(dir(), id), "web");
         File f = new File(web, rel);
@@ -252,7 +251,7 @@ final class AppPackages {
         for (int i = 0; i < t.length; i += 2) TYPES.put(t[i], t[i + 1]);
     }
 
-    static String mime(String path) {
+    private static String mime(String path) {
         int dot = path.lastIndexOf('.');
         String type = dot < 0 ? null : TYPES.get(path.substring(dot + 1).toLowerCase(Locale.ROOT));
         return type != null ? type : "application/octet-stream";

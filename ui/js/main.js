@@ -13,7 +13,7 @@
   var DOCK = [
     { id: 'settings', label: 'Paramètres', icon: M.ICONS.settings, action: M.openSettings },
     { id: 'sleep', label: 'Veille', icon: M.ICONS.sleep, action: sleep },
-  ].filter(function (item) { return item.id !== 'sleep' || M.place !== 'dock' || (M.alone && M.powerOptions().screen); });
+  ].filter(function (item) { return item.id !== 'sleep' || M.place !== 'dock' || M.powerOptions().screen; });
 
   function renderDock() {
     var dock = $('dock');
@@ -38,7 +38,7 @@
   var taps = 0;
   var tapTimer = null;               // taps must follow each other quickly
   var idleTimer = null;              // lock screen left alone: back to black
-  var IDLE_MS = M.alone ? 300000 : 10000;   // the TV and a controller take their time to come back
+  var IDLE_MS = M.place === 'dock' ? 300000 : 10000;   // the TV and a controller take their time to come back
 
   var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
@@ -60,9 +60,7 @@
     sleepEl.classList.remove('unlocking');
     sleepEl.hidden = false;
     M.shellBrightness(0.02);
-    // On the Dock the screen stays on, dark: Android gives an app no button of
-    // the controller while the screen is off.
-    if (screenStays !== true && dockedEl.hidden && bridge && bridge.power && M.powerOptions().screen) {
+    if (screenStays !== true && bridge && bridge.power && M.powerOptions().screen) {
       bridge.power(window.maosKey, 'screen');
     }
   }
@@ -148,8 +146,7 @@
     if (screenOff !== true) idleTimer = setTimeout(sleep, IDLE_MS);
   }
   // ------------------------------------------------------ A game on the TV ----
-  // On the Dock, a game plays in the Dock's own player over this page
-  // (docs/DOCKED.md, "Games on the Dock"); the page shows its preparation and
+  // On the Kubb, a game plays in the shell's own player over this page; the page shows its preparation and
   // its pause menu, the console's: Reprendre, Sauvegarder la partie,
   // Reprendre la sauvegarde, Quitter le jeu.
   var gameEl = $('dockgame');
@@ -173,7 +170,7 @@
     var frame = $('dockgame-frame');
     if (paused && g.frame) frame.src = g.frame; else if (!paused) frame.removeAttribute('src');
     frame.hidden = !(paused && g.frame);
-    if (g.state === 'loading') $('dockgame-text').textContent = (g.copy ? 'Premier lancement : copie sur le Dock…' : 'Préparation du jeu…') + (g.progress ? ' ' + g.progress + ' %' : '');
+    if (g.state === 'loading') $('dockgame-text').textContent = 'Préparation du jeu…';
     if (paused) {
       $('dockgame-reload').hidden = !g.has_state;
       $('dockgame-menu').querySelector('[data-game="save"]').hidden = g.can_save === false;   // it saves by itself (GameCube)
@@ -187,44 +184,20 @@
     if (g.state === 'ended' && g.error) M.showToast('<span>' + M.esc(g.error) + '</span>');
   };
 
-  // ------------------------------------------------------- On the Dock ----
-  // The console went on the Dock (shell 0.4.78+): the TV shows maOS, this
-  // page waits, black but on: the controller needs it (sleep, above). A touch
-  // shows "Arrêter" for a few seconds, which leaves the Dock (the way out when
-  // the TV or the controller is off; else Diffusion on the TV, cast.js); the
-  // shell then loads this page again.
-  var dockedEl = $('docked');
-  function docked() {
-    if (M.place === 'dock' || !dockedEl.hidden) return;
-    dockedEl.hidden = false;
-    M.dropApp();
-    dockedShow();                      // what is going on, then black
-  }
-  var dockedTimer = null;
-  function dockedShow() {
-    dockedEl.classList.add('shown');
-    M.shellBrightness(0.2);
-    clearTimeout(dockedTimer);
-    dockedTimer = setTimeout(function () {
-      dockedEl.classList.remove('shown');
-      M.shellBrightness(0.02);
-    }, 5000);
-  }
-  // Black, the button is not there: the first touch never stops anything.
-  dockedEl.addEventListener('click', dockedShow);
-  $('docked-leave').addEventListener('click', function () {
-    M.haptic(18);
-    $('docked-leave').disabled = true;
-    if (bridge && bridge.leaveDock) bridge.leaveDock(window.maosKey);
-  });
-  window.maosDocked = function (on) { if (on) docked(); };
-  if (bridge && bridge.isDocked && bridge.isDocked()) docked();
-
   window.maosScreenOff = function () {
-    if (M.alone) { if (gameEl.hidden) sleep(true); return; }   // the Kubb sleeps: black; a game waits behind its menu
+    if (M.place === 'dock') { if (gameEl.hidden) sleep(true); return; }   // the Kubb sleeps: black; a game waits behind its menu
+    if (M.isRemoteOpen()) { lockLater = true; return; }   // a controller: back at once, locked when it is left
     lockNow(true);
   };
-  window.maosScreenOn = function () { if (!M.alone || gameEl.hidden) lockNow(false); };
+  window.maosScreenOn = function () {
+    if (M.isRemoteOpen()) return;
+    if (M.place !== 'dock' || gameEl.hidden) lockNow(false);
+  };
+  var lockLater = false;
+  M.remoteLeft = function () {
+    if (lockLater) lockNow(false);
+    lockLater = false;
+  };
 
   // Auto sleep (Paramètres > Écran): after that long without a touch, sleep.
   // Never over an open app: its touches stay inside its frame, unseen here.
@@ -307,7 +280,6 @@
     if (M.isCodeOpen && M.isCodeOpen()) { M.closeCode(); return; }   // above the Bibliothèque
     if (M.isSavesOpen()) { M.closeSaves(); return; }      // above the Bibliothèque
     if (M.isLibraryOpen()) { M.libraryBack(); return; }
-    if (M.isCastOpen()) { M.closeCast(); return; }
     if (M.isControllersOpen()) { M.closeControllers(); return; }
     if (M.isSettingsOpen()) { M.closeSettings(); }
   };

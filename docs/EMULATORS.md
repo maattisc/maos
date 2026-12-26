@@ -19,12 +19,11 @@ the library behind the Lemuroid app). No RetroArch.
 ## Pinned cores
 
 libretro rebuilds its cores every night at the same address, so maOS keeps
-its own copy and the console and the Dock run the same build
-(`docs/DOCKED.md`, rule 3):
+its own copy and the two consoles run the same build:
 
 - `tools/cores/cores.json`: for each core, its version (the commit libretro
   writes in it), licence, source, and one file per ABI (`arm64-v8a`,
-  `armeabi-v7a` for the console, `x86_64-linux` for the Dock) with its
+  `armeabi-v7a` for the console, `x86_64-linux` for the Kubb) with its
   SHA-256. The APK carries it as `assets/cores.json`.
 - The files are in a GitHub release of this repository, `cores-<date>`:
   libretro's zips, unchanged. The release notes give each core's licence and

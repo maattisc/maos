@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""dock-players-test.py: several players, the same in everything the Dock runs.
+"""dock-players-test.py: several players, the same in everything the Kubb runs.
 
 Each engine (a GameCube game, a retro game, an app) goes through the same
 scenes, up to what the game itself receives: someone who comes late, a
-controller cut and back, one replaced, the console that does not answer. A
-new engine is one more class here. No controller nor game needed.
+controller cut and back, one replaced, a fifth one. A new engine is one more class here. No controller nor game needed.
 """
 import importlib.util
 import os
@@ -33,18 +32,19 @@ def load(name, file):
 
 shell, play = load("maos_dock", "maos-dock.py"), load("maos_play", "maos-play.py")
 SOUTH = 0x130
-G8 = {"id": "g8", "name": "G8", "own": True}
 
 
 class Rule(unittest.TestCase):
-    def test_the_same_as_the_consoles(self):
+    def test_the_same_as_the_portable_consoles(self):
         seats, checked = [], 0
         for line in (ROOT / "tools/ci/seats.tsv").read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 seats = []
             elif not line.startswith("#"):
                 held, here, want, *own = ([] if w == "-" else w.split(",") for w in line.split("\t"))
-                seats = pads.seated(seats, here, held == ["1"], own[0][0] if own else None)
+                if own:
+                    continue                           # the portable's own controller (Seats.java)
+                seats = pads.seated(seats, here, held == ["1"])
                 self.assertEqual(seats, want, line)
                 checked += 1
         self.assertGreater(checked, 10)
@@ -54,13 +54,12 @@ class Scenes:
     """What every engine must do; down() is who holds the bottom button, as the game gets it."""
 
     def setUp(self):
-        self.dock = shell.Dock(b"k")
+        self.dock = shell.Dock()
         self.pads = self.dock.pads
         self.pads.wanted = []
-        self.pads.count([G8])
 
     def link(self, address):
-        """A controller of the Dock's own comes."""
+        """A controller comes."""
         p = pads.Pad(os.open(os.devnull, os.O_RDONLY), "Wireless Controller", pads.SONY, address, {})
         self.pads.pads["/dev/input/" + address] = p
         self.pads.settle()
@@ -69,20 +68,14 @@ class Scenes:
     def push(self, p, on=True):
         self.pads.said(p, p.take(pads.EVENT.pack(0, 0, pads.EV_KEY, SOUTH, int(on))))
 
-    def console(self, i, on=True):
-        """The console says a button of its controller, as the link does (Link.run)."""
-        args = self.pads.from_console("maosAppPad", [i, "south", on])
-        if args is not None:
-            self.dock.console_event("maosAppPad", args)
-
     def test_someone_comes_late(self):
+        first = self.link("AA:01")
         self.start()
-        self.console("g8")
+        self.push(first)
         self.assertEqual(self.down(), {0})
-        late = self.link("AA:01")
-        self.push(late)
+        self.push(self.link("AA:02"))
         self.assertEqual(self.down(), {0, 1})
-        self.console("g8", False)
+        self.push(first, False)
         self.assertEqual(self.down(), {1})
 
     def test_cut_and_back(self):
@@ -90,62 +83,25 @@ class Scenes:
         self.start()
         self.push(one)
         self.push(two)
-        self.assertEqual(self.down(), {1, 2})
+        self.assertEqual(self.down(), {0, 1})
         self.pads.gone("/dev/input/AA:01")
-        self.assertEqual(self.down(), {2})                             # nothing stays pushed
+        self.assertEqual(self.down(), {1})                             # nothing stays pushed
         self.push(self.link("AA:01"))
-        self.assertEqual(self.down(), {1, 2})                          # its own seat
+        self.assertEqual(self.down(), {0, 1})                          # its own seat
 
     def test_another_one_takes_over(self):
-        self.pads.count([])
         self.link("AA:01")
         self.start()
         self.pads.gone("/dev/input/AA:01")
         self.push(self.link("AA:02"))
         self.assertEqual(self.down(), {0})
 
-    def test_the_console_does_not_answer(self):
-        mine = self.link("AA:01")
-        self.start()
-        self.dock.recount()                                            # no console to ask: no answer
-        self.console("g8")
-        self.assertEqual(self.down(), {0})
-        self.push(mine)
-        self.assertEqual(self.down(), {0, 1})
-
-    def test_the_consoles_own_is_player_1(self):
-        self.pads.count([])
-        self.pads.wanted = ["console Old name 0", "dock AA:01"]        # an order from before
-        mine = self.link("AA:01")
-        self.pads.count([G8])                                          # the last to come
-        self.assertFalse(self.pads.move("dock AA:01"))
-        self.start()
-        self.push(mine)
-        self.assertEqual(self.down(), {1})
-        self.pads.count([])                                            # cut: its seat waits
-        self.push(self.link("AA:02"))
-        self.assertEqual(self.down(), {1, 2})
-        self.pads.count([G8])
-        self.console("g8")
-        self.assertEqual(self.down(), {0, 1, 2})
-
-    def test_never_two_for_one_player(self):
-        self.pads.count([])                                            # not listed (yet)
-        mine = self.link("AA:01")
-        self.start()
-        self.push(mine)
-        self.console("g8")
-        self.assertEqual(self.down(), {0, 1})
-        for old in (0, 5, None, ""):                                   # not said who: nobody's
-            self.console(old)
-        self.assertEqual(self.down(), {0, 1})
-
     def test_a_fifth_one_is_nobodys(self):
-        own = [self.link(f"AA:0{n}") for n in range(1, 5)]
+        own = [self.link(f"AA:0{n}") for n in range(1, 6)]
         self.start()
         for p in own:
             self.push(p)
-        self.assertEqual(self.down(), {1, 2, 3})
+        self.assertEqual(self.down(), {0, 1, 2, 3})
         self.assertEqual([p["player"] for p in self.pads.players()], [1, 2, 3, 4, 0])
 
 

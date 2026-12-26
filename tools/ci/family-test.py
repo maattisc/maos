@@ -153,8 +153,6 @@ def scenes():
     b.sync()
     check(b.has() == b"b's later", "not while it is played")
     b.ask("playing", game=None)
-    b.sync(docked=True)
-    check(b.has() == b"b's later", "not while a game is on the TV")
     b.sync(during={"play": P + "/" + GAME})
     check(b.has() == b"b's later", "nor when it starts meanwhile")
     b.ask("playing", game=None)

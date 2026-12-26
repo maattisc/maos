@@ -67,8 +67,8 @@ class PowerTest(unittest.TestCase):
         SAID.write_text("")
         (WORK / "mode").write_text("1920x1080\n")
         (WORK / "bus").write_text("")
-        self.dock = shell.Dock(b"k" * 32)
-        self.dock.local = self.dock.console = type("Local", (), {"local": True, "server": Server(), "timing": lambda self: None})()
+        self.dock = shell.Dock()
+        self.dock.local = type("Local", (), {"server": Server()})()
         self.events = []
         self.dock.to_pages = lambda name, args: self.events.append((name, json.loads(args[0]) if args else None))
         self.power = self.dock.power
@@ -87,9 +87,8 @@ class PowerTest(unittest.TestCase):
             f.write(signal_text(member, value))
 
     def game(self, how="well"):
-        g = shell.Game(self.dock, self.dock.console, "core", "x.nes", "p", "X")
+        g = shell.Game(self.dock, self.dock.local, "core", "x.nes", "p", "X")
         g.tmp = WORK
-        g.pad_mode = lambda mode: None
         g.given = []
         g.give_back = lambda kind, tmp: g.given.append(kind)
         g.proc = subprocess.Popen([sys.executable, "-c", PLAYER, how], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -110,9 +109,6 @@ class PowerTest(unittest.TestCase):
         self.assertFalse(self.dock.bridge("power", ["", "format"]))
         self.assertTrue(self.dock.bridge("power", ["", "screen"]))
         self.assertTrue(power.until(lambda: "Suspend b false" in self.said(), 3))
-        self.dock.console = type("Portable", (), {"local": False})()       # Diffusion: not from there
-        self.assertEqual(set(json.loads(self.dock.bridge("powerOptions", [])).values()), {False})
-        self.assertFalse(self.dock.bridge("power", ["", "off"]))
 
     def test_asleep_with_a_game_then_awake(self):
         g = self.game()
@@ -167,9 +163,7 @@ class PowerTest(unittest.TestCase):
             srv.shutdown()
 
     def test_the_service_stopped_leaves(self):
-        (WORK / "key").write_text("a3" * 32)
-        p = subprocess.Popen([sys.executable, str(ROOT / "dock/maos-dock.py"), "--key-file", str(WORK / "key"), "--link", "127.0.0.1:18599",
-                              "--page", "18598"], stdout=subprocess.PIPE, text=True)
+        p = subprocess.Popen([sys.executable, str(ROOT / "dock/maos-dock.py"), "--page", "18598"], stdout=subprocess.PIPE, text=True)
         for line in p.stdout:
             if line.startswith("page:"):
                 break

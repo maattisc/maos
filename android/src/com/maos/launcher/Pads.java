@@ -75,16 +75,6 @@ final class Pads {
         settle();
     }
 
-    /** The controllers for the Dock: [{id, name, own}]. */
-    static JSONArray list() throws JSONException {
-        JSONArray out = new JSONArray();
-        for (InputDevice d : controllers()) {
-            String id = id(d.getId());
-            out.put(new JSONObject().put("id", id).put("name", d.getName()).put("own", id != null && id.equals(own)));
-        }
-        return out;
-    }
-
     /** What a controller is, the same each time it comes back (Android's
      *  descriptor: its serial number or address, hashed); null: unknown. */
     static String id(int deviceId) {

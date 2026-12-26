@@ -27,6 +27,7 @@
     clearTimeout(timer);
     el.hidden = true;
     M.applyBrightness();
+    M.remoteLeft();
   }
 
   M.isRemoteOpen = function () { return !el.hidden; };

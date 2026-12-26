@@ -164,6 +164,8 @@ la partie continue ensuite sur le Redmi.
 
 **Fini quand :** une soirée à deux, Redmi et DualShock, sans réassocier.
 
+*Fait le 2026-12-26 (associée, reconnexion seule, veille) ; la soirée à deux reste à faire.*
+
 ## Étape 7 : retirer l'ancien
 
 *Dès que l'app « Manette » marche : pas de délai (décidé le 2026-12-25).*
@@ -174,6 +176,8 @@ la partie continue ensuite sur le Redmi.
 - Le mot « Dock » quitte l'interface et la documentation.
 
 C'est un vrai allègement : la partie la plus fragile de maOS s'en va.
+
+*Fait le 2026-12-26 (`docs/DECISIONS.md`).*
 
 ## Étape 8 : la suite
 

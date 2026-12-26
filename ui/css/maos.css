@@ -561,8 +561,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   font-size: calc(14 * var(--dp));
 }
 
-/* On the Dock: above everything, the lock screen included. */
-.docked {
+/* The Manette app (remote.js): above everything, the lock screen included. */
+.remote {
   position: fixed;
   inset: 0;
   z-index: 45;
@@ -576,11 +576,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   text-align: center;
   animation: fade-in 0.6s var(--ease) both;
 }
-.docked[hidden] { display: none; }
-.docked > * { visibility: hidden; opacity: 0; transition: opacity 0.4s var(--ease), visibility 0.4s; }
-.docked.shown > * { visibility: visible; opacity: 1; }
-.docked-title { font-size: 30px; font-weight: 700; }
-.docked .pill-btn { margin-top: 18px; }
+.remote[hidden] { display: none; }
+.remote > * { visibility: hidden; opacity: 0; transition: opacity 0.4s var(--ease), visibility 0.4s; }
+.remote.shown > * { visibility: visible; opacity: 1; }
+.remote-title { font-size: 30px; font-weight: 700; }
+.remote .pill-btn { margin-top: 18px; }
 @keyframes fade-out { to { opacity: 0; } }
 
 /* Lock screen shown on the first tap: time, date and three dots to fill. */

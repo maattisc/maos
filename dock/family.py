@@ -1,6 +1,6 @@
-"""maOS on the Dock: a member's saves, the same on every console (server 30+).
+"""maOS on the Kubb: a member's saves, the same on every console (server 30+).
 
-The rules of the console's FamilySaves.java, on the Dock's own saves (local.py),
+The rules of the console's FamilySaves.java, on the Kubb's own saves (local.py),
 both run against the real server by tools/ci/family-test.py:
  - what was played here is sent, with the version it was made from;
  - what another console made is taken, never over something not sent, nor over

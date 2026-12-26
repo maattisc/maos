@@ -72,7 +72,7 @@ jobs:
         run: node tools/ci/admin-steady.mjs
 
   dock:
-    name: maOS on the Dock, with a made-up console
+    name: maOS on the Kubb
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,33 +83,29 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
-      - name: Lint the Dock's shell (pyflakes errors, bugbear)
-        run: pipx run ruff check --select F,E9,B dock/ tools/dock/console-on-tv.py tools/dock/full-range.py tools/ci/dock-fake-console.py tools/ci/play-test.py tools/ci/dock-saves-test.py tools/ci/dock-pads-test.py tools/ci/dock-players-test.py tools/ci/dock-local-test.py tools/ci/dock-power-test.py tools/ci/dock-alone-harness.py tools/ci/family-probe.py tools/ci/make-test-nes.py tools/cores/
-      - name: No save is ever lost (a console that leaves, cannot read, was played meanwhile)
+      - name: Lint its shell (pyflakes errors, bugbear)
+        run: pipx run ruff check --select F,E9,B dock/ tools/dock/full-range.py tools/ci/play-test.py tools/ci/dock-saves-test.py tools/ci/dock-pads-test.py tools/ci/dock-players-test.py tools/ci/dock-local-test.py tools/ci/dock-power-test.py tools/ci/dock-alone-harness.py tools/ci/family-probe.py tools/ci/make-test-nes.py tools/cores/
+      - name: No save is ever lost (a disk that cannot read, or write)
         run: python3 tools/ci/dock-saves-test.py
-      - name: The Dock as a console of its own, with the real server, and its updates
+      - name: Its games, saves and players with the real server, and its updates
         run: python3 tools/ci/dock-local-test.py
       - name: Asleep, awake, off, and a frozen game
         run: python3 tools/ci/dock-power-test.py
-      - name: The players' order, and pairing a controller with the Dock
+      - name: The players' order, and pairing a controller
         run: python3 tools/ci/dock-pads-test.py
       - name: Several players, the same in every engine
         run: python3 tools/ci/dock-players-test.py
-      - name: The Dock's page, the link, the bridge, the console's storage and controller
-        run: node tools/ci/dock-test.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: SDL2, for the Dock's player
+      - name: SDL2, for its player
         run: sudo apt-get install -y --no-install-recommends libsdl2-2.0-0
-      - name: The Dock alone, in its browser
+      - name: Its page in a browser, a game and an app; the portable's page
         run: node tools/ci/dock-alone-test.mjs
-      - name: The same with the console's real link (android DockLink.java, on the JVM), and a game on the TV
-        run: node tools/ci/dock-test.mjs --console java
       - name: The family's saves on two consoles (android FamilySaves.java, on the JVM), with the real server
         run: python3 tools/ci/family-test.py
-      - name: The Dock's player, with a pinned core and a game made for the test
+      - name: Its player, with a pinned core and a game made for the test
         run: python3 tools/ci/play-test.py
 
   android:
@@ -133,7 +129,7 @@ jobs:
         run: |
           javac -d build-ci/codes android/src/com/maos/launcher/Codes.java tools/ci/CodesAccess.java tools/ci/CodesTest.java
           java -cp build-ci/codes CodesTest server/tests/codes.tsv
-      - name: Who is which player, the same rule as the Dock's
+      - name: Who is which player, the same rule as the Kubb's
         run: |
           javac -d build-ci/seats android/src/com/maos/launcher/Seats.java tools/ci/java/com/maos/launcher/SeatsTest.java
           java -cp build-ci/seats com.maos.launcher.SeatsTest tools/ci/seats.tsv

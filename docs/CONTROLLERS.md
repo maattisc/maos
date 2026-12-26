@@ -4,21 +4,20 @@ maOS works with a physical controller: a DualShock 4 over Bluetooth, the
 GameSir G8 Galileo over USB-C, any standard Android gamepad (Android gives
 them all the same key codes and axes). Shell 0.4.43+, UI 0.9.50+.
 
-## Pairing (Bluetooth), on the Dock
+## Pairing (Bluetooth), on the Kubb
 
 The app **Manettes** on the TV (`ui/js/controllers.js`, UI 0.9.100, Dock
 0.5.8): "Associer une manette" looks for 30 s. DualShock 4: hold **Share +
 PS**; DualSense (DualShock 5): hold **Create + PS**; until the light flashes,
-then choose it in the list. It is paired with the Dock, not with the console;
-pressing PS later reconnects it by itself. "Déconnecter" (Dock
+then choose it in the list. Pressing PS later reconnects it by itself. "Déconnecter" (Dock
 0.5.9+) turns it off, still paired; "Oublier" (two taps) unpairs it.
 
 The app also shows the players in their order, each controller's battery when
 it says it (a DualShock 4 does; the G8 has none), and "Passer joueur 1": a
 controller changes places with the one before. The order is remembered.
 
-The console alone has no such page (since UI 0.9.100): several controllers
-are for the TV, and one plugged in by USB (the G8) needs nothing. A toast says
+The portable console has no such page: several controllers are for the TV, and
+one plugged in by USB (the G8) needs nothing. A toast says
 when one connects. Only external devices count: the Redmi's fingerprint
 sensor also says "joystick" to Android.
 
@@ -31,6 +30,18 @@ driver, so a real DualSense should work too; not tested yet. Its light,
 rumble and touchpad are not used. maOS shows the two Sony pads as "DualShock 4" and "DualSense"
 (they call themselves "Wireless Controller" and "DualSense Wireless
 Controller").
+
+Linked by Bluetooth, a controller shows "Connexion…" until its buttons are read.
+
+## The portable console as a controller (Manette)
+
+The app **Manette** on the Redmi (`RemotePad.java`, `ui/js/remote.js`) makes it a
+standard Bluetooth gamepad of the Kubb: paired once in Manettes, on the TV, then
+it calls the Kubb by itself. Home, short: the TV's; held: it is a console again.
+Its screen is black, not off: Android gives an app no button while it is off. If
+the power button turns it off, Android also takes the role of controller back:
+maOS asks for it again when the screen comes back on, still in Manette (the lock
+screen waits until it is left).
 
 ## Standby (USB controllers)
 
@@ -171,41 +182,30 @@ Part of the GameSir G8 Galileo work and moving around maOS.
 - `android/.../Controllers.java`: connected and paired controllers,
   Bluetooth search, pair, forget (`removeBond`, a hidden Android method).
 - `android/.../GameActivity.java`, `MainActivity.java`: where the input goes.
-- `dock/pads.py`, `dock/bluetooth.py`: the same on the Dock, and the players' order.
+- `dock/pads.py`, `dock/bluetooth.py`: the same on the Kubb, and the players' order.
 - `ui/js/pad.js`, `ui/js/controllers.js` (the app "Manettes").
 
 ## Players
 
-One rule for every game and app, on the console (`Seats.java`) and on the TV
+One rule for every game and app, on the portable console (`Seats.java`) and on the TV
 (`dock/pads.py`, `seated`), checked against the same list (`tools/ci/seats.tsv`):
 
 - A controller is known **by what it is** (its address, Android's descriptor),
-  never by its place in a list. The console tells the Dock which one it is
-  (`maosAppPad`'s first argument, over the link), the Dock says whose it is.
-- **The console's own controller is player 1**, always: the one it wears, on
+  never by its place in a list.
+- **The portable's own controller is player 1** there, always: the one it wears, on
   its USB port (the G8). In a game its seat waits for it, nobody takes it. A
   game started without it goes on as it is when it comes back.
 - Out of a game, the others follow the list (on the TV, the order chosen).
 - **During a game everyone keeps their seat**, even cut or empty: back, it is
   the same player. A newcomer takes the first seat nobody here has.
-- The Dock asks the console who it has (`listPads`) when it links, when one
-  comes or goes, and before a game: never waits for a button to know.
 - A controller that is nobody's (a fifth one, one not said) is ignored: never
   given to player 1.
 - **Games do not manage controllers**: they are always given four, and never
   open or count any. A controller may come at any time; a game that asks for
   the number of players in its own menu takes a late one when it asks again.
 - One that goes lets its buttons go.
-- A new engine on the Dock is one more class in `tools/ci/dock-players-test.py`,
+- A new engine on the Kubb is one more class in `tools/ci/dock-players-test.py`,
   and goes through the same scenes.
-
-## Linked to the Dock
-
-A controller may be linked to the console or to the Dock itself (Bluetooth or
-USB): it does the same. `dock/pads.py` reads the Dock's own in `/dev/input`,
-takes them for maOS alone, and sends the events above. Players: the console's
-controllers first, then the Dock's, or as chosen in the app Manettes. Linked by
-Bluetooth, it shows "Connexion…" there until its buttons are read.
 
 ## Writing
 

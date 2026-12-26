@@ -6,11 +6,11 @@
 
 libretro rebuilds its cores every night at the same address, so maOS keeps
 its own copy: a GitHub release "cores-<date>" of this repository, with each
-core for the console (arm64-v8a, armeabi-v7a) and the Dock (x86_64-linux).
+core for the console (arm64-v8a, armeabi-v7a) and the Kubb (x86_64-linux).
 All three are built from the same commit the same night: this script reads
 the version each one carries and refuses a core whose builds disagree.
 It writes tools/cores/cores.json, which both shells follow (the console
-copies it into its APK). docs/DOCKED.md, rule 3.
+copies it into its APK). docs/EMULATORS.md.
 """
 import datetime
 import hashlib

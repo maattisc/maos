@@ -1,15 +1,10 @@
-"""maOS on the Dock: a GameCube game on the TV, in Dolphin (docs/DOCKED.md, "GameCube").
+"""maOS on the Kubb: a GameCube game on the TV, in Dolphin (docs/KUBB.md, "GameCube").
 
-The console has the game, installed from the Bibliothèque like any other, and
-its saves. A disc is up to 1.4 GB and the link gives 4 MB/s: the Dock keeps a
-copy after the first time (COPIES), for as long as the console has the game.
-The memory card is the profile's save on the console ("<game>.srm", a zip of
-its .gci files): it comes at the start, and goes back each time the game
-writes on it. Every
-controller comes to Dolphin by a named pipe (its "Pipe" input), the console's
-and the Dock's own (pads.py) alike: the buttons as for the other games, and the
-sticks and triggers as far as they are pushed (maosAppAxes). Home is the TV's
-pause menu: Dolphin is stopped where it is and its window put away
+The memory card is the profile's save ("<game>.srm", a zip of its .gci files):
+it is put in Dolphin at the start, and saved each time the game writes on it.
+Every controller comes to Dolphin by a named pipe (its "Pipe" input), from
+pads.py: the buttons as for the other games, and the sticks and triggers as far
+as they are pushed (maosAppAxes). Home is the TV's pause menu: Dolphin is stopped where it is and its window put away
 (xwindow.py), as it has no way to be told so from outside.
 """
 import hashlib
@@ -31,8 +26,7 @@ import xwindow
 DOLPHIN = "/usr/games/dolphin-emu"               # Debian's place, not in a service's PATH
 PADS = 4
 USER = pathlib.Path.home() / ".local/share/maos-dolphin"        # Dolphin's own folder, apart from any other Dolphin
-OUT = USER / "card.json"                         # whose memory card is in Dolphin, and what the console has of it
-COPIES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock/games"
+OUT = USER / "card.json"                         # whose memory card is in Dolphin, and as it was last saved
 CARD = re.compile(r"^(EUR|USA|JAP)/[^/\\\x00-\x1f]+\.gci$")
 # By place, as on a DualShock: Cross accelerates, Square brakes.
 BUTTONS = {"south": "A", "west": "B", "east": "X", "north": "Y", "r1": "Z", "start": "START",
@@ -65,12 +59,12 @@ D-Pad/Left = `Button D_LEFT`
 D-Pad/Right = `Button D_RIGHT`
 """
 def axis(v):
-    """-100..100, as the console says it, to the pipe's 0..1 (0.5: the middle)."""
+    """-100..100, as pads.py says it, to the pipe's 0..1 (0.5: the middle)."""
     return f"{0.5 + max(-100, min(100, int(v))) / 200:.3f}"
 
 
 def pack(card):
-    """A memory card {name: bytes} as the console's save."""
+    """A memory card {name: bytes} as a save."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for name in sorted(card):
@@ -115,44 +109,28 @@ def aside(card, rom, profile):
     print("game: dolphin: a damaged memory card, put aside", flush=True)
 
 
-def recover(console, own=None):
-    """This shell stopped during a game: what the game wrote last was not sent.
-    own: the Dock's own console, for a game of its own."""
+def recover(local):
+    """This shell stopped during a game: what the game wrote last was not saved."""
     try:
         out = json.loads(OUT.read_text())
-        if out.get("own"):
-            if own is None:
-                return                           # kept in Dolphin until it is asked with it
-            console = own
         card = cards()
         if card and look(card) != out["look"] and not whole(card):
             aside(card, out["rom"], out["profile"])
         elif card and look(card) != out["look"]:
-            saves.give(console, "srm", "dolphin", out["rom"], out["profile"], pack(card), out["base"])
+            saves.give(local, "srm", "dolphin", out["rom"], out["profile"], pack(card))
             print("game: dolphin: the save of a game cut short is found again", flush=True)
         OUT.unlink()
     except FileNotFoundError:
         pass
 
 
-def tidy(files):
-    """The copies of games the console no longer has go."""
-    for f in COPIES.glob("*"):
-        if f.name.removesuffix(".part") not in files:
-            f.unlink()
-            print("game: dolphin: a copy is gone, as its game on the console", flush=True)
-
-
 class Dolphin:
     """The same face as maos-dock's Game: playing, pad, axes, pause, stop, menu."""
 
-    def __init__(self, dock, console, rom, profile, name):
-        self.dock, self.console, self.rom, self.profile = dock, console, rom, profile
+    def __init__(self, dock, local, rom, profile, name):
+        self.dock, self.local, self.rom, self.profile = dock, local, rom, profile
         self.name = name
-        self.game = COPIES / rom
-        self.stopping = False
-        self.card = {}                           # the memory card as last given to the console (or kept)
-        self.base = ""                           # the console's own save, by its mark
+        self.card = {}                           # the memory card as last saved
         self.user = USER
         self.fds = {}
         self.down = {}                           # per player: the buttons held, by maOS's names
@@ -182,50 +160,11 @@ class Dolphin:
         (self.user / "Config/GCPadNew.ini").write_text(ini)
         return [6] * PADS                        # one in every port, always: who plays is maOS's to say (pads.py)
 
-    def copy(self):
-        """The game here, from the console the first time; what came already is kept."""
-        if self.console.local:                   # it is here
-            self.game = self.console.rom(self.rom)
-            return
-        def piece(offset):
-            got = self.console.piece("rom", "dolphin", self.rom, self.profile, offset)
-            if got is None:
-                raise FileNotFoundError(self.rom)
-            return got
-        COPIES.mkdir(parents=True, exist_ok=True)
-        first, size = piece(0)                   # the disc's own checksums are in it: enough to tell two games apart
-        part = self.game.with_name(self.rom + ".part")
-        for f in (self.game, part):
-            if f.is_file():
-                with open(f, "rb") as h:
-                    if h.read(len(first)) != first or (f == self.game and f.stat().st_size != size):
-                        f.unlink()
-        if self.game.is_file():
-            return
-        if shutil.disk_usage(COPIES).free < size + (1 << 30):
-            raise OSError("no room for the copy")
-        with open(part, "ab") as h:
-            at, told = h.tell(), -1
-            while at < size and not self.stopping:
-                data = first if at == 0 else piece(at)[0]
-                if not data:
-                    raise OSError("the console stopped giving the game")
-                h.write(data)
-                at += len(data)
-                if 100 * at // size != told:
-                    told = 100 * at // size
-                    self.tell("loading", progress=told, copy=True)
-        if at == size:
-            os.replace(part, self.game)
-
     def insert_card(self):
-        """The profile's memory card, from the console, in place of the last one."""
-        recover(None, getattr(self.dock, "local", None))    # kept first, then given (or not) by the one rule
-        if not self.console.local:
-            saves.settle(self.console)
-        got = self.console.read("srm", "dolphin", self.rom, self.profile)
+        """The profile's memory card, in place of the last one."""
+        recover(self.local)
+        got = self.local.read("srm", "dolphin", self.rom, self.profile)
         self.card = unpack(got[0]) if got else {}
-        self.base = saves.mark(got[0]) if got else ""
         shutil.rmtree(self.user / "GC", ignore_errors=True)
         for name, data in self.card.items():
             region, file = name.split("/")
@@ -234,11 +173,10 @@ class Dolphin:
         self.note()
 
     def note(self):
-        saves.write(OUT, json.dumps({"own": self.console.local, "rom": self.rom, "profile": self.profile, "base": self.base,
-                                     "look": look(self.card)}).encode())
+        saves.write(OUT, json.dumps({"rom": self.rom, "profile": self.profile, "look": look(self.card)}).encode())
 
     def save(self):
-        """What the game wrote, to the console; kept here until it is there to take it."""
+        """What the game wrote."""
         with self.saving:
             card = cards()
             if not card or card == self.card:
@@ -247,9 +185,7 @@ class Dolphin:
                 if self.proc.poll() is not None:     # else it is still being written
                     aside(card, self.rom, self.profile)
                 return
-            data = pack(card)
-            if saves.give(self.console, "srm", "dolphin", self.rom, self.profile, data, self.base):
-                self.base = saves.mark(data)
+            saves.give(self.local, "srm", "dolphin", self.rom, self.profile, pack(card))
             self.card = card
             self.note()
 
@@ -276,12 +212,10 @@ class Dolphin:
     def run(self):
         try:
             self.tell("loading", progress=0)
-            self.copy()
-            if self.stopping:
-                return self.tell("ended")
+            game = self.local.rom(self.rom)
             self.insert_card()
             kinds = self.setup()
-            args = [DOLPHIN, "-b", "-u", str(self.user), "-e", str(self.game), "-v", "Vulkan"]
+            args = [DOLPHIN, "-b", "-u", str(self.user), "-e", str(game), "-v", "Vulkan"]
             for k, v in (("Dolphin.Analytics.PermissionAsked", True), ("Dolphin.Analytics.Enabled", False),
                          ("Dolphin.Display.Fullscreen", True), ("Dolphin.Interface.ConfirmStop", False),
                          ("Dolphin.Input.BackgroundInput", True),
@@ -293,7 +227,6 @@ class Dolphin:
             env = dict(os.environ, QT_QPA_PLATFORM="xcb", DISPLAY=os.environ.get("DISPLAY", ":0"))
             self.proc = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL,
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            self.pad_mode("game")
             self.tell("playing")
             threading.Thread(target=self.watch, daemon=True).start()
             self.proc.wait()
@@ -311,17 +244,9 @@ class Dolphin:
             for fd in self.fds.values():
                 os.close(fd)
             self.fds = {}
-            self.pad_mode("")
 
     def playing(self):
         return self.state == "playing"
-
-    def pad_mode(self, mode):
-        try:
-            if self.console:
-                self.console.send({"t": "pad", "mode": mode})
-        except OSError:
-            pass
 
     def write(self, player, line):
         """One line to a controller's pipe; Dolphin not reading (yet): dropped."""
@@ -340,7 +265,7 @@ class Dolphin:
         if not isinstance(player, int) or button not in BUTTONS:
             return
         with self.lock:
-            # The console says the left stick as the cross too: only a real cross goes.
+            # The left stick is said as the cross too: only a real cross goes.
             if button in CROSS and pressed and self.sticks.get(player):
                 return
             down = self.down.setdefault(player, set())
@@ -372,9 +297,7 @@ class Dolphin:
         return self.windows
 
     def pause(self):
-        """Home: as on the console, the game still behind the menu (its picture)."""
-        if self.state == "loading":
-            self.stopping = self.proc is None    # Home during the copy: it goes on from there next time
+        """Home: the game still behind the menu (its picture)."""
         with self.turn:
             if self.state != "playing":
                 return
@@ -392,7 +315,6 @@ class Dolphin:
                 self.proc.send_signal(signal.SIGCONT)
                 return
             self.frames += 1
-            self.pad_mode("")                    # the menu's words, to the page
             self.tell("paused", has_state=False, frame=f"/dock/game-frame?{self.frames}" if self.frame else "")
 
     def resume(self):
@@ -402,7 +324,6 @@ class Dolphin:
             self.frame = None
             self.window().show()
             self.proc.send_signal(signal.SIGCONT)
-            self.pad_mode("game")
             self.tell("playing")
 
     def menu(self, action):
@@ -415,28 +336,6 @@ class Dolphin:
         else:
             return False
         return True
-
-    def left(self):
-        """The console left: the Dock's own controllers go on, and the menu went with its page."""
-        self.resume()
-        self.neutral()
-
-    def back(self, console):
-        """The console is there again: its buttons to the game, and to it what was kept."""
-        self.console = console
-        threading.Thread(target=self.again, daemon=True).start()
-        if self.playing():
-            self.pad_mode("game")
-
-    def again(self):
-        with self.saving:
-            try:
-                saves.settle(self.console)
-                got = self.console.read("srm", "dolphin", self.rom, self.profile)
-                self.base = saves.mark(got[0]) if got else ""
-                self.note()
-            except (OSError, ValueError) as e:
-                print(f"game: dolphin: save: {e}", flush=True)
 
     def stop(self):
         threading.Thread(target=self.end, daemon=True).start()

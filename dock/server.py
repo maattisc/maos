@@ -1,5 +1,5 @@
-"""maOS on the Dock: the family's server (server/maos-server.py), for the
-Dock's own console (local.py); as Backup.java and ServerLibrary.java do for
+"""maOS on the Kubb: the family's server (server/maos-server.py), for the
+Kubb (local.py); as Backup.java and ServerLibrary.java do for
 the portable one.
 
 Linked from the TV, which has no camera: the server's address is typed once,

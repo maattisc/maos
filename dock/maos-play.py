@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""maOS on the Dock: the player (docs/DOCKED.md, "Games on the Dock").
+"""maOS on the Kubb: the games' player (docs/KUBB.md, "Games").
 
-The Dock's own small libretro frontend, the counterpart of LibretroDroid on
-the console: the same pinned cores (tools/cores/cores.json, x86-64 builds),
+Its own small libretro frontend, the counterpart of LibretroDroid on the
+portable console: the same pinned cores (tools/cores/cores.json, x86-64 builds),
 the same saves (the game's SRAM as .srm, the pause menu's state as .state,
-byte for byte the console's), the same buttons. Python 3 standard library
+byte for byte the same), the same buttons. Python 3 standard library
 and the system's SDL2 (libsdl2-2.0-0), through ctypes; software video only.
 
   python3 dock/maos-play.py --core fceumm_libretro.so --game game.nes \\
       [--save game.srm] [--state game.state] [--window] [--frames N --shot out.ppm]
 
-The Dock's shell (maos-dock.py) starts it and talks to it, one line each:
-  in:   pad <player 0-3> <button> <1|0>   the console's controller (AppPad's names)
-        pause | resume                    the pause menu (maOS's, in the Dock's page)
+The shell (maos-dock.py) starts it and talks to it, one line each:
+  in:   pad <player 0-3> <button> <1|0>   a controller's (AppPad's names)
+        pause | resume                    the pause menu (maOS's page)
         save-state | load-state           --state
         save                              the SRAM to --save now
-        hide | show                       the window (the Dock's page in front)
+        hide | show                       the window (maOS's page in front)
         frame <path>                      the picture now, as BMP (behind the pause menu)
         quit                              the SRAM saved, then gone
   out:  ready <width>x<height> <fps>
         saved | state-saved | state-loaded | state-missing
         pause                             asked from the keyboard (Escape)
         quit
-The Dock's keyboard also plays (player 0). Controllers never reach it by
+The Kubb's keyboard also plays (player 0). Controllers never reach it by
 themselves: who is which player is maOS's to say (pads.py).
 """
 import argparse
@@ -62,7 +62,7 @@ ID_JOYPAD_MASK = 256
 MEMORY_SAVE_RAM = 0
 
 # The console's buttons (AppPad, Pads.appButton) to libretro's, by position
-# as on the console (Pads.retroKey): the bottom one is B, the right one A.
+# as on the portable one (Pads.retroKey): the bottom one is B, the right one A.
 BUTTONS = {"south": 0, "west": 1, "select": 2, "start": 3, "up": 4, "down": 5, "left": 6, "right": 7,
            "east": 8, "north": 9, "l1": 10, "r1": 11, "l2": 12, "r2": 13, "l3": 14, "r3": 15}
 
@@ -276,7 +276,7 @@ class Player:
         else:
             self.held[player] &= ~(1 << bit)
 
-    # Saves: the console's own files (rule 3: one place, and it is the console).
+    # Saves: the files this was given.
     def save(self):
         if not self.a.save:
             return False
@@ -317,7 +317,7 @@ class Player:
         self.core.retro_unserialize.restype = c_bool
         return bool(self.core.retro_unserialize(body, c_size_t(len(body))))
 
-    # The Dock's shell, on standard input.
+    # The shell, on standard input.
     def read_commands(self):
         for line in sys.stdin:
             self.commands.put(line.split())
@@ -343,7 +343,7 @@ class Player:
             say("saved" if self.save() else "no-save")
         elif w[0] == "frame" and len(w) == 2:
             say("frame" if self.frame and self.bmp(w[1]) else "no-frame")
-        elif w[0] == "hide" and self.window:              # the Dock's page in front (its pause menu)
+        elif w[0] == "hide" and self.window:              # maOS's page in front (its pause menu)
             self.sdl.SDL_HideWindow(self.window)
         elif w[0] == "show" and self.window:
             self.sdl.SDL_ShowWindow(self.window)
@@ -414,14 +414,14 @@ class Player:
             frames += 1
             if a.frames and frames >= a.frames:
                 break
-            # The SRAM written now and then while it changes (the console gets it back at the end too).
+            # The SRAM written now and then while it changes (and at the end).
             if a.save and time.monotonic() - last_save > 30:
                 last_save = time.monotonic()
                 now = self.sram()
                 if now is not None and now != sram:
                     sram = now
                     if self.save():
-                        say("saved")                       # the Dock gives it back to the console
+                        say("saved")                       # the shell keeps it
             # Paced by the clock, and the sound never far behind.
             next_at += step
             wait = next_at - time.perf_counter()

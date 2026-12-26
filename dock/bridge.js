@@ -1,8 +1,7 @@
-// maOS on the Dock: the bridge the interface expects (window.MaOS), given by
-// the Dock's shell (dock/maos-dock.py, docs/DOCKED.md). Loaded before the
+// maOS on the Kubb: the bridge the interface expects (window.MaOS), given by
+// its shell (dock/maos-dock.py, docs/KUBB.md). Loaded before the
 // interface's own scripts. Each method is a synchronous request to the shell,
-// as Android's bridge is synchronous; the shell answers it, or asks the
-// console. The shell's events come by one stream and call the page's
+// as Android's bridge is synchronous. The shell's events come by one stream and call the page's
 // window.maos... functions, as Android's shell does.
 (function () {
   'use strict';
@@ -35,7 +34,7 @@
     bridge[m] = function () { return call(m, Array.prototype.slice.call(arguments)); };
   });
   window.MaOS = bridge;
-  // An app carried in its package: its own origin, as on the console
+  // An app carried in its package: its own origin, as on the portable console
   // (https://<id>.apps.maos.invalid/), here http://<id>.apps.localhost:<port>/
   // (Chromium keeps *.localhost on this machine); the shell serves it there.
   window.maosAppOrigin = function (id) { return 'http://' + id + '.apps.localhost:' + location.port; };
@@ -44,7 +43,7 @@
   events.onmessage = function (e) {
     var d;
     try { d = JSON.parse(e.data); } catch (err) { return; }
-    if (d.name === '__reload') { location.reload(); return; }   // the console came, left, or changed
+    if (d.name === '__reload') { location.reload(); return; }   // a new interface, or new data
     var f = window[d.name];
     if (typeof f === 'function') f.apply(null, d.args || []);
   };

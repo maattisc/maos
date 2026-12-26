@@ -1,7 +1,7 @@
-// controllers.js: the Manettes app, on the Dock only (a system app, like the
+// controllers.js: the Manettes app, on the Kubb only (a system app, like the
 // Bibliothèque): who is player 1, 2, 3, 4, each controller's battery when it
-// says it, and pairing one with the Dock (dock/pads.py, dock/bluetooth.py).
-// On the console alone there is none of it: a controller plugged in is there.
+// says it, and pairing one (dock/pads.py, dock/bluetooth.py).
+// On the portable console there is none of it: a controller plugged in is there.
 
 (function () {
   'use strict';
@@ -19,11 +19,10 @@
     try { return JSON.parse(bridge.listControllers()) || {}; } catch (e) { return {}; }
   }
 
-  function player(p, i, all) {
-    var about = (p.where === 'console' ? 'Sur la console' : 'Sur le Dock') +
-      (p.battery === undefined ? '' : ' · ' + (p.charging ? 'En charge ' : 'Batterie ') + p.battery + ' %');
-    return '<div class="row"><span class="save-info">' + M.esc(padName(p.name)) + '<small>' + about + '</small></span>' +
-      (i && !all[i - 1].own ? '<button class="pill-btn row-btn" data-action="up" data-player="' + M.esc(p.id) + '">Passer joueur ' + i + '</button>' : '') +
+  function player(p, i) {
+    var about = p.battery === undefined ? '' : '<small>' + (p.charging ? 'En charge ' : 'Batterie ') + p.battery + ' %</small>';
+    return '<div class="row"><span class="save-info">' + M.esc(padName(p.name)) + about + '</span>' +
+      (i ? '<button class="pill-btn row-btn" data-action="up" data-player="' + M.esc(p.id) + '">Passer joueur ' + i + '</button>' : '') +
       (p.player ? '<span class="row-value">Joueur ' + p.player + '</span>' : '') + '</div>';
   }
 
@@ -32,7 +31,7 @@
     var players = c.players || [], paired = c.paired || [], found = c.found || [];
     content.innerHTML = '<h2 class="section-title">Joueurs</h2>' +
       (players.map(player).join('') || '<div class="row"><span class="row-value">Aucune manette connectée</span></div>') +
-      '<h2 class="section-title section-gap">Bluetooth du Dock</h2>' +
+      '<h2 class="section-title section-gap">Bluetooth</h2>' +
       (paired.map(function (p) {
         return '<div class="row"><span>' + M.esc(padName(p.name)) + '</span>' +
           (p.connected && p.ready === false ? '<span class="row-value">Connexion…</span>' : '') +
@@ -73,7 +72,7 @@
       if (!bridge.pairController(window.maosKey, row.getAttribute('data-address'))) failed('L\'association n\'a pas marché : réessayer');
       render();
     },
-    // Off, but still paired (Dock 0.5.9+).
+    // Off, but still paired.
     disconnect: function (btn) {
       if (!bridge.disconnectController(window.maosKey, btn.getAttribute('data-address'))) { failed('La manette ne répond pas'); render(); return; }
       M.sfx.back();

@@ -4,6 +4,21 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-26 — Diffusion and the link to the Dock are gone
+
+**Decided** (UI 0.9.115, shell 0.4.96, Dock 0.7.0; step 7 of
+`docs/PLAN-DEUX-CONSOLES.md`): the two consoles share the family's server and
+nothing else. Removed: the portable's own Wi-Fi network, the link and its key, the
+interface and the games sent over it, Miracast, "Jouable sur Dock". This ends
+"maOS on the Dock" and "The whole console on the TV".
+- Each console shows only what it can run: a GameCube game is neither on the
+  Redmi's home nor offered to it.
+- The word "Dock" leaves the interface. It stays in names that updates depend on:
+  the folder `dock/`, the releases `dock-v…`, the service `maos-dock`.
+- Manette comes back after the screen went off: Android takes the role of
+  controller from an app that is not in front, so maOS asks for it again, and the
+  lock screen waits until Manette is left.
+
 ## 2026-12-25 — The Redmi is a Bluetooth controller of the Kubb
 
 **Decided** (shell 0.4.94, UI 0.9.113, Dock 0.6.4): a "Manette" app on the Redmi
