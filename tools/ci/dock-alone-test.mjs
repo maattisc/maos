@@ -132,7 +132,7 @@ try {
   await hand.addInitScript(() => {
     window.calls = [];
     const answers = { getPlace: 'hand', getBattery: '{"level":80,"charging":true}', listApps: '[]', getConfig: '', getUpdateStatus: '{}',
-      listGames: '[{"id":"disque","name":"Disque","platform":"gc","rom":"disque.rvz"},{"id":"essai","name":"Essai","platform":"nes","rom":"essai.nes"}]',
+      listGames: '[{"file":"disque.rvz","size":9,"images":[]},{"file":"essai.nes","size":9,"images":[]}]',
       powerOptions: '{"screen":true,"reboot":true,"off":true}', startRemotePad: true };
     window.MaOS = new Proxy({}, { get: (t, name) => (...args) => {
       window.calls.push([name].concat(args));
