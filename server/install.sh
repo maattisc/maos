@@ -12,8 +12,8 @@
 # See server/README.md, "Install on a server alone".
 #
 # Then, for each console: sudo maos-server add <console>, and the console
-# plugged in: tools/link-server.sh (Linux, macOS) or tools/link-server.ps1
-# (Windows), or by its QR code (the web page: Consoles › Ajouter une console).
+# plugged in: tools/link-server.ps1 (Windows), or by its QR code (the web
+# page: Consoles › Ajouter une console).
 set -eu
 
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 1; }

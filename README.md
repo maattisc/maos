@@ -5,8 +5,8 @@ crDroid 13.1, Android 17): turn the phone on and maOS shows up full screen, with
 Switch-like menu, very rounded and soft, and the apps you choose. You publish
 new versions whenever you want; consoles download them by themselves.
 
-**Install it on a phone:** open https://maattisc.github.io/maos/ in Chrome or
-Edge on a computer, and follow the steps (no account, nothing to install).
+**Install it on the phone:** open https://maattisc.github.io/maos/admin/ in Chrome
+or Edge on a computer, and follow the steps.
 
 **maOS Serveur** (optional): a household's own server keeps every console's
 saves, shares the family's games, and is managed from a phone (a page signed
@@ -33,7 +33,7 @@ set up by cable, `docs/CRDROID.md`) and one on the TV (a Kubb mini PC,
 | `tools/pack-app.ps1` | Makes a custom app package (.mapp): a web app's name, address, colours, drawing |
 | `tools/push.ps1` | Sends game and app packages and the console's config.json to the console |
 | `tools/fetch-libs.ps1` | Downloads the libraries the shell builds with (LibretroDroid) |
-| `tools/link-server.sh` | Links the plugged-in console to the household's server from Linux or macOS (`.ps1`: Windows) |
+| `tools/link-server.ps1` | Links the plugged-in console to the household's server, by cable |
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `tools/kernel/`   | The family console's kernel: crDroid's, plus a switch for the USB port's power (docs/CRDROID.md) |
@@ -41,8 +41,7 @@ set up by cable, `docs/CRDROID.md`) and one on the TV (a Kubb mini PC,
 | `tools/cores/`    | The emulators maOS pins: their list (`cores.json`) and `pin-cores.py`, run by the "Pin the cores" workflow |
 | `tools/wifi/`     | The Magisk module that stops crDroid's constant Wi-Fi scans (docs/CRDROID.md) |
 | `server/admin.html`, `server/admin/js/` | maOS Admin: the server's page, and by cable (WebUSB) at https://maattisc.github.io/maos/admin/: install maOS, games, packs |
-| `installer/`      | `qr.html` (install from a reset phone's welcome screen); the old installer now points to maOS Admin |
-| `site/`           | The showcase page (the console in 3D), published with the installer by `.github/workflows/installer.yml` |
+| `installer/`      | `qr.html`: install from a reset phone's welcome screen (published by `.github/workflows/installer.yml`) |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
 | `docs/MPACK.md`   | Packs and codes, and maOS Admin (design, not built yet)      |
 | `docs/MEMBERS.md` | Family members, unlocks, protected apps (design, not built yet) |

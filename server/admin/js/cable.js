@@ -6,8 +6,7 @@
 //   - send games, apps and packs (.mgame, .mapp, .mpack, or a game file);
 //   - make a pack, its code shown once (mpack.js), sent or saved;
 //   - link the console to a maOS server (its address and the console's key).
-//   - install maOS on a phone, repair it, or remove it (install.js: the
-//     installer's steps, docs/INSTALLER.md).
+//   - install maOS on a phone, repair it, or remove it (install.js).
 
 import { AdbDevice } from './adb.js';
 import { makePack, readPackage } from './mpack.js';
@@ -98,7 +97,6 @@ function render() {
         : '<p>Le téléphone devient une console de jeux.</p>' +
           '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-retro" checked><span><b>Les jeux d\'avant</b> (NES, Game Boy, Super Nintendo, Mega Drive, DS…)</span></label>' +
           '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-free" checked><span><b>Des jeux gratuits</b> à télécharger depuis la console</span></label>' +
-          '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-cast" checked><span><b>La télé</b> : afficher la console sur la télévision</span></label>' +
           '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-kiosk" checked><span><b>Mode console</b> : le téléphone ne montre que maOS (conseillé)</span></label>' +
           '<button class="primary wide" id="install" style="margin-top:12px">Installer maOS</button>') + '</div>' +
       (problem ? '' : '<p class="muted">Le serveur de la famille se relie après, avec un QR code.</p>');
@@ -135,11 +133,11 @@ function render() {
     const problem = installProblem(phone, kiosk);
     if (problem) return toast(problem, true);
     runSteps('Installation de maOS', installSteps(env({ kiosk, server: null,
-      modules: { retro: v('opt-retro').checked, freeGames: v('opt-free').checked, cast: v('opt-cast').checked } })),
+      modules: { retro: v('opt-retro').checked, freeGames: v('opt-free').checked } })),
     'C\'est prêt : la console démarre.');
   });
   on('repair', () => runSteps('Réparation de maOS', installSteps(env({ kiosk: phone.owner, server: null,
-    modules: (phone.config && phone.config.modules) || { retro: true, freeGames: true, cast: true } })), 'maOS est comme neuf.'));
+    modules: (phone.config && phone.config.modules) || { retro: true, freeGames: true } })), 'maOS est comme neuf.'));
   on('remove', showRemove);
 }
 

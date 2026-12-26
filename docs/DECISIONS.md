@@ -4,6 +4,14 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-26 — What served other homes is gone
+
+**Decided**: maOS is one household's. Removed: the showcase site (its address now
+opens maOS Admin by cable), the old installer's page and design, the list of
+Xiaomi's own apps to bring back when maOS is removed (the console is on crDroid),
+the Linux way to link a console. Kept: all that sets up the Redmi, the Kubb and
+the server again.
+
 ## 2026-12-26 — Diffusion and the link to the Dock are gone
 
 **Decided** (UI 0.9.115, shell 0.4.96, Dock 0.7.0; step 7 of

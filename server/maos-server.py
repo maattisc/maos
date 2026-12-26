@@ -2830,7 +2830,7 @@ def cmd_add(args):
         key = add_console(args.console)
     except ValueError as e:
         sys.exit(str(e))
-    print("Console %s added. Its key (shown once, for tools/link-server.sh or .ps1):" % args.console)
+    print("Console %s added. Its key (shown once, for tools/link-server.ps1):" % args.console)
     print(key)
 
 

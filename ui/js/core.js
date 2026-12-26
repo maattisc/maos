@@ -501,9 +501,9 @@
   // ------------------------------------------------------------ Catalog ----
   // What this console offers comes from three places:
   //   - js/apps.js: maOS's own apps and the free games of the Bibliothèque;
-  //   - the console's config (/sdcard/maOS/config.json, written by the maOS
-  //     installer, see docs/INSTALLER.md): modules on or off, personal apps
-  //     (a web address), names of personal games;
+  //   - the console's config (/sdcard/maOS/config.json, written by maOS
+  //     Admin by cable): modules on or off, personal apps (a web address),
+  //     names of personal games;
   //   - the automatic library: every game file in /sdcard/maOS/roms
   //     (shell 0.4.22+), its platform from its extension.
   // Like on the Switch, apps are installed for the whole console: every

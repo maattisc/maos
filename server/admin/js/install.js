@@ -1,12 +1,9 @@
 // install.js: installing, repairing and removing maOS by cable, for maOS
-// Admin (docs/MPACK.md, step 4c-2). The installer's steps (installer/
-// installer.js, docs/INSTALLER.md), without its page: each step is
+// Admin (docs/MPACK.md, step 4c-2). Each step is
 // [label, async fn], run by the page that shows them. Like build.ps1
 // -Install -Kiosk: maOS installed, home screen, permissions, settings put
 // back at every start, root kept (on a phone that has Magisk), device owner
 // (the phone shows only maOS), maybe linked to the family's server.
-
-import { BLOAT } from './brands.js';
 
 export const PKG = 'com.maos.launcher';
 const RETROARCH = 'com.retroarch.aarch64';
@@ -69,7 +66,7 @@ function installError(out) {
 /**
  * The install's steps (also "Réparer": the same over an installed maOS,
  * nothing is lost). env: {sh, push, phone (cable.js's state + readForInstall),
- * kiosk, modules ({retro, freeGames, cast}), server ({url, key} or null),
+ * kiosk, modules ({retro, freeGames}), server ({url, key} or null),
  * apk (where maos.apk is), keeper (where maos-root.sh is), ask (a message
  * for the person, or '')}.
  */
@@ -152,8 +149,7 @@ export function installSteps(env) {
 // maOS installed and maOS itself go. keep: games, saves and settings kept in
 // /sdcard/maOS for a later maOS.
 export function removeSteps(env, keep) {
-  const { sh, phone } = env;
-  const restore = BLOAT[phone.brand];
+  const { sh } = env;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   return [
     ['La console se met de côté', async () => {
@@ -164,7 +160,6 @@ export function removeSteps(env, keep) {
       await sh(`dpm remove-active-admin ${PKG}/.AdminReceiver >/dev/null 2>&1; true`);
       await sh(['pm unhide com.miui.home >/dev/null 2>&1', 'settings put system accelerometer_rotation 1',
         'settings put system user_rotation 0', 'wm set-fix-to-user-rotation default 2>/dev/null', 'true'].join('; '));
-      if (restore) await sh(restore.map((p) => `cmd package install-existing ${p} >/dev/null 2>&1`).join('; ') + '; true');
     }],
     ['Retrait de maOS', async () => {
       await sh(`pm uninstall ${RETROARCH} >/dev/null 2>&1; true`);

@@ -95,18 +95,9 @@ The database lists are downloaded once into `/var/lib/maos-server/cache`.
 Not recognised (a homebrew, a hack): `--title` (the exact No-Intro title, for
 the pictures) and `--name`. Files can sit anywhere, a home folder too.
 
-**Linking a console** needs the console plugged in over USB to a computer
-with adb (the server itself works too):
-
-```sh
-sh tools/link-server.sh https://saves.example.org      # asks for the key
-sudo maos-server add salon | tail -n 1 | sh tools/link-server.sh https://saves.example.org
-                                                       # on the server, the console plugged into it: the key is never shown
-sh tools/link-server.sh --forget
-```
-
-On Windows without the app: `tools/link-server.ps1 -Url https://saves.example.org`
-(`-Forget` unlinks). Paramètres › Serveur (admin) on the console shows the
+**Linking a console**: by its QR code (maOS Admin: Consoles › Ajouter une
+console), or by cable from Windows: `tools/link-server.ps1 -Url
+https://saves.example.org` (`-Forget` unlinks). Paramètres › Serveur (admin) on the console shows the
 server, its name and the last backup.
 
 The owner API takes a bare game too, for a script through the
