@@ -520,7 +520,7 @@ public class MainActivity extends Activity {
         if (fromGame) {                    // back from a game: did its emulator crash?
             fromGame = false;
             CrashLog.collectNative(this);
-            backup.backupAsync();          // its saves to the server, if linked
+            backup.afterGameAsync();       // its saves to the server, if linked
             SystemSetup.gameProfile(false);  // clocks and GPU back to normal
             idleAgain();
         }

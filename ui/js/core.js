@@ -429,6 +429,32 @@
   };
   M.hideToast = function () { clearTimeout(toastTimer); M.$('toast').hidden = true; };
 
+  // ------------------------------------------------------------ Save pill ----
+
+  // At the top, for a moment: "Sauvegarde" and where it is. The console: a
+  // green check; the server: a blue cloud, or a grey one struck out while the
+  // save waits for it. In a game, the shells draw the same one (GameActivity.
+  // showSaved; dock/save-*.png, made from this one by tools/dock/save-pill.mjs).
+  var CLOUD = 'M7 19.5a5 5 0 0 1-.9-9.9 6.3 6.3 0 0 1 12.1 1.3 4.35 4.35 0 0 1-.7 8.6z';
+  var SAVES = {
+    saved: ['Sauvegarde', 'sur la console', '<circle cx="12" cy="12" r="10.5" fill="var(--ok)"/><path d="M7.4 12.4l3.1 3.1 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'],
+    server: ['Sauvegarde', 'sur le serveur', '<path d="' + CLOUD + '" fill="var(--accent)"/>'],
+    waiting: ['Sauvegarde', 'pas encore sur le serveur', '<path d="' + CLOUD + '" fill="var(--text-3)"/><path d="M4 4l16 17" stroke="var(--surface)" stroke-width="5"/><path d="M4 4l16 17" stroke="var(--text-3)" stroke-width="2.2" stroke-linecap="round"/>'],
+    failed: ['Sauvegarde impossible', '', '<circle cx="12" cy="12" r="10.5" fill="var(--danger)"/><path d="M12 6.8v6.4M12 17v.1" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>'],
+  };
+  var saveTimer = null;
+  M.showSave = function (what) {
+    var s = SAVES[what], p = M.$('save-pill');
+    if (!s) return;
+    p.innerHTML = '<span>' + s[0] + '</span><svg viewBox="0 0 24 24" role="img" aria-label="' + s[1] + '">' + s[2] + '</svg>';
+    p.dataset.what = what;
+    p.hidden = true;
+    void p.offsetWidth;                // restart the entrance animation
+    p.hidden = false;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { p.hidden = true; }, what === 'failed' ? 5000 : 2400);
+  };
+
   // ---------------------------------------------------------------- Morph ----
   // The tapped tile (or dock button) becomes the page or app it opens, and the
   // page shrinks back into it when it closes: the browser's view transitions

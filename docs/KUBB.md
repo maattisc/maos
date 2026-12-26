@@ -82,7 +82,7 @@ must be the default). Another resolution than 1920×1080: in `~/dock/mode` (e.g.
   it gives its picture and hides, and the page shows the pause menu, drawn as
   the portable's (`GameActivity.openPause`): a change to one goes to the other
   (`ui/css/maos.css`, "dockgame").
-- **Saves**: the game's own every 30 s while it changes, and at the end; the
+- **Saves**: the game's own within seconds of the player saving (else every 30 s while it changes), and at the end; the
   pause menu's when it is made. Written whole or not at all; one that cannot be
   written is put aside in `~/.local/share/maos-dock/kept`, never erased. One
   that cannot be read is not "no save": the game does not start.

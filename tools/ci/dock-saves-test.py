@@ -157,8 +157,34 @@ class SavesTest(unittest.TestCase):
         self.assertEqual(self.local.saves[what], b"on the TV")
         self.local.full = True
         (tmp / "x.srm").write_bytes(b"later")
-        self.assertFalse(g.give_back("srm", tmp))
+        self.assertIs(g.give_back("srm", tmp), False)
         self.assertEqual(self.kept(), [b"later"])
+
+    def test_a_save_is_confirmed_once_the_console_has_it(self):
+        g = shell.Game(self.dock, self.local, "fceumm", "x.nes", "p-lola", "X")
+        tmp, said = pathlib.Path(tempfile.mkdtemp(dir=HOME)), []
+        g.send, g.state = said.append, "playing"
+        (tmp / "x.srm").write_bytes(b"one")
+        g.heard(["saved"], tmp)                           # kept now and then: not a word
+        self.assertEqual(said, [])
+        (tmp / "x.srm").write_bytes(b"two")
+        g.heard(["saved", "new"], tmp)
+        self.local.full = True
+        (tmp / "x.srm").write_bytes(b"three")
+        g.heard(["saved"], tmp)
+        self.assertEqual(said, ["notice saved", "notice failed"])
+        # Paused just after: with the menu. The menu's own save too says the truth.
+        self.local.full = False
+        g.state = "pausing"
+        g.heard(["saved", "new"], tmp)
+        g.heard(["no-frame"], tmp)
+        told = dolphin.json.loads(self.dock.told[-1])
+        self.assertEqual((told["state"], told["state_saved"], told["save_failed"]), ("paused", True, False))
+        (tmp / "x.state").write_bytes(b"state")
+        self.local.full = True
+        g.heard(["state-saved"], tmp)
+        told = dolphin.json.loads(self.dock.told[-1])
+        self.assertEqual((told["state_saved"], told["save_failed"], told["has_state"]), (False, True, False))
 
 
 if __name__ == "__main__":

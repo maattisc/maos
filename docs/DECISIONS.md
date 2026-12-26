@@ -4,6 +4,21 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-26 — Every save is confirmed: a check, then a cloud
+
+**Decided**: one small pill at the top, "Sauvegarde" and an icon, the same on both
+consoles. Green check: on the console, during the game. Blue cloud: the server has
+it, back on the home (saves still leave after the game). Grey struck cloud: made in
+this game and not on the server yet; it goes at the next backup. Before, only the
+pause menu's save said anything, and a save that failed on the TV said nothing.
+- Said only once true: the Kubb's player draws the check when the shell answers that
+  the save is written; the cloud counts what the server took, not what another
+  console made, and nothing on the first backup after linking.
+- The game's own save is looked at every 2 s (30 s before). The same for two looks:
+  the player saved. A game that writes there all the time is kept every 30 s without
+  a word, and there are 10 s at least between two checks.
+- Not yet: the check during a GameCube game (Dolphin has its own window). Its cloud works.
+
 ## 2026-12-26 — What served other homes is gone
 
 **Decided**: maOS is one household's. Removed: the showcase site (its address now

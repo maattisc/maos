@@ -56,7 +56,9 @@ import org.json.JSONObject;
  *
  * Events to the interface as window.maosServerEvent(json): the state()
  * JSON, plus "profiles" after a restore, "family": true when the family
- * changed on the console.
+ * changed on the console, and what the interface confirms at a backup's end:
+ * "sent", how many saves made here the server now has; after a game,
+ * "waiting": true, one is not there yet.
  */
 final class Backup {
 
@@ -235,9 +237,13 @@ final class Backup {
         }
     }
 
-    private void emit(JSONArray profiles) {
+    private void emit(JSONArray profiles) { emit(profiles, 0, false); }
+
+    private void emit(JSONArray profiles, int sent, boolean waiting) {
         try {
             JSONObject o = new JSONObject(state());
+            if (waiting) o.put("waiting", true);
+            else if (sent > 0) o.put("sent", sent);
             if (profiles != null) o.put("profiles", profiles);
             listener.onEvent(o.toString());
         } catch (Exception ignored) { /* nothing to tell */ }
@@ -260,6 +266,12 @@ final class Backup {
     void backupAsync() {
         if (!linked()) return;
         worker.execute(() -> run("backup", this::backup));
+    }
+
+    /** Back from a game: its saves to the server, and said when they cannot go. */
+    void afterGameAsync() {
+        if (!linked()) return;
+        worker.execute(() -> run("game", this::backup));
     }
 
     void restoreAsync() {
@@ -285,16 +297,40 @@ final class Backup {
         busy = true;
         emit(null);
         JSONArray profiles = null;
+        long last = prefs().getLong("serverLast", 0);
+        sent = 0;
+        refused = 0;
+        boolean waiting = false;
         try {
             profiles = job.run();
             error = "";
+            waiting = refused > last;
             if (!"delete".equals(what)) prefs().edit().putLong("serverLast", System.currentTimeMillis()).apply();
         } catch (Exception e) {
             Log.w("maOS", "server " + what + ": " + e);
             error = e instanceof HttpError && ((HttpError) e).code == 401 ? "key" : "network";
+            sent = 0;
+            waiting = playedSince(last);
         }
         busy = false;
-        emit(profiles);
+        emit(profiles, last > 0 ? sent : 0, waiting && "game".equals(what));   // just linked, everything goes: nothing to confirm
+    }
+
+    // The running backup's (the worker's alone): the saves made here that went,
+    // and the time of the newest one the server refused.
+    private int sent;
+    private long refused;
+
+    /** A save made here after that time. */
+    private boolean playedSince(long last) {
+        File[] profiles = new File(Games.gamesDir(), "saves").listFiles();
+        for (File p : profiles == null ? new File[0] : profiles) {
+            File[] files = p.listFiles();
+            for (File f : files == null ? new File[0] : files) {
+                if (f.isFile() && isSave(f.getName()) && f.lastModified() > last && !family.taken.contains(p.getName() + "/" + f.getName())) return true;
+            }
+        }
+        return false;
     }
 
     /** The profiles linked to a member: profile -> member. */
@@ -389,7 +425,6 @@ final class Backup {
         Map<String, long[]> remote = remoteFiles(gone);
         File root = new File(Games.gamesDir(), "saves");
         File[] profiles = root.listFiles();
-        int sent = 0;
         if (profiles != null) {
             for (File p : profiles) {
                 if (!p.isDirectory() || !Games.safeName(p.getName())) continue;
@@ -409,9 +444,10 @@ final class Backup {
                     if (r != null && same(r, f)) continue;
                     try {
                         put(rel, f);
-                        sent++;
+                        if (!family.taken.contains(rel)) sent++;   // another console's is no news
                     } catch (HttpError e) {               // this one is refused (too big): the others still go
                         if (e.code == 401) throw e;
+                        refused = Math.max(refused, f.lastModified());
                         Log.w("maOS", "server backup: " + rel + ": " + e);
                     }
                 }

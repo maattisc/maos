@@ -34,6 +34,9 @@ def give(local, kind, core, rom, profile, data):
             return True
     except OSError as e:
         print(f"save: {core}: {e}", flush=True)
-    write(KEPT / f"{time.strftime('%Y%m%d-%H%M%S')}-{profile}-{rom}.{kind}", data)
-    print(f"save: {core}: not written in its place, put aside", flush=True)
+    try:
+        write(KEPT / f"{time.strftime('%Y%m%d-%H%M%S')}-{profile}-{rom}.{kind}", data)
+        print(f"save: {core}: not written in its place, put aside", flush=True)
+    except OSError as e:                                 # a full disk: the game goes on, tried again at its next save
+        print(f"save: {core}: not put aside either: {e}", flush=True)
     return False

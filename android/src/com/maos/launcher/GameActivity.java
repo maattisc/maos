@@ -233,22 +233,116 @@ public class GameActivity extends Activity implements LifecycleOwner {
         });
         root.addView(pad, new FrameLayout.LayoutParams(-1, -1));
         lastRam = ram;
-        root.postDelayed(ramTimer, 30000);
+        root.postDelayed(ramTimer, LOOK_MS);
     }
 
     // -------------------------------------------------------------- Saves --
 
     /** The game's own save (SRAM), written whenever the game stops or pauses. */
-    private void saveRam() {
+    private void saveRam() { lookRam(true); }
+
+    /**
+     * Looks at the game's own save. Changed, and the same for two looks (or the
+     * game stops, settled): the player saved, it is written and said. A game
+     * that writes there all the time never settles: written every 30 s, without
+     * a word. (dock/maos-play.py, look: the same rule.)
+     */
+    private synchronized void lookRam(boolean settled) {
         if (retro == null) return;
         try {
             byte[] ram = retro.serializeSRAM(true);
-            if (ram == null || ram.length == 0 || java.util.Arrays.equals(ram, lastRam)) return;   // nothing new
-            write(srm, ram);
-            lastRam = ram;
+            if (ram == null || ram.length == 0) return;
+            boolean stopping = settled, first = lookedRam == null;
+            settled |= java.util.Arrays.equals(ram, lookedRam);
+            lookedRam = ram;
+            if (first) knownRam = ram;                  // what the game had, or made by itself
+            boolean fresh = settled && !java.util.Arrays.equals(ram, knownRam);
+            boolean due = stopping || ++looks % KEEP_LOOKS == 0;
+            if (!due && (!fresh || failed)) return;     // after a failure: tried again every 30 s only
+            if (!java.util.Arrays.equals(ram, lastRam)) {
+                failed = true;
+                write(srm, ram);
+                lastRam = ram;
+                failed = false;
+            }
+            if (!fresh) return;
+            knownRam = ram;
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (saidAt != 0 && now - saidAt < SAY_GAP_MS) return;
+            saidAt = now;
+            showSaved();
         } catch (Exception e) {
             Log.w("maOS", "save ram: " + e);
             notSaved();
+        }
+    }
+
+    private static final int LOOK_MS = 2000, KEEP_LOOKS = 15, SAY_GAP_MS = 10000;
+    private byte[] lookedRam, knownRam;       // as last looked at; as the player knows it (at the start, or said saved)
+    private int looks;
+    private long saidAt;
+    private boolean failed;
+
+    /** "Sauvegarde" and a green check, at the top for a moment: the
+     *  interface's save pill (ui/js/core.js, showSave). */
+    private void showSaved() {
+        runOnUiThread(() -> {
+            if (savedPill != null) root.removeView(savedPill);
+            LinearLayout pill = new LinearLayout(this);
+            pill.setGravity(Gravity.CENTER_VERTICAL);
+            pill.setPadding(dp(13), 0, dp(9), 0);
+            pill.setBackground(round(Color.WHITE, dp(16)));
+            pill.setElevation(dp(6));                   // over the pause menu too
+            TextView text = new TextView(this);
+            text.setText("Sauvegarde");
+            text.setTextColor(0xff1d2028);
+            text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(14));
+            text.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            pill.addView(text);
+            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(18), dp(18));
+            at.leftMargin = dp(6);
+            pill.addView(new Check(this), at);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, dp(32), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = dp(12);
+            root.addView(pill, lp);
+            savedPill = pill;
+            pill.setAlpha(0);
+            pill.setTranslationY(-dp(12));
+            pill.animate().alpha(1).translationY(0).setDuration(250);
+            root.postDelayed(() -> {
+                if (savedPill != pill) return;
+                pill.animate().alpha(0).setDuration(200).withEndAction(() -> {
+                    root.removeView(pill);
+                    if (savedPill == pill) savedPill = null;
+                });
+            }, 2200);
+        });
+    }
+    private View savedPill;
+
+    /** The green check of the save pill, on the interface's 24-unit grid. */
+    private static final class Check extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path tick = new android.graphics.Path();
+
+        Check(android.content.Context c) {
+            super(c);
+            tick.moveTo(7.4f, 12.4f);
+            tick.lineTo(10.5f, 15.5f);
+            tick.lineTo(16.7f, 8.9f);
+            paint.setStrokeWidth(2.4f);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            c.scale(getWidth() / 24f, getHeight() / 24f);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(0xff34c27a);
+            c.drawCircle(12, 12, 10.5f, paint);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setColor(Color.WHITE);
+            c.drawPath(tick, paint);
         }
     }
 
@@ -257,13 +351,16 @@ public class GameActivity extends Activity implements LifecycleOwner {
     }
     private byte[] lastRam;
 
-    // The game's own save is also written every 30 s when it changed: a game closed
-    // abruptly (an update, a crash, an empty battery) keeps its in-game saves.
+    // The game's own save is also looked at while it plays: a game closed abruptly
+    // (an update, a crash, an empty battery) keeps its in-game saves. Not behind
+    // the pause menu: the game is frozen, its save cannot be asked for.
     private final Runnable ramTimer = new Runnable() {
         @Override public void run() {
             if (retro == null) return;
-            new Thread(GameActivity.this::saveRam, "maos-save-ram").start();
-            root.postDelayed(this, 30000);
+            if (lifecycle.getCurrentState() == Lifecycle.State.RESUMED) {
+                new Thread(() -> lookRam(false), "maos-save-ram").start();
+            }
+            root.postDelayed(this, LOOK_MS);
         }
     };
 
@@ -331,7 +428,12 @@ public class GameActivity extends Activity implements LifecycleOwner {
         menuNav.stop();
         lifecycle.setCurrentState(Lifecycle.State.RESUMED);   // the game runs again
         hideSystemUi();
-        if (load != null) new Thread(() -> retro.unserializeState(load, true)).start();
+        if (load != null) new Thread(() -> {
+            synchronized (this) {
+                retro.unserializeState(load, true);
+                lookedRam = null;                       // another moment of the game: nothing the player saved
+            }
+        }).start();
     }
 
     /** The pause menu's save: the whole game as it is now, this profile's. */
@@ -341,10 +443,11 @@ public class GameActivity extends Activity implements LifecycleOwner {
         new Thread(() -> {
             try {
                 byte[] s = retro.serializeState(true);
-                if (s != null) write(state, s);
+                if (s == null) throw new IOException("no state");
+                write(state, s);
                 runOnUiThread(() -> {
                     lifecycle.setCurrentState(Lifecycle.State.STARTED);
-                    android.widget.Toast.makeText(this, "Partie sauvegardée", android.widget.Toast.LENGTH_SHORT).show();
+                    showSaved();
                     // The menu now offers to resume it.
                     root.removeView(pauseMenu);
                     pauseMenu = null;

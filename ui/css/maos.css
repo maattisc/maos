@@ -479,6 +479,32 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 @keyframes toast-up { from { opacity: 0; transform: translate(-50%, 3vh); } }
 
+/* A save's pill (core.js showSave): above everything, a game's pause menu too. */
+.save-pill {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  top: 3vh;
+  display: flex;
+  align-items: center;
+  gap: 1.6vh;
+  height: 8vh;
+  padding: 0 2.2vh 0 3.2vh;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 1.4vh 3vh -1.2vh rgba(29, 32, 40, 0.35), 0 0.2vh 0.6vh rgba(29, 32, 40, 0.08);
+  color: var(--text);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: save-down 0.25s var(--ease) both;
+}
+.save-pill svg { flex: none; width: 4.4vh; height: 4.4vh; }
+@keyframes save-down { from { opacity: 0; transform: translate(-50%, -3vh); } }
+
 /* ---------------------------------------------------------------- Sleep ---- */
 
 .sleep {
@@ -550,16 +576,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Where the controller is: the console's 3 dp line, not maOS's ring. */
 .pad-mode .dockgame-btn.pad-focus { outline: none; box-shadow: inset 0 0 0 calc(3 * var(--dp)) #36b9e8; }
 .pad-mode .dockgame-btn.main.pad-focus { box-shadow: inset 0 0 0 calc(3 * var(--dp)) #1d7fa6; }
-/* "Partie sauvegardée": Android's own short notice, low in the middle. */
-.dockgame-toast {
-  position: absolute;
-  bottom: calc(8 * var(--dp));
-  padding: calc(8 * var(--dp)) calc(14 * var(--dp));
-  border-radius: calc(20 * var(--dp));
-  background: rgba(30, 30, 30, 0.92);
-  color: #fff;
-  font-size: calc(14 * var(--dp));
-}
 
 /* The Manette app (remote.js): above everything, the lock screen included. */
 .remote {

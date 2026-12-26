@@ -17,9 +17,11 @@ The shell (maos-dock.py) starts it and talks to it, one line each:
         save                              the SRAM to --save now
         hide | show                       the window (maOS's page in front)
         frame <path>                      the picture now, as BMP (behind the pause menu)
+        notice saved | failed             the pill over the game: the console has the save, or not
         quit                              the SRAM saved, then gone
   out:  ready <width>x<height> <fps>
-        saved | state-saved | state-loaded | state-missing
+        saved [new]                       the SRAM is in --save; new: the player just saved in the game
+        state-saved | state-failed | state-loaded | state-missing
         pause                             asked from the keyboard (Escape)
         quit
 The Kubb's keyboard also plays (player 0). Controllers never reach it by
@@ -34,6 +36,7 @@ import queue
 import sys
 import threading
 import time
+import zlib
 from ctypes import (CFUNCTYPE, POINTER, Structure, byref, c_bool, c_char_p, c_double, c_float, c_int, c_int16,
                     c_size_t, c_uint, c_uint8, c_uint32, c_void_p)
 
@@ -113,6 +116,10 @@ PIXELS = {0: (0x15131002, 2), 1: (0x16161804, 4), 2: (0x15151002, 2)}
 KEYS = {ord("z"): "south", ord("x"): "east", ord("a"): "west", ord("s"): "north", ord("q"): "l1", ord("w"): "r1",
         13: "start", 0x400000E5: "select", 0x4000004F: "right", 0x40000050: "left", 0x40000051: "down",
         0x40000052: "up"}
+PIXELS_RGBA = 0x16762004             # bytes R, G, B, A
+LOOK_S = 2                           # the game's own save, looked at that often
+KEEP_LOOKS = 15                      # written at least every 15 looks while it changes
+NOTICE_S, FADE_S, NOTICE_GAP_S = 2.4, 0.2, 10
 KEY_PAUSE = 27                       # Escape
 
 
@@ -141,6 +148,8 @@ def load_sdl():
     sdl.SDL_RenderPresent.argtypes = [c_void_p]
     sdl.SDL_GetRendererOutputSize.argtypes = [c_void_p, POINTER(c_int), POINTER(c_int)]
     sdl.SDL_DestroyTexture.argtypes = [c_void_p]
+    sdl.SDL_SetTextureBlendMode.argtypes = [c_void_p, c_int]
+    sdl.SDL_SetTextureAlphaMod.argtypes = [c_void_p, c_uint8]
     sdl.SDL_ShowWindow.argtypes = [c_void_p]
     sdl.SDL_HideWindow.argtypes = [c_void_p]
     sdl.SDL_OpenAudioDevice.restype = c_uint32
@@ -171,6 +180,11 @@ class Player:
         self.commands = queue.Queue()
         self.texture = None
         self.texture_size = (0, 0, -1)
+        self.notice = None                    # the pill shown: (texture, width, height, since)
+        self.kept = None                      # the SRAM as last written
+        self.looked = None                    # as last looked at
+        self.known = None                     # as the player knows it: at the start, or said saved
+        self.looks, self.said = 0, -NOTICE_GAP_S
         self.device = 0                       # the sound card, once open
         self.sdl = None
         self.window = None
@@ -330,6 +344,7 @@ class Player:
             if not self.paused:                            # the menu has the controller meanwhile
                 self.press(int(w[1]), w[2], w[3] == "1")
         elif w[0] == "pause":
+            self.look(settled=True)                        # a save just made: said with the menu
             self.paused = True
             self.held = [0] * 4
             if self.device:
@@ -341,6 +356,8 @@ class Player:
                 self.sdl.SDL_PauseAudioDevice(self.device, 0)
         elif w[0] == "save":
             say("saved" if self.save() else "no-save")
+        elif w[0] == "notice" and len(w) == 2 and w[1] in ("saved", "failed"):
+            self.pill(w[1])
         elif w[0] == "frame" and len(w) == 2:
             say("frame" if self.frame and self.bmp(w[1]) else "no-frame")
         elif w[0] == "hide" and self.window:              # maOS's page in front (its pause menu)
@@ -351,6 +368,7 @@ class Player:
             say("state-saved" if self.save_state() else "state-failed")
         elif w[0] == "load-state" and self.a.state:
             say("state-loaded" if self.load_state() else "state-missing")
+            self.looked = None                             # another moment of the game: nothing the player saved
         elif w[0] == "quit":
             self.running = False
 
@@ -397,7 +415,7 @@ class Player:
         event = (ctypes.c_ubyte * 64)()
         step = 1.0 / self.fps
         next_at = time.perf_counter()
-        frames, last_save, sram = 0, time.monotonic(), None
+        frames, last_look = 0, time.monotonic()
         while self.running:
             while sdl.SDL_PollEvent(event):
                 self.sdl_event(event)
@@ -414,14 +432,9 @@ class Player:
             frames += 1
             if a.frames and frames >= a.frames:
                 break
-            # The SRAM written now and then while it changes (and at the end).
-            if a.save and time.monotonic() - last_save > 30:
-                last_save = time.monotonic()
-                now = self.sram()
-                if now is not None and now != sram:
-                    sram = now
-                    if self.save():
-                        say("saved")                       # the shell keeps it
+            if time.monotonic() - last_look > LOOK_S:
+                last_look = time.monotonic()
+                self.look()
             # Paced by the clock, and the sound never far behind.
             next_at += step
             wait = next_at - time.perf_counter()
@@ -446,6 +459,57 @@ class Player:
         data = self.core.retro_get_memory_data(MEMORY_SAVE_RAM)
         return ctypes.string_at(data, size) if size and data else None
 
+    def look(self, settled=False):
+        """The game's own save (SRAM), written as soon as it changed and stays the
+        same for two looks: the player saved. A game that writes there all the
+        time never settles: written every 30 s, without a word."""
+        now = self.sram() if self.a.save else None
+        if now is None:
+            return
+        if self.looked is None:                            # what the game had, or made by itself
+            self.looked = self.known = now
+            return
+        settled = settled or now == self.looked
+        self.looked = now
+        self.looks += 1
+        new = settled and now != self.known
+        if not new and (self.looks % KEEP_LOOKS or now == self.kept):
+            return
+        if not self.save():
+            return
+        self.kept = now
+        if new:
+            self.known = now
+            new = time.monotonic() - self.said >= NOTICE_GAP_S
+            if new:
+                self.said = time.monotonic()
+        say("saved new" if new else "saved")               # the shell keeps it
+
+    def pill(self, name):
+        """The interface's pill (tools/dock/save-pill.mjs makes its picture), over the game for a moment."""
+        try:
+            w, h, pixels = png(pathlib.Path(__file__).resolve().parent / f"save-{name}.png")
+        except (OSError, ValueError, zlib.error) as e:
+            print(f"notice: {e}", file=sys.stderr, flush=True)
+            return
+        if self.notice:
+            self.sdl.SDL_DestroyTexture(self.notice[0])
+        texture = self.sdl.SDL_CreateTexture(self.renderer, PIXELS_RGBA, 0, w, h)
+        self.sdl.SDL_UpdateTexture(texture, None, pixels, w * 4)
+        self.sdl.SDL_SetTextureBlendMode(texture, 1)
+        self.notice = (texture, w, h, time.monotonic())
+
+    def show_notice(self, ow, oh):
+        texture, w, h, since = self.notice
+        t = time.monotonic() - since
+        if t >= NOTICE_S:
+            self.sdl.SDL_DestroyTexture(texture)
+            self.notice = None
+            return
+        self.sdl.SDL_SetTextureAlphaMod(texture, int(255 * min(1, t / FADE_S, (NOTICE_S - t) / FADE_S)))
+        dw, dh = w * oh // 1080, h * oh // 1080            # made for a screen of 1080 lines
+        self.sdl.SDL_RenderCopy(self.renderer, texture, None, byref(Rect((ow - dw) // 2, 0, dw, dh)))
+
     def show(self):
         if not self.frame:
             return
@@ -467,6 +531,8 @@ class Player:
         dst = Rect((ow.value - dw) // 2, (oh.value - dh) // 2, dw, dh)
         sdl.SDL_RenderClear(self.renderer)
         sdl.SDL_RenderCopy(self.renderer, self.texture, byref(src), byref(dst))
+        if self.notice:
+            self.show_notice(ow.value, oh.value)
         sdl.SDL_RenderPresent(self.renderer)
 
     def rgb_rows(self):
@@ -521,6 +587,24 @@ class Player:
                 say("pause")
             elif sym in KEYS and not self.paused:
                 self.press(0, KEYS[sym], kind == SDL_KEYDOWN)
+
+
+def png(path):
+    """(width, height, RGBA bytes) of a PNG as tools/dock/save-pill.mjs writes them."""
+    raw = pathlib.Path(path).read_bytes()
+    if raw[:8] != b"\x89PNG\r\n\x1a\n" or raw[24:29] != b"\x08\x06\0\0\0":
+        raise ValueError(f"{path}: not the PNG expected")
+    w, h = int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    body, at = b"", 8
+    while at < len(raw):
+        size = int.from_bytes(raw[at:at + 4], "big")
+        if raw[at + 4:at + 8] == b"IDAT":
+            body += raw[at + 8:at + 8 + size]
+        at += size + 12
+    data, line = zlib.decompress(body), w * 4 + 1
+    if any(data[y * line] for y in range(h)):              # unfiltered rows only: read at once, the game does not wait
+        raise ValueError(f"{path}: filtered rows")
+    return w, h, b"".join(data[y * line + 1:(y + 1) * line] for y in range(h))
 
 
 def write(path, body):

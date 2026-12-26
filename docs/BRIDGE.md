@@ -153,7 +153,7 @@ the Kubb does not answer.
 | `maosScreenOn` | | both | It came back on |
 | `maosVolumeEvent` | `percent` | both | The volume changed |
 | `maosUpdateEvent` | JSON | both | An update's progress |
-| `maosServerEvent` | JSON | both | The server: linked, backup done, profiles, family |
+| `maosServerEvent` | JSON | both | The server: linked, backup done, profiles, family. A backup's end: `"sent"`, how many saves made here the server now has; after a game, `"waiting"`: one is not there yet |
 | `maosSaveChoice` | JSON | both | A game's save moved on on two consoles: `{"rom", "from", "versions"}`; then the choice's answer, `{"rom", "chosen"}` or `{"rom", "error"}` |
 | `maosWifiEvent` | JSON | both | Wi-Fi changes and scan results |
 | `maosDownloadEvent` | JSON | both | A download's progress |
@@ -163,4 +163,4 @@ the Kubb does not answer.
 | `maosCodeEvent` | JSON | both | A pack code's answer |
 | `maosRootState` | `state` | both | Root's state, checked at start |
 | `maosMaintenanceEnded` | | hand | Maintenance ended |
-| `maosDockGame` | `json` | dock | A game on the TV: `{"state": "loading"}`, `playing`, `paused` (with `"name"`, `"state_saved"`), `ended` (with `"error"` when it could not start) |
+| `maosDockGame` | `json` | dock | A game on the TV: `{"state": "loading"}`, `playing`, `paused` (with `"name"`, `"state_saved"`, `"save_failed"`), `ended` (with `"error"` when it could not start) |

@@ -87,6 +87,14 @@ def main():
     check("state-loaded" in out, "the pause menu's save loads")
     code, out = play(core, work, [(0.3, "quit")], 0)
     check(code == 0 and out.rstrip().endswith("quit"), "quit: the player stops, its save written")
+
+    # The player saves in the game: said once, once it stays; what the game had at its start is not.
+    code, out = play(core, work, [(0.3, "notice saved"), (2.6, "pad 0 east 1"), (7, "notice failed"), (7.3, "quit")], 0)
+    check(out.split("\n").count("saved new") == 1, "a save made in the game is said, once (" + out.replace("\n", ", ") + ")")
+    code, out = play(core, work, [(2.6, "pad 0 east 1"), (3, "pause"), (3.3, "quit")], 0)
+    check("saved new" in out, "and at once when the game is paused")
+    code, out = play(core, work, [(4.5, "load-state"), (9, "quit")], 0)
+    check("saved new" not in out, "not when another moment of the game is loaded")
     print(f"play: {checked} checks, {failed} failures ({work})")
     sys.exit(1 if failed else 0)
 

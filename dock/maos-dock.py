@@ -288,6 +288,7 @@ class Game:
         self.marks = {}                   # the saves as they are kept, by their marks
         self.frame = None                 # the picture behind the pause menu (BMP)
         self.frames = 0
+        self.unseen = None                                # a save kept (True) or not (False), to say with the pause menu
 
     def tell(self, state, **more):
         if state != self.logged:                          # what happened, for the journal (docs/KUBB.md, row 4)
@@ -353,8 +354,10 @@ class Game:
             for line in self.proc.stdout:
                 self.heard(line.split(), tmp)
             self.proc.wait()
-            self.give_back("srm", tmp)                   # the last of it
-            if self.frozen:
+            kept = self.give_back("srm", tmp)            # the last of it
+            if kept is False:
+                self.tell("ended", error="Sauvegarde impossible")
+            elif self.frozen:
                 self.tell("ended", error="Le jeu ne répondait plus")
             else:
                 self.tell("ended")
@@ -370,29 +373,41 @@ class Game:
             return
         if w[0] == "ready":
             self.tell("playing")
-        elif w[0] == "saved":
-            self.give_back("srm", tmp)
-        elif w[0] == "state-saved":
-            self.has_state = self.give_back("state", tmp) or self.has_state
-            self.tell("paused", state_saved=True, has_state=self.has_state, frame=self.frame_url())
+        elif w[0] == "saved":                             # "saved new": the player just saved in the game
+            kept = self.give_back("srm", tmp)
+            if kept is False or w[1:] == ["new"]:
+                self.confirm(bool(kept))
+        elif w[0] in ("state-saved", "state-failed"):
+            kept = w[0] == "state-saved" and bool(self.give_back("state", tmp))
+            self.has_state = kept or self.has_state
+            self.tell("paused", state_saved=kept, save_failed=not kept, has_state=self.has_state, frame=self.frame_url())
         elif w[0] in ("frame", "no-frame") and self.state == "pausing":
             f = tmp / "frame.bmp"
             self.frame = f.read_bytes() if w[0] == "frame" and f.is_file() else None
             self.frames += 1
             self.send("hide")
-            self.tell("paused", has_state=self.has_state, frame=self.frame_url())
+            kept, self.unseen = self.unseen, None
+            self.tell("paused", state_saved=kept is True, save_failed=kept is False, has_state=self.has_state, frame=self.frame_url())
         elif w[0] == "state-loaded":
             self.resume()
         elif w[0] == "pause":
             self.pause()
 
+    def confirm(self, kept):
+        """Said on the screen, once the console has it (or could not): over the game, or with the pause menu coming."""
+        if self.state == "playing":
+            self.send("notice " + ("saved" if kept else "failed"))
+        else:
+            self.unseen = kept
+
     def give_back(self, kind, tmp):
+        """True: the console has it; False: it could not be written in its place; None: there is none."""
         f = tmp / f"{self.base}.{kind}"
-        if not f.is_file():
-            return False
-        data = f.read_bytes()
-        if not data or saves.mark(data) == self.marks.get(kind, ""):
-            return bool(data)                             # kept already
+        data = f.read_bytes() if f.is_file() else b""
+        if not data:
+            return None
+        if saves.mark(data) == self.marks.get(kind, ""):
+            return True                                   # kept already
         given = saves.give(self.local, kind, self.core, self.rom, self.profile, data)
         if given:
             self.marks[kind] = saves.mark(data)

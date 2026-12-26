@@ -150,7 +150,6 @@
   // its pause menu, the console's: Reprendre, Sauvegarder la partie,
   // Reprendre la sauvegarde, Quitter le jeu.
   var gameEl = $('dockgame');
-  var savedTimer = null;
   function gameMenu(action) {
     M.haptic(10);
     if (bridge && bridge.gameMenu) bridge.gameMenu(window.maosKey, action);
@@ -175,14 +174,22 @@
       $('dockgame-reload').hidden = !g.has_state;
       $('dockgame-menu').querySelector('[data-game="save"]').hidden = g.can_save === false;   // it saves by itself (GameCube)
       // As on the console: a short notice, and the menu again from its first choice.
-      clearTimeout(savedTimer);
-      $('dockgame-saved').hidden = !g.state_saved;
-      if (g.state_saved) savedTimer = setTimeout(function () { $('dockgame-saved').hidden = true; }, 2000);
+      if (g.save_failed || g.state_saved) M.showSave(g.save_failed ? 'failed' : 'saved');
       document.body.classList.add('pad-mode');         // the TV is played with the controller
       M.padSettle($('dockgame-menu').querySelector('.dockgame-btn'));
     }
     if (g.state === 'ended' && g.error) M.showToast('<span>' + M.esc(g.error) + '</span>');
+    if (g.state === 'ended' && cloud) serverHas(cloud);
   };
+
+  // After a backup (settings.js): the server has the new saves, or not yet.
+  // A game on the TV hides this page: said when it ends. Asleep: not said.
+  var cloud = null;
+  function serverHas(what) {
+    cloud = gameEl.hidden ? null : what;
+    if (!cloud && sleepEl.hidden) M.showSave(what);
+  }
+  M.serverHas = serverHas;
 
   window.maosScreenOff = function () {
     if (M.place === 'dock') { if (gameEl.hidden) sleep(true); return; }   // the Kubb sleeps: black; a game waits behind its menu

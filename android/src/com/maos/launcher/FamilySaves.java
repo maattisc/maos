@@ -65,6 +65,8 @@ final class FamilySaves {
     private final Server server;
     private final ReentrantLock turn = new ReentrantLock();
     private JSONObject known;
+    /** The paths that came from another console, not played here since. */
+    final java.util.Set<String> taken = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     FamilySaves(File home, File oldHome, Server server) {
         this.saves = new File(home, "saves");
@@ -160,6 +162,7 @@ final class FamilySaves {
         JSONObject e = entry(path, member, system);
         String mark = mark(data);
         if (data.length == 0 || (e != null && mark.equals(e.getString("sha")))) return false;
+        taken.remove(path);
         Map<String, String> h = new HashMap<>();
         h.put("X-Mtime", Long.toString(Math.max(0, time)));
         if (e != null) h.put("X-Version", e.getString("version"));
@@ -244,6 +247,7 @@ final class FamilySaves {
             if (!free(path) || !untouched(now, f.isFile() ? mark(f) : null)) return false;
             if (data != null) {
                 write(f, data);
+                taken.add(path);
                 f.setLastModified(want.getLong("mtime"));
             }
             keep(path, new JSONObject().put("member", member).put("system", system).put("version", id).put("sha", sha));
