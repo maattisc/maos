@@ -32,7 +32,7 @@ final class RemotePad {
     interface Listener { void state(String state); }
 
     private static final String PREFS = "remote-pad", HOST = "host";
-    private static final long LEAVE_MS = 800, PRESS_MS = 60, RETRY_MS = 4000;
+    private static final long LEAVE_MS = 800, PRESS_MS = 60, RETRY_MS = 8000;
 
     // 15 buttons as Linux numbers a gamepad's (1 is the bottom one), the
     // cross, two sticks, then the brake and the gas: the triggers, apart from

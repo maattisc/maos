@@ -15,8 +15,9 @@ SEEN = re.compile(r"Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})")
 # The Redmi: the portable console, as a controller (its Manette app).
 NAMES = re.compile(r"controller|gamepad|manette|dualshock|dualsense|gamesir|xbox|joy-?con|8bitdo|redmi", re.I)
 SEARCH_S = 30
-# Classic Bluetooth only, a controller's: the Redmi also speaks low energy, and
-# paired that way BlueZ refuses its buttons ("connection from !bonded device").
+# Classic Bluetooth only, a controller's. The Redmi also speaks low energy:
+# found with both, BlueZ refused its buttons although it was paired
+# ("connection from !bonded device"); found this way it takes them.
 CLASSIC = ("menu scan", "transport bredr", "back")
 
 
