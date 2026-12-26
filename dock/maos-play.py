@@ -119,7 +119,7 @@ KEYS = {ord("z"): "south", ord("x"): "east", ord("a"): "west", ord("s"): "north"
 PIXELS_RGBA = 0x16762004             # bytes R, G, B, A
 LOOK_S = 2                           # the game's own save, looked at that often
 KEEP_LOOKS = 15                      # written at least every 15 looks while it changes
-NOTICE_S, FADE_S, NOTICE_GAP_S = 2.4, 0.2, 10
+NOTICE_S, FADE_S, NOTICE_GAP_S = 2.4, 0.2, 120
 KEY_PAUSE = 27                       # Escape
 
 

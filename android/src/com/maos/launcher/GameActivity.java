@@ -277,7 +277,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
         }
     }
 
-    private static final int LOOK_MS = 2000, KEEP_LOOKS = 15, SAY_GAP_MS = 10000;
+    private static final int LOOK_MS = 2000, KEEP_LOOKS = 15, SAY_GAP_MS = 120000;
     private byte[] lookedRam, knownRam;       // as last looked at; as the player knows it (at the start, or said saved)
     private int looks;
     private long saidAt;
