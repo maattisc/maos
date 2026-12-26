@@ -4,6 +4,14 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-26 — The game's green check: once in 2 minutes at most
+
+**Decided** (shell 0.4.99, Dock 0.7.5): 2 minutes at least between two checks for the
+game's own saves (10 s before): a game that saves by itself all the time would show up
+to six a minute. Every save is still written, and a failure still said. The pause
+menu's save is always said. A second save within 2 minutes says nothing.
+**Why:** asked by the owner.
+
 ## 2026-12-26 — An Xbox controller's pairing is held until its buttons are read
 
 **Decided** (Dock 0.7.4): paired from the TV, a real Xbox Series controller (firmware
