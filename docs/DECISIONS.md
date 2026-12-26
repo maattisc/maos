@@ -6,7 +6,7 @@ direction; never rewrite an old one (mark it superseded instead).
 
 ## 2026-12-26 — Every save is confirmed: a check, then a cloud
 
-**Decided**: one small pill at the top, "Sauvegarde" and an icon, the same on both
+**Decided** (UI 0.9.117, shell 0.4.98, Dock 0.7.2): one small pill at the top, "Sauvegarde" and an icon, the same on both
 consoles. Green check: on the console, during the game. Blue cloud: the server has
 it, back on the home (saves still leave after the game). Grey struck cloud: made in
 this game and not on the server yet; it goes at the next backup. Before, only the
