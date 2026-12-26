@@ -151,7 +151,7 @@ class Local:
 
     def after_game(self):
         self.server.family.playing = None
-        self.server.backup()
+        self.server.backup(after_game=True)
 
     # ------------------------------------------------------------- Storage ----
     def stored(self):

@@ -60,6 +60,7 @@ class FamilySaves:
         self.turn = threading.RLock()            # one exchange with the server at a time
         self.lock = threading.RLock()            # the files and what is known of them
         self.playing = None                      # "<profile>/<game>": its save is the game's
+        self.taken = set()                       # the paths that came from another console, not played here since
         self._known = None
 
     # ------------------------------------------------------ From outside ----
@@ -138,6 +139,7 @@ class FamilySaves:
         e, now = self.entry(path, member, system), mark(data)
         if not data or (e and e["sha"] == now):
             return False
+        self.taken.discard(path)
         headers = {"X-Mtime": str(max(0, time))}
         if e:
             headers["X-Version"] = e["version"]
@@ -210,6 +212,7 @@ class FamilySaves:
                 return False
             if data is not None:
                 write(f, data)
+                self.taken.add(path)
                 os.utime(f, (want["mtime"] / 1000,) * 2)
             self.keep(path, {"member": member, "system": system, "version": want["id"], "sha": want["sha"]})
         return False

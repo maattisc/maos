@@ -87,7 +87,7 @@ jobs:
             echo "dock-v$v is already published."; exit 0
           fi
           cp tools/cores/cores.json dock/
-          (cd dock && zip -q "$RUNNER_TEMP/maos-dock-$v.zip" *.py *.js *.json *.service)
+          (cd dock && zip -q "$RUNNER_TEMP/maos-dock-$v.zip" *.py *.js *.json *.png *.service)
           gh release create "dock-v$v" "$RUNNER_TEMP/maos-dock-$v.zip" --target "$SHA" --latest=false \
             --title "maOS Dock $v" --notes "The Dock's shell: Docks install it by themselves."
           sh .github/prune-releases.sh dock-v

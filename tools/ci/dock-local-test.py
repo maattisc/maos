@@ -244,8 +244,16 @@ class FamilyTest(Case):
         (dolphin.USER / "write").write_bytes(b"offline")
         self.play(lola)
         self.assertTrue(until(lambda: self.json("getServer")["error"] == "network"))
+        self.assertTrue(until(lambda: self.told("maosServerEvent", "waiting")))          # said: not there yet
         self.dock.local.server.cfg["url"] = url
+        self.events.clear()
         self.ask("backupNow")
+        self.assertTrue(until(lambda: self.told("maosServerEvent", "sent")))             # said: there
+        self.events.clear()
+        self.quiet()
+        self.ask("backupNow")
+        self.assertTrue(until(lambda: len(self.told("maosServerEvent")) > 1))
+        self.assertEqual(self.told("maosServerEvent", "sent"), [])                       # nothing new: not a word
         self.assertTrue(until(lambda: hashlib.sha256((self.home / "saves" / lola / "kart.srm").read_bytes()).hexdigest()
                               == m.family_saves(self.lola)[0]["head"]["sha"]))
         # Removed: the saves stay.

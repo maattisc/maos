@@ -181,6 +181,7 @@ class Server:
             self.busy = True
             self.emit()
             more = {}
+            before = self.cfg.get("last", 0)
             try:
                 more = job() or {}
                 self.error = ""
@@ -189,6 +190,8 @@ class Server:
             except (OSError, ValueError, KeyError) as e:
                 print(f"server: {what}: {e}", flush=True)
                 self.error = "key" if isinstance(e, Refused) and e.code == 401 else "network"
+                if what == "game" and self.played_since(before):
+                    more = {"waiting": True}
             self.busy = False
             self.emit(**more)
 
@@ -214,15 +217,23 @@ class Server:
         return {p["id"]: p["member"] for p in self.profiles()
                 if safe(p.get("id")) and isinstance(p.get("member"), str) and ID.fullmatch(p["member"])}
 
-    def backup(self):
-        self.background("backup", self._backup)
+    def backup(self, after_game=False):
+        """Its last event says what the interface confirms: "sent", how many saves
+        made here the server now has; after a game, "waiting": one is not there yet."""
+        self.background("game" if after_game else "backup", lambda: self._backup(after_game))
+
+    def played_since(self, last):
+        """A save made here after that time (ms)."""
+        return any(f.is_file() and describe(f.name) and f"{f.parent.name}/{f.name}" not in self.family.taken
+                   and f.stat().st_mtime * 1000 > last for f in (self.home / "saves").glob("*/*"))
 
     def _family_saves(self):
         for path in self.family.sync(self.members()):
             print("family: a save deleted elsewhere, deleted here", flush=True)
             self.call("DELETE", "/v1/saves/" + "/".join(map(enc, path.split("/"))))
 
-    def _backup(self):
+    def _backup(self, after_game=False):
+        last, sent, waiting = self.cfg.get("last", 0), 0, False
         self.keep(console=json.loads(self.call("GET", "/v1/hello"))["console"])
         failed = None
         try:
@@ -250,9 +261,11 @@ class Server:
                 stat = f.stat()
                 self.call("PUT", f"/v1/saves/{enc(f.parent.name)}/{enc(f.name)}", f.read_bytes(),
                           {"X-Mtime": str(int(stat.st_mtime * 1000))})
+                sent += rel not in self.family.taken          # another console's is no news
             except Refused as e:                              # this one is refused: the others still go
                 if e.code == 401:
                     raise
+                waiting |= after_game and stat.st_mtime * 1000 > last
                 print(f"server: backup: {e}", flush=True)
         text = self.cfg.get("profiles")
         if text and hashlib.sha256(text.encode()).hexdigest() != self.cfg.get("sent"):
@@ -264,6 +277,8 @@ class Server:
             print(f"server: family: {e}", flush=True)
         if failed:
             raise failed
+        # Just linked, everything goes: nothing to confirm.
+        return {"waiting": True} if waiting else {"sent": sent} if sent and last else {}
 
     def restore(self):
         self.background("restore", self._restore)

@@ -76,16 +76,24 @@ try {
   const button = (name, args) => harness.stdin.write(`button ${name} ${JSON.stringify(args)}\n`);
   button('maosAppPad', [0, 'east', true]);
   await page.waitForTimeout(600);
+  // Held long enough: the game's own save changed, and stays; the console has it before the pill is drawn.
+  const saves = join(work, 'home/data/maos-console/saves', await page.evaluate(() => window.maos.currentProfile().id));
+  await page.waitForTimeout(2600);
+  button('maosAppPad', [0, 'east', false]);
+  check(await until(() => existsSync(join(saves, 'essai.srm')) && readFileSync(join(saves, 'essai.srm'))[1] === 0), 'the game saves: on the console within seconds');
+  button('maosAppPad', [0, 'east', true]);
+  await page.waitForTimeout(300);
   button('maosPad', ['home']);
   check(await until(() => page.isVisible('#dockgame-menu')) && (await page.textContent('#dockgame-menu')).includes('Quitter le jeu'), 'Home: the pause menu');
   check(await until(() => page.evaluate(() => document.getElementById('dockgame-frame').naturalWidth === 256)), 'the game stays behind it, frozen (its picture)');
   await shot('pause');
-  const saves = join(work, 'home/data/maos-console/saves', await page.evaluate(() => window.maos.currentProfile().id));
   await page.click('[data-game="save"]');
-  check(await until(() => page.isVisible('#dockgame-saved')) && existsSync(join(saves, 'essai.state')), "the pause menu's save is kept");
+  check(await until(() => page.isVisible('#save-pill[data-what="saved"]')) && await shot('saved') !== null && existsSync(join(saves, 'essai.state')), "the pause menu's save is kept");
   check(await page.isVisible('#dockgame-reload'), '"Reprendre la sauvegarde" then shows');
   await page.click('[data-game="quit"]');
   check(await until(() => page.evaluate(() => window.states.some((s) => s.state === 'ended') && document.getElementById('dockgame').hidden)), 'the game ended: back on maOS');
+  check(await until(() => page.isVisible('#save-pill[data-what="server"]')), 'the server has the saves: the blue cloud');
+  await shot('server');
   const srm = existsSync(join(saves, 'essai.srm')) ? readFileSync(join(saves, 'essai.srm')) : Buffer.alloc(2);
   check(srm.length === 8192 && srm[0] === 0x5a && srm[1] === 1, "the game's own save is kept, the button had reached it");
   check(await until(() => readdirSync(run).every((n) => !n.startsWith('maos-game-'))), 'nothing left of the game elsewhere');
