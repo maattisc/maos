@@ -12,7 +12,8 @@ PS**; DualSense (DualShock 5): hold **Create + PS**; until the light flashes,
 then choose it in the list. Xbox: hold the small **pairing button** on its top
 edge until its logo flashes fast. The Xbox controllers since 2020, and the older
 ones updated, speak only Bluetooth low energy: the search listens to it for 8 s
-in its middle, for them alone (Dock 0.7.3; not tested yet with a real one). By USB,
+in its middle, for them alone (Dock 0.7.3), and the pairing waits until its
+buttons are read, up to 30 s (Dock 0.7.4). By USB,
 nothing to do. Pressing PS (or the Xbox button) later reconnects it by itself. "Déconnecter" (Dock
 0.5.9+) turns it off, still paired; "Oublier" (two taps) unpairs it.
 

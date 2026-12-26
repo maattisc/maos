@@ -42,13 +42,14 @@ elif a[:1] == ["disconnect"]:
 elif a[:1] == ["remove"]:
     (d / "paired").unlink()
 elif a[:1] == ["--agent"]:
-    way = ""
+    way, asked = "", False
     for line in sys.stdin:
         w = line.split()
         if w[0] == "transport": way = w[1]
         elif w == ["scan", "on"] and way == "le":
             (d / "scan").write_text(way); print(f"[NEW] Device {XBOX} x\n[NEW] Device {PHONE} y", flush=True)
-        elif w == ["pair", XBOX]: (d / "xbox-paired").touch()
+        elif w == ["pair", XBOX]: asked = True
+        elif w == ["yes"] and asked: (d / "xbox-paired").touch()
         elif w == ["connect", XBOX]: (d / "xbox-connected").touch()
         elif w == ["scan", "on"]:
             (d / "scan").touch(); print(f"[NEW] Device {PAD} Wireless Controller\n[NEW] Device {KEYS} Clavier", flush=True)
@@ -56,7 +57,8 @@ elif a[:1] == ["--agent"]:
         elif w[0] == "pair" and not has("refuse"): (d / "paired").touch()
         elif w[0] == "connect" and has("trusted"): (d / "connected").touch()
         elif w[0] == "trust": (d / "trusted").touch()
-        elif w == ["quit"]: break
+        elif w == ["quit"]:
+            (d / "quit").touch(); break
 '''
 
 
@@ -164,9 +166,18 @@ class Pairing(unittest.TestCase):
         self.assertTrue(wait(lambda: not self.bt.searching, 10))
         self.assertEqual(set(self.bt.found), {"AA:BB:CC:00:00:01", xbox})     # not the phone: classic only
         self.assertEqual(self.bt.low, {xbox})
+        (self.d / "quit").unlink()                                     # the search's own
+        read, was_read = [], bluetooth.read_here
+        self.addCleanup(setattr, bluetooth, "read_here", was_read)
+
+        def buttons(a):                                                # read a little after, if still open
+            read.append((a, (self.d / "quit").exists()))
+            return len(read) > 3
+        bluetooth.read_here = buttons
         self.assertTrue(self.bt.pair(xbox))
         self.assertTrue(wait(lambda: "paired" in self.told, 12), self.told)
-        self.assertTrue((self.d / "xbox-connected").exists())
+        self.assertEqual(read, [(xbox, False)] * 4)                    # held open until then
+        self.assertFalse((self.d / "xbox-connected").exists())         # no "connect" in the middle of it
 
     def test_an_xbox_controllers_buttons(self):
         ranges = {0: (0, 65535), 1: (0, 65535), 2: (0, 65535), 5: (0, 65535), 9: (0, 1023), 10: (0, 1023)}
