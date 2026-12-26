@@ -84,7 +84,7 @@ import saves
 import updates
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.6.4"          # this shell, shown next to the interface's version
+VERSION = "0.6.5"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # What an update may hold: this folder's own files, nothing else.
 SHELL_FILE = re.compile(r"^[a-z0-9][a-z0-9.-]*\.(py|js|json|service)$")
