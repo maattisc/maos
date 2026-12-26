@@ -28,7 +28,7 @@ import org.json.JSONObject;
  *
  *   list:    GET /v1/library; each item's cover is kept in files/server-art/<id>.png
  *            (fetched again when its size changes); the items go to the UI as
- *            window.maosLibraryEvent({"items": [...]}) or ({"error": "..."}).
+ *            window.maosLibraryEvent({"items": [...], "space": {...}}) or ({"error": "..."}).
  *   install: GET /v1/library/<file> into files/roms (a game) or files/apps
  *            (an app), where maOS opens packages (GamePackages, AppPackages);
  *            progress as the Bibliothèque's downloads (maosDownloadEvent).
@@ -61,7 +61,8 @@ final class ServerLibrary {
         if (!server.linked()) return false;
         lister.execute(() -> {
             try {
-                JSONArray items = new JSONObject(new String(get("/v1/library"), StandardCharsets.UTF_8)).getJSONArray("items");
+                JSONObject got = new JSONObject(new String(get("/v1/library"), StandardCharsets.UTF_8));
+                JSONArray items = got.getJSONArray("items");
                 File art = artDir();
                 art.mkdirs();
                 for (int i = 0; i < items.length(); i++) {
@@ -78,7 +79,7 @@ final class ServerLibrary {
                     }
                     it.put("art", f.isFile());
                 }
-                onList.onEvent(new JSONObject().put("items", items).toString());
+                onList.onEvent(new JSONObject().put("items", items).put("space", got.opt("space")).toString());
             } catch (Exception e) {
                 Log.w("maOS", "library: " + e);
                 try { onList.onEvent(new JSONObject().put("error", "network").toString()); } catch (Exception ignored) { }

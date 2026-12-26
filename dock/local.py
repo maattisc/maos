@@ -226,6 +226,13 @@ class Local:
     def do_listGames(self):
         return json.dumps(packages.games(self.home))
 
+    def do_getSpace(self):
+        """What the games take on the disk, and what is left (bytes)."""
+        roms = self.home / "roms"
+        disk = shutil.disk_usage(self.home)
+        return json.dumps({"games": sum(f.stat().st_size for f in roms.iterdir() if f.is_file()) if roms.is_dir() else 0,
+                           "free": disk.free, "total": disk.total})
+
     def do_hasGame(self, file):
         return packages.is_game(file) and (self.home / "roms" / file).is_file()
 

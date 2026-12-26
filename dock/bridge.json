@@ -85,6 +85,10 @@
    "kind": "both",
    "key": false
   },
+  "getSpace": {
+   "kind": "both",
+   "key": false
+  },
   "getStorage": {
    "kind": "dock",
    "key": true

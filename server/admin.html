@@ -198,7 +198,7 @@ function when(t) {                                   // ms or ISO -> "aujourd'hu
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" }) + (d.getFullYear() === now.getFullYear() ? " " + hm : "");
 }
 const old = (t, days) => !t || Date.now() - new Date(t).getTime() > days * 86400000;
-function size(n) { return n < 1024 ? n + " o" : n < 1048576 ? Math.round(n / 1024) + " Ko" : (n / 1048576).toFixed(1).replace(".", ",") + " Mo"; }
+function size(n) { return n < 1024 ? n + " o" : n < 1048576 ? Math.round(n / 1024) + " Ko" : (n < 1073741824 ? (n / 1048576).toFixed(1) + " Mo" : (n / 1073741824).toFixed(1) + " Go").replace(".", ","); }
 
 // "tobu.state": the game and the kind of save.
 function describe(name) {
@@ -494,6 +494,8 @@ function paintLibrary(r, packs) {
       esc([it.kind === "app" ? "Appli" : PLATFORMS[it.platform] || it.platform, it.year, size(it.size)].filter(Boolean).join(" · ")) + '</div></div>' +
       '<button class="small" data-rm="' + esc(it.file) + '" data-name="' + esc(it.name) + '">Retirer</button></div>').join("")
       : '<div class="empty">Aucun jeu</div>') + '</div>' +
+    '<h2>Stockage</h2><div class="card"><div class="row"><div class="main"><div class="t">' + size(r.space.free) + ' libres sur ' + size(r.space.total) +
+      '</div><div class="s">Jeux : ' + size(r.space.games) + '</div></div></div></div>' +
     '<p class="muted">Un fichier de jeu suffit : le serveur trouve son nom et ses images.</p>' +
     '<h2>Packs et codes</h2><div class="card">' + (packs.length ? packs.map(p => {
       const used = p.codes.reduce((n, c) => n + c.used_by.length, 0);

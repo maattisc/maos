@@ -556,8 +556,11 @@
     return base.replace(/[-_.]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, function (c) { return c.toUpperCase(); });
   }
   function sizeLabel(bytes) {
-    return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' Ko' : (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo';
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' Ko';
+    var mo = bytes / 1024 / 1024;
+    return (mo < 1024 ? mo.toFixed(1) + ' Mo' : (mo / 1024).toFixed(1) + ' Go').replace('.', ',');
   }
+  M.sizeLabel = sizeLabel;              // also for Paramètres › Stockage
 
   // Custom apps of this console (web apps, like the home server's): from
   // their packages (.mapp, docs/PACKAGES.md), on the console like its games,

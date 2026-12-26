@@ -145,6 +145,8 @@
     // The household's maOS server, where the saves are kept (shell 0.4.48+,
     // admin only). Linked by cable from a PC: server/README.md.
     { id: 'server', label: 'Serveur', admin: true, shell: 'getServer', render: function () { return renderServer(); } },
+    // What the games take and what is left, here and on the server (shell 0.4.97+).
+    { id: 'storage', label: 'Stockage', shell: 'getSpace', render: function () { return renderStorage(); } },
     { id: 'updates', label: 'Système', render: function () {
       var limit = rooted() && bridge.getChargeLimit ? bridge.getChargeLimit() : -1;
       // Two parts, two versions: the interface (this page) and the Android shell
@@ -194,6 +196,28 @@
       if (M.place === 'dock' && s.id === 'maintenance') return false;   // the console's kiosk: in hand only
       return (!s.admin || admin) && (!s.shell || (bridge && bridge[s.shell]));
     });
+  }
+
+  // ------------------------------------------------------------- Storage ----
+
+  // The server's comes with its library: undefined until it answers, null when it does not.
+  var serverSpace, serverAsked = false;
+  function askServerSpace() {
+    serverSpace = undefined;
+    serverAsked = !!(bridge && bridge.serverLibrary && bridge.serverLibrary(window.maosKey));
+  }
+  M.serverSpaceChanged = function (space) {
+    serverSpace = space || null;
+    if (!page.hidden && currentSection === 'storage') showSection('storage');
+  };
+  function spaceRow(name, s) {
+    return '<div class="row"><span class="save-info">' + name + (s ? '<small>Jeux : ' + M.sizeLabel(s.games) + '</small>' : '') + '</span>' +
+      '<span class="row-value">' + (s ? M.sizeLabel(s.free) + ' libres sur ' + M.sizeLabel(s.total) : s === null ? 'Indisponible' : '…') + '</span></div>';
+  }
+  function renderStorage() {
+    var here = null;
+    try { here = JSON.parse(bridge.getSpace()); } catch (e) { /* said as such */ }
+    return spaceRow('Cette console', here) + (serverAsked ? spaceRow('Serveur', serverSpace) : '');
   }
 
   // -------------------------------------------------------------- Server ----
@@ -608,6 +632,7 @@
     M.sfx.select();
     wifiJoin = null;
     if (item.getAttribute('data-section') === 'wifi' && wifiAvailable()) scanWifi();
+    if (item.getAttribute('data-section') === 'storage') askServerSpace();
     showSection(item.getAttribute('data-section'));
   });
   content.addEventListener('click', function (e) {
@@ -635,6 +660,7 @@
     renderMenu();
     wifiJoin = null;
     if (sectionId === 'wifi' && wifiAvailable()) scanWifi();
+    if (sectionId === 'storage') askServerSpace();
     showSection(sectionId || SECTIONS[0].id);
     M.openPage(page);
   };

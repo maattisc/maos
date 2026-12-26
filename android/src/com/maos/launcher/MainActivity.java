@@ -882,6 +882,16 @@ public class MainActivity extends Activity {
             return downloads.list();
         }
 
+        /** What the games take on the console, and what is left, in bytes. Shell 0.4.97+. */
+        @JavascriptInterface
+        public String getSpace() {
+            File dir = Games.gamesDir();
+            long games = 0;
+            File[] files = new File(dir, "roms").listFiles();
+            if (files != null) for (File f : files) games += f.length();
+            return "{\"games\":" + games + ",\"free\":" + dir.getUsableSpace() + ",\"total\":" + dir.getTotalSpace() + "}";
+        }
+
         /** Paramètres > Manettes: connected, paired and found controllers (Controllers). */
         @JavascriptInterface
         public String listControllers() {

@@ -187,13 +187,19 @@ class FamilyTest(Case):
             self.assertEqual((self.home / "server.json").stat().st_mode & 0o777, 0o600)
         # The library, then a game and an app.
         self.assertTrue(self.ask("serverLibrary"))
-        items = until(lambda: self.told("maosLibraryEvent"))[0]["items"]
+        library = until(lambda: self.told("maosLibraryEvent"))[0]
+        items = library["items"]
+        self.assertTrue(0 < library["space"]["games"] < library["space"]["total"])
+        self.assertEqual(self.json("getSpace")["games"], 0)
         self.assertEqual({i["file"] for i in items}, {"kart.mgame", "horloge.mapp"})
         for i in items:
             self.assertTrue(self.ask("installFromServer", i["id"], i["file"]))
         until(lambda: len(self.told("maosDownloadEvent", "state")) and
               len([e for e in self.told("maosDownloadEvent") if e["state"] == "done"]) == 2)
         game = self.json("listGames")[0]
+        space = self.json("getSpace")
+        self.assertEqual(space["games"], game["size"])
+        self.assertTrue(0 < space["free"] <= space["total"])
         self.assertEqual((game["file"], game["info"]["name"], game["images"]), ("kart.rvz", "Kart", ["cover"]))
         self.assertEqual(self.dock.local.file("art/kart.png")[1], b"\x89PNGkart")
         self.assertEqual(self.json("listApps")[0]["name"], "Horloge")

@@ -66,7 +66,8 @@ API, every call with "Authorization: Bearer <key>":
     GET    /v1/profiles                    the profiles JSON ([] if none)
     PUT    /v1/profiles                    body: the profiles JSON
     GET    /v1/library                     {"items": [{"id", "kind": "game"|"app", "file", "size", "name",
-                                           "platform", "year", "players", "colors", "icon", "dock", "cover"}]}
+                                           "platform", "year", "players", "colors", "icon", "dock", "cover"}],
+                                           "space": {"games", "free", "total"}} (bytes on the server's disk)
     GET    /v1/library/<file>              the package
     GET    /v1/library/<file>/cover        its cover.png
     GET    /v1/members                     the family: {"members", "unlocks", "avatars": [{"id", "size", "mtime"}]}
@@ -111,7 +112,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 31                       # maos-server update and the web page compare it with GitHub's
+VERSION = 32                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -357,6 +358,20 @@ def library_items():
             library_cache[f] = cached
         items.append(cached[1])
     return items
+
+
+def library_space():
+    """What the games take on the server's disk (the packs' too), and what is left."""
+    games = 0
+    for root in [library_dir()] + [os.path.join(packs_dir(), p) for p in pack_ids()]:
+        for f in os.listdir(root) if os.path.isdir(root) else []:
+            if f.endswith(".mgame"):
+                try:
+                    games += os.path.getsize(os.path.join(root, f))
+                except OSError:          # removed meanwhile
+                    pass
+    disk = shutil.disk_usage(DATA)
+    return {"games": games, "free": disk.free, "total": disk.total}
 
 
 def library_file(file):
@@ -702,7 +717,7 @@ class Handler(BaseHTTPRequestHandler):
         """GET library, library/<file>, library/<file>/cover; False when not one of them.
         A console sees the packs open to it too; the owner (console None), every package."""
         if parts == ["library"]:
-            self.reply(200, {"items": console_library(console) if console else library_items()})
+            self.reply(200, {"items": console_library(console) if console else library_items(), "space": library_space()})
             return True
         if len(parts) in (2, 3) and parts[0] == "library":
             path = console_package(console, parts[1]) if console else (library_file(parts[1]) or next(

@@ -29,6 +29,7 @@
   window.maosLibraryEvent = function (json) {
     var e;
     try { e = JSON.parse(json); } catch (err) { return; }
+    M.serverSpaceChanged(e.items ? e.space : null);
     if (!e.items) return;              // unreachable: the last list stays
     serverApps = e.items.map(M.serverApp);
     if (!page.hidden) render(true);
