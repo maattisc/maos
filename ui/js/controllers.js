@@ -40,7 +40,7 @@
           '<button class="pill-btn row-btn" data-action="forget" data-address="' + M.esc(p.address) + '">Oublier</button></div>';
       }).join('') || '<div class="row"><span class="row-value">Aucune manette associée</span></div>') +
       (c.searching
-        ? '<div class="row"><span class="save-info">Recherche…<small>Share + PS (DualShock 4) ou Create + PS (DualSense), maintenus jusqu\'au clignotement</small></span></div>'
+        ? '<div class="row"><span class="save-info">Recherche…<small>Share + PS (PS4), Create + PS (PS5) ou bouton d\'association (Xbox), jusqu\'au clignotement</small></span></div>'
         : '') +
       // Found controllers stay listed after the search, so a pairing can finish.
       found.map(function (f) {

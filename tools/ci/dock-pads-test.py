@@ -22,15 +22,19 @@ FAKE = r'''#!/usr/bin/env python3
 import os, pathlib, sys
 d = pathlib.Path(os.environ["FAKE_BT"])
 has = lambda f: (d / f).exists()
-PAD, KEYS = "AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02"
+PAD, KEYS, XBOX, PHONE = ("AA:BB:CC:00:00:0%d" % i for i in (1, 2, 3, 4))
 a = sys.argv[1:]
-if a[:1] == ["info"]:
+if a[:1] == ["info"] and a[1] in (XBOX, PHONE):
+    print("\tName: " + ("Xbox Wireless Controller" if a[1] == XBOX else "Redmi Note 7"))
+    print("\tPaired: " + ("yes" if has("xbox-paired") else "no") + "\n\tConnected: " + ("yes" if has("xbox-connected") else "no"))
+    if has("scan") and (d / "scan").read_text() == "le": print("\tRSSI: -40")
+elif a[:1] == ["info"]:
     pad = a[1] == PAD
     print(f"Device {a[1]} (public)\n\tName: " + ("Wireless Controller" if pad else "Clavier"))
     print("\tIcon: input-" + ("gaming" if pad else "keyboard"))
     print("\tPaired: " + ("yes" if pad and has("paired") else "no"))
     print("\tConnected: " + ("yes" if pad and has("connected") else "no"))
-    if has("scan"): print("\tRSSI: -40")
+    if has("scan") and (d / "scan").read_text() != "le": print("\tRSSI: -40")
 elif a == ["devices", "Paired"]:
     if has("paired"): print(f"Device {PAD} Wireless Controller")
 elif a[:1] == ["disconnect"]:
@@ -38,9 +42,15 @@ elif a[:1] == ["disconnect"]:
 elif a[:1] == ["remove"]:
     (d / "paired").unlink()
 elif a[:1] == ["--agent"]:
+    way = ""
     for line in sys.stdin:
         w = line.split()
-        if w == ["scan", "on"]:
+        if w[0] == "transport": way = w[1]
+        elif w == ["scan", "on"] and way == "le":
+            (d / "scan").write_text(way); print(f"[NEW] Device {XBOX} x\n[NEW] Device {PHONE} y", flush=True)
+        elif w == ["pair", XBOX]: (d / "xbox-paired").touch()
+        elif w == ["connect", XBOX]: (d / "xbox-connected").touch()
+        elif w == ["scan", "on"]:
             (d / "scan").touch(); print(f"[NEW] Device {PAD} Wireless Controller\n[NEW] Device {KEYS} Clavier", flush=True)
         elif w == ["scan", "off"]: (d / "scan").unlink(missing_ok=True)
         elif w[0] == "pair" and not has("refuse"): (d / "paired").touch()
@@ -144,6 +154,25 @@ class Pairing(unittest.TestCase):
         self.assertFalse(self.bt.forget("x; reboot"))
         self.assertTrue(self.bt.forget(pad))
         self.assertEqual(self.bt.list()["paired"], [])
+
+    def test_an_xbox_controller_by_low_energy(self):
+        xbox = "AA:BB:CC:00:00:03"
+        was, bluetooth.TURNS = bluetooth.TURNS, ((bluetooth.CLASSIC, 1), (bluetooth.LOW, 3), (bluetooth.CLASSIC, 1))
+        self.addCleanup(setattr, bluetooth, "TURNS", was)
+        self.assertTrue(self.bt.search())
+        self.assertTrue(wait(lambda: xbox in self.bt.found, 10))
+        self.assertTrue(wait(lambda: not self.bt.searching, 10))
+        self.assertEqual(set(self.bt.found), {"AA:BB:CC:00:00:01", xbox})     # not the phone: classic only
+        self.assertEqual(self.bt.low, {xbox})
+        self.assertTrue(self.bt.pair(xbox))
+        self.assertTrue(wait(lambda: "paired" in self.told, 12), self.told)
+        self.assertTrue((self.d / "xbox-connected").exists())
+
+    def test_an_xbox_controllers_buttons(self):
+        ranges = {0: (0, 65535), 1: (0, 65535), 2: (0, 65535), 5: (0, 65535), 9: (0, 1023), 10: (0, 1023)}
+        p = pads.Pad(-1, "Xbox Wireless Controller", 0x045E, "AA:03", ranges)
+        self.assertEqual([p.keys[k] for k in (0x130, 0x131, 0x133, 0x134, 0x13C, 0xAC)], ["south", "east", "west", "north", "home", "home"])
+        self.assertEqual((p.right, p.triggers), ((2, 5), (10, 9)))
 
     def test_no_bluetooth(self):
         self.bt.here = lambda: False

@@ -29,7 +29,7 @@ GRAB = 0x40044590                          # EVIOCGRAB
 EV_KEY, EV_ABS = 1, 3
 SONY, NINTENDO = 0x054C, 0x057E
 KEYS = {0x130: "south", 0x131: "east", 0x133: "north", 0x134: "west", 0x136: "l1", 0x137: "r1",
-        0x138: "l2", 0x139: "r2", 0x13A: "select", 0x13B: "start", 0x13C: "home", 0x13D: "l3", 0x13E: "r3",
+        0x138: "l2", 0x139: "r2", 0x13A: "select", 0x13B: "start", 0x13C: "home", 0xAC: "home", 0x9E: "select", 0x13D: "l3", 0x13E: "r3",
         0x220: "up", 0x221: "down", 0x222: "left", 0x223: "right"}
 WORDS = {"south": "ok", "east": "back", "start": "menu", "l1": "prev", "r1": "next"}   # Pads.menuWord
 WAYS = ("up", "down", "left", "right")
