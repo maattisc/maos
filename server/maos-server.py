@@ -324,6 +324,8 @@ def read_package(path, file):
             cover = z.getinfo("cover.png").file_size if "cover.png" in names else 0
     except (zipfile.BadZipFile, KeyError, ValueError):
         raise ValueError("not a maOS package (zip with %s)" % ("game.json" if kind == "game" else "app.json")) from None
+    except OSError as e:                              # one that cannot be read hides nothing else
+        raise ValueError("cannot be read (%s)" % (e.strerror or e)) from None
     if not isinstance(info, dict) or info.get("id") != pid or not info.get("name"):
         raise ValueError("its %s must have the id %s and a name" % ("game.json" if kind == "game" else "app.json", pid))
     if kind == "game" and info.get("rom") not in names:
@@ -392,6 +394,9 @@ def library_add(tmp, file):
     else:
         shutil.copyfile(tmp, dest + ".part")
         os.replace(dest + ".part", dest)
+    if hasattr(os, "geteuid") and os.geteuid() == 0:   # added by root: still the server's to read
+        owner = os.stat(library_dir())
+        os.chown(dest, owner.st_uid, owner.st_gid)
     item["size"] = os.path.getsize(dest)
     return item
 

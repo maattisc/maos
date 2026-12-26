@@ -754,6 +754,17 @@ class LibraryTest(ServerCase):
         items, space = got["items"], got["space"]
         self.assertEqual(space["games"], len(package(cover=True)))              # the games only, not the apps
         self.assertTrue(0 < space["free"] <= space["total"])
+        # One that cannot be read is said by the checks; the others still show.
+        real = m.zipfile.ZipFile
+        m.library_cache.clear()
+
+        def closed(path, *a):
+            if str(path).endswith("elon.mapp"):
+                raise PermissionError(13, "Permission denied")
+            return real(path, *a)
+        with mock.patch.object(m.zipfile, "ZipFile", closed):
+            self.assertEqual([i["id"] for i in m.library_items()], ["tetris"])
+            self.assertIn("cannot be read", m.library_report()[1][0]["error"])
         self.assertEqual(sorted(i["file"] for i in items), ["elon.mapp", "tetris.mgame"])
         tetris = next(i for i in items if i["id"] == "tetris")
         self.assertEqual((tetris["platform"], tetris["year"]), ("gb", "1989"))
