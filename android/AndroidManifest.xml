@@ -2,8 +2,8 @@
 <!-- maOS shell: a home-screen (launcher) app that shows the maOS web UI full screen. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.maos.launcher"
-    android:versionCode="99"
-    android:versionName="0.4.94">
+    android:versionCode="100"
+    android:versionName="0.4.95">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

@@ -1191,6 +1191,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Manettes: a player's button stands by their number (controllers.js). */
 #controllers .save-info { margin-right: auto; }
 #controllers .row-btn + .row-value { margin-left: var(--s3); }
+#controllers .row > :first-child { margin-right: auto; }   /* its state and buttons together, on the right */
 
 /* Writing with a controller (keys.js): over the bottom, the page still seen above. */
 .keys {

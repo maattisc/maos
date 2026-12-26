@@ -15,6 +15,9 @@ SEEN = re.compile(r"Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})")
 # The Redmi: the portable console, as a controller (its Manette app).
 NAMES = re.compile(r"controller|gamepad|manette|dualshock|dualsense|gamesir|xbox|joy-?con|8bitdo|redmi", re.I)
 SEARCH_S = 30
+# Classic Bluetooth only, a controller's: the Redmi also speaks low energy, and
+# paired that way BlueZ refuses its buttons ("connection from !bonded device").
+CLASSIC = ("menu scan", "transport bredr", "back")
 
 
 def ask(*args):
@@ -129,7 +132,7 @@ class Bluetooth:
         self.searching = True
         self.tell("searching")
         talk = Talk()
-        talk.say("power on", "scan on")
+        talk.say("power on", *CLASSIC, "scan on")
         end = time.monotonic() + SEARCH_S
         while time.monotonic() < end and not stop.wait(1):
             for a in talk.seen - set(self.found):
@@ -160,7 +163,7 @@ class Bluetooth:
 
     def join(self, _stop, a):
         talk = Talk()
-        talk.say("power on", "default-agent", "pairable on", "scan on")
+        talk.say("power on", "default-agent", "pairable on", *CLASSIC, "scan on")
         ok = self.until(lambda: "RSSI" in info(a), 12)   # BlueZ forgets it soon after a search
         if ok:
             talk.say("scan off", f"pair {a}")

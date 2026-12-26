@@ -117,9 +117,9 @@ final class RemotePad {
                 else if (s == BluetoothAdapter.STATE_OFF) { hid = null; host = null; registered = false; say("error"); }
                 return;
             }
-            // Only while the Manette app waits for its first pairing.
+            // Only while the Manette app is open and not connected.
             BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-            if (d == null || paired() != null) return;
+            if (d == null || host != null) return;
             try {
                 d.setPairingConfirmation(true);
                 if (isOrderedBroadcast()) abortBroadcast();
@@ -153,7 +153,6 @@ final class RemotePad {
         @Override public void onAppStatusChanged(BluetoothDevice d, boolean is) {
             registered = is;
             if (!on || !is) return;
-            visible(paired() == null);
             handler.removeCallbacks(connect);
             handler.post(connect);
         }
@@ -182,9 +181,11 @@ final class RemotePad {
     private final Runnable connect = new Runnable() {
         @Override public void run() {
             if (!on || host != null || !registered || hid == null) return;
+            // Seen all along: the Kubb may have forgotten it, and pairs it again.
+            visible(true);
             BluetoothDevice d = paired();
             if (d != null) hid.connect(d);
-            else { visible(true); say("pairing"); }
+            else say("pairing");
             handler.postDelayed(this, RETRY_MS);
         }
     };
