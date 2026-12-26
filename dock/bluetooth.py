@@ -10,6 +10,8 @@ import subprocess
 import threading
 import time
 
+import pads
+
 ADDRESS = re.compile(r"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$")
 SEEN = re.compile(r"Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})")
 # The Redmi: the portable console, as a controller (its Manette app).
@@ -37,6 +39,11 @@ def ask(*args):
 def info(address):
     """One device: {"Name", "Icon", "Paired", "Connected", "RSSI" (only while it is seen), ...}."""
     return dict(re.findall(r"^\s+(\w+): (.*)$", ask("info", address), re.M))
+
+
+def read_here(address):
+    """Its buttons are read here: Linux made it a controller."""
+    return address in {a for _, _, a in pads.found().values()}
 
 
 def is_pad(d):
@@ -181,6 +188,14 @@ class Bluetooth:
             time.sleep(0.5)
         return False
 
+    def agreed(self, talk, a):
+        """Paired? A low energy one may be asked about first: chosen on the TV, so yes."""
+        if info(a).get("Paired") == "yes":
+            return True
+        if a in self.low:
+            talk.say("yes")
+        return False
+
     def join(self, _stop, a):
         if a in self.both:
             ask("remove", a)                             # met again by classic Bluetooth alone (CLASSIC, above)
@@ -189,8 +204,14 @@ class Bluetooth:
         ok = self.until(lambda: "RSSI" in info(a), 20)   # BlueZ forgets it soon after a search
         if ok:
             talk.say("scan off", f"pair {a}")
-            ok = self.until(lambda: info(a).get("Paired") == "yes", 20)
-        if ok:
+            ok = self.until(lambda: self.agreed(talk, a), 20)
+        if ok and a in self.low:
+            # Its services are read after the pairing. Ended before (as with "connect" and
+            # "quit" at once), it stays connected without buttons: BlueZ keeps none of them.
+            talk.say(f"trust {a}")
+            self.until(lambda: read_here(a), 30)
+            self.found.pop(a, None)
+        elif ok:
             talk.say(f"trust {a}", f"connect {a}")       # trusted: the PS button is enough from now on
             self.until(lambda: info(a).get("Connected") == "yes", 8)
             self.found.pop(a, None)

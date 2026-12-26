@@ -116,6 +116,12 @@ rfkill unblock bluetooth || true
 C=/etc/bluetooth/main.conf
 if grep -q '^#\?\s*Privacy\s*=' "$C"; then sed -i 's/^#\?\s*Privacy\s*=.*/Privacy = device/' "$C"
 else sed -i 's/^\[General\]/[General]\nPrivacy = device/' "$C"; fi
+# The Xbox controllers (low energy): the short delays they want, as tested with a real one.
+sed -i -E 's/^#?\s*JustWorksRepairing\s*=.*/JustWorksRepairing = confirm/
+s/^#?\s*MinConnectionInterval\s*=.*/MinConnectionInterval=7/
+s/^#?\s*MaxConnectionInterval\s*=.*/MaxConnectionInterval=9/
+s/^#?\s*ConnectionLatency\s*=.*/ConnectionLatency=0/
+s/^#?\s*ConnectionSupervisionTimeout\s*=.*/ConnectionSupervisionTimeout=200/' "$C"
 systemctl enable -q bluetooth
 systemctl restart bluetooth
 

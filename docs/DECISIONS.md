@@ -4,6 +4,17 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-26 — An Xbox controller's pairing is held until its buttons are read
+
+**Decided** (Dock 0.7.4): paired from the TV, a real Xbox Series controller (firmware
+5.09, BlueZ 5.82) stayed on "Connexion…": connected, no buttons. maOS sent "connect"
+and closed bluetoothctl as soon as it was paired. Paired by hand with bluetoothctl kept
+open, Linux read its services and made it a controller. So for low energy maOS answers
+BlueZ's question, sends no "connect", and keeps it open until the buttons are read
+(30 s at most). Classic controllers: unchanged.
+The installer also writes the delays set on that Kubb (`/etc/bluetooth/main.conf`);
+alone they were not enough, and whether they are needed is not known.
+
 ## 2026-12-26 — Xbox controllers on the Kubb, by low energy
 
 **Decided** (UI 0.9.118, Dock 0.7.3): the Xbox controllers of today speak only
