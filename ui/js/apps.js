@@ -1,5 +1,5 @@
 // apps.js: what maOS itself offers, the same on every console: its own apps
-// (Bibliothèque, Diffusion) and the free games of the Bibliothèque.
+// (Bibliothèque, Manettes) and the free games of the Bibliothèque.
 //
 // The rest belongs to each console and is not written here (see core.js,
 // "Catalog"): personal apps and game names come from the console's
@@ -17,8 +17,7 @@
 //   open         'url'   -> opens `url` full screen
 //                'soon'  -> placeholder screen
 //                'library' -> opens the Bibliothèque page
-//                'cast'  -> opens the Diffusion page (TV)
-//                'controllers' -> opens the Manettes page (on the Dock only)
+//                'controllers' -> opens the Manettes page (on the Kubb only)
 //                'remote' -> this console becomes a controller (on the portable one only)
 //                'game'  -> retro game: maOS runs `game.rom` (a file in
 //                           /sdcard/maOS/roms on the console) with the
@@ -54,24 +53,11 @@ window.MAOS_APPS = [
     </svg>`,
   },
   {
-    id: 'cast',
-    name: 'Diffusion',
-    category: 'Système',
-    system: true,
-    open: 'cast',                      // the console's screen on a TV (cast.js)
-    colors: ['#b18cff', '#7a55e6'],
-    icon: `<svg viewBox="0 0 40 40" fill="none">
-      <rect x="1.5" y="5" width="37" height="24" rx="5" stroke="white" stroke-width="4"/>
-      <path d="M13 36h14" stroke="white" stroke-width="4" stroke-linecap="round"/>
-      <path d="M14.5 21.5a7.5 7.5 0 0 1 11 0M10.5 17.5a13 13 0 0 1 19 0" stroke="white" stroke-width="3.2" stroke-linecap="round" opacity=".9"/>
-    </svg>`,
-  },
-  {
     id: 'controllers',
     name: 'Manettes',
     category: 'Système',
     system: true,
-    open: 'controllers',               // the players, batteries, pairing, on the Dock (controllers.js)
+    open: 'controllers',               // the players, batteries, pairing, on the Kubb (controllers.js)
     colors: ['#4fd6a8', '#1fa37c'],
     icon: `<svg viewBox="0 0 40 40" fill="none">
       <path d="M12 9h16c6 0 9.5 5 10.5 13 .7 5.5-1 9-4.5 9-3.5 0-5-3.5-7.5-6.5h-13C11 27.5 9.5 31 6 31c-3.5 0-5.2-3.5-4.5-9C2.5 14 6 9 12 9z" fill="white"/>

@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# maOS (docs/DOCK.md, "The whole console on the TV"): ADB over the network
-# on port 5555, so the Dock can show the console with scrcpy. Still
+# maOS: ADB over the network on port 5555, to work on the portable console
+# without its cable. Still
 # protected by its key: only the devices authorized once (the PC, the Dock)
 # get in; ro.adb.secure is never touched.
 # Goes in /data/adb/service.d/ (Magisk runs it at every start, as root).

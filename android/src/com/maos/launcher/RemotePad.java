@@ -130,6 +130,20 @@ final class RemotePad {
         }
     };
 
+    /** maOS is in front again. Android takes the role back from an app that is
+     *  not (the screen off): it is asked again here, and the call goes on. */
+    void resume() {
+        if (!on || host != null) return;
+        handler.removeCallbacks(connect);
+        handler.post(connect);
+    }
+
+    /** Becomes a controller; refused (no harm) when it is one already, or not in front. */
+    private void register() {
+        hid.registerApp(new BluetoothHidDeviceAppSdpSettings("maOS", "Manette", "maOS",
+                BluetoothHidDevice.SUBCLASS2_GAMEPAD, DESCRIPTOR), null, null, handler::post, callback);
+    }
+
     private void open() {
         BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
         boolean asked = a.getProfileProxy(ctx, new BluetoothProfile.ServiceListener() {
@@ -137,9 +151,8 @@ final class RemotePad {
                 handler.post(() -> {
                     if (!on) { a.closeProfileProxy(BluetoothProfile.HID_DEVICE, proxy); return; }
                     hid = (BluetoothHidDevice) proxy;
-                    BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
-                            "maOS", "Manette", "maOS", BluetoothHidDevice.SUBCLASS2_GAMEPAD, DESCRIPTOR);
-                    if (!hid.registerApp(sdp, null, null, handler::post, callback)) say("error");
+                    handler.removeCallbacks(connect);
+                    handler.post(connect);
                 });
             }
             @Override public void onServiceDisconnected(int profile) {
@@ -180,13 +193,14 @@ final class RemotePad {
     /** Calls the Kubb until it answers: it may be asleep, or on its way. */
     private final Runnable connect = new Runnable() {
         @Override public void run() {
-            if (!on || host != null || !registered || hid == null) return;
+            if (!on || host != null || hid == null) return;
+            handler.postDelayed(this, RETRY_MS);
+            if (!registered) { register(); return; }         // onAppStatusChanged goes on
             // Seen all along: the Kubb may have forgotten it, and pairs it again.
             visible(true);
             BluetoothDevice d = paired();
             if (d != null) hid.connect(d);
             else say("pairing");
-            handler.postDelayed(this, RETRY_MS);
         }
     };
 

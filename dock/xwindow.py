@@ -1,4 +1,4 @@
-"""maOS on the Dock: another program's window put away and brought back, and its
+"""maOS on the Kubb: another program's window put away and brought back, and its
 picture, for the pause menu over it (dolphin.py). Plain Xlib: nothing to install."""
 import ctypes
 import struct

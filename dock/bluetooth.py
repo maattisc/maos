@@ -1,4 +1,4 @@
-"""maOS on the Dock: controllers paired with the Dock itself (docs/CONTROLLERS.md).
+"""maOS on the Kubb: its Bluetooth (docs/CONTROLLERS.md).
 
 Search, pair, disconnect and forget, for the Manettes app on the TV, through BlueZ's own
 command (bluetoothctl). Steps are told in the words the interface knows:

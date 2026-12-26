@@ -72,8 +72,6 @@ screens holding a valid **pass**.
   removed in maOS Admin loses its access at once.
 - **Phone pass**: a phone has no key. The QR code of a game session gives
   it a pass for that session only: the console vouches for the phone.
-- **Dock pass**: the Dock (`docs/DOCK.md`) is paired once, like a console,
-  and holds its own key.
 - **Private pictures arrive by short-lived links**: the server gives them
   only to a screen holding a valid pass, and the links expire quickly.
   Links rather than cookies, because phones' browsers block cookies from a

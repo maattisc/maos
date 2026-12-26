@@ -13,8 +13,8 @@ import org.json.JSONObject;
  * The emulators (libretro cores) maOS has pinned: tools/cores/cores.json,
  * copied into the APK as assets/cores.json. Each core is a copy of
  * libretro's build in a GitHub release of maOS ("cores-<date>"), checked by
- * its SHA-256, so the console and the Dock run the same build
- * (docs/DOCKED.md, rule 3; tools/cores/pin-cores.py).
+ * its SHA-256, so both consoles run the same build
+ * (docs/EMULATORS.md; tools/cores/pin-cores.py).
  *
  * A core not in the list (or an APK without it) comes from libretro's
  * nightly builds, as before. A core already on the console is kept: its save

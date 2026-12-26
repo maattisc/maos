@@ -13,8 +13,9 @@ saves, shares the family's games, and is managed from a phone (a page signed
 into by QR code) with alerts when something goes wrong. One command installs
 it on Ubuntu or Debian: `server/README.md`.
 
-maOS is first the family's console: a Redmi Note 7 on crDroid, rooted, set up
-by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
+maOS is one household's: a portable console (a Redmi Note 7 on crDroid, rooted,
+set up by cable, `docs/CRDROID.md`) and one on the TV (a Kubb mini PC,
+`docs/KUBB.md`), joined by the family's server. Why it is built this way: `docs/DECISIONS.md`.
 
 ## Layout
 
@@ -23,7 +24,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `ui/`             | The maOS interface (HTML/CSS/JS): home, Bibliothèque, settings |
 | `ui/js/apps.js`   | The catalog: every app and free game maOS can install        |
 | `ui/js/*.js`      | One file per part: `core` (shared, profiles), `home`,        |
-|                   | `library` (games, saves), `cast` (Diffusion), `profiles`, `settings`, `main` |
+|                   | `library` (games, saves), `controllers`, `profiles`, `settings`, `main` |
 | `android/`        | The Android shell: launcher app that hosts the UI            |
 | `build.ps1`       | Builds the shell APK, optionally installs it on the phone    |
 | `release.ps1`     | Publishes a new UI version as a GitHub Release               |
@@ -36,7 +37,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `tools/kernel/`   | The family console's kernel: crDroid's, plus a switch for the USB port's power (docs/CRDROID.md) |
-| `dock/`           | maOS on the Dock: the Dock's shell, its games' player, its page's bridge, its service (docs/DOCKED.md) |
+| `dock/`           | maOS on the Kubb, the console on the TV: its shell, its games' player, its service (docs/KUBB.md) |
 | `tools/cores/`    | The emulators maOS pins: their list (`cores.json`) and `pin-cores.py`, run by the "Pin the cores" workflow |
 | `tools/wifi/`     | The Magisk module that stops crDroid's constant Wi-Fi scans (docs/CRDROID.md) |
 | `server/admin.html`, `server/admin/js/` | maOS Admin: the server's page, and by cable (WebUSB) at https://maattisc.github.io/maos/admin/: install maOS, games, packs |
@@ -45,9 +46,8 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
 | `docs/MPACK.md`   | Packs and codes, and maOS Admin (design, not built yet)      |
 | `docs/MEMBERS.md` | Family members, unlocks, protected apps (design, not built yet) |
-| `docs/DOCK.md`    | The Dock: the TV without lag for web apps (design, not built yet) |
 | `docs/BRIDGE.md`  | The bridge: every call between the interface and its shell (checked in CI) |
-| `docs/DOCKED.md`  | maOS on the Dock: the same maOS run by the Dock, no video (design, not built yet) |
+| `docs/KUBB.md`    | The Kubb: maOS on the TV, set up from a bare PC, and how it works |
 | `docs/DECISIONS.md` | Why maOS is the way it is: every decision, newest first     |
 | `docs/CRDROID.md` | The family console on crDroid: files, steps, result          |
 
@@ -69,9 +69,8 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
   `build.ps1 -Publish`): the rooted console installs it by itself and
   restarts maOS. Without root, shells still go through `build.ps1 -Install`.
 - On the **rooted** console the shell also re-applies the system settings
-  at every start (landscape, wireless display, location, frozen apps),
-  keeps the battery charge limit (80 %), connects TVs (Diffusion app) and
-  powers off or restarts the console. See `docs/REBUILD.md`.
+  at every start (landscape, location, frozen apps), keeps the battery
+  charge limit (80 %) and powers off or restarts the console. See `docs/REBUILD.md`.
 - **Apps** are separate projects. maOS lists them in its Bibliothèque
   (`ui/js/apps.js`) and opens them, for now as web apps served on the home
   network. "Installing" one only puts it on the shelf: nothing is downloaded.
@@ -197,7 +196,7 @@ one console:
 
 ```json
 {
-  "modules": { "retro": true, "freeGames": true, "apps": true, "cast": true },
+  "modules": { "retro": true, "freeGames": true, "apps": true },
   "games": { "zelda": { "name": "The Legend of Zelda", "artPosition": "50%" } }
 }
 ```

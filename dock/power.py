@@ -122,8 +122,7 @@ class Power:
         self.dock.to_pages("maosScreenOn", [])
         self.hold()
         threading.Timer(WAKE_S, self.renew).start()
-        if self.dock.local:
-            threading.Timer(8, self.dock.local.server.backup).start()       # the network is back by then
+        threading.Timer(8, self.dock.local.server.backup).start()       # the network is back by then
 
     # -------------------------------------------------------------- A game ----
     def rest(self):
@@ -148,11 +147,10 @@ class Power:
         self.sent()
 
     def sent(self):
-        local = self.dock.local
-        if local and self.dock.console is local:
-            local.server.backup()
-            time.sleep(0.1)
-            until(lambda: not local.server.running, 5)
+        server = self.dock.local.server
+        server.backup()
+        time.sleep(0.1)
+        until(lambda: not server.running, 5)
 
     # ------------------------------------------------------------ By itself ----
     def picture(self, again=False):

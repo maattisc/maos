@@ -6,7 +6,7 @@
 #   asset maos-ui-<version>.zip (as release.ps1).
 #   The Dock's shell: VERSION in dock/maos-dock.py -> release "dock-v<version>",
 #   asset maos-dock-<version>.zip (dock/, and the list of the emulators), which
-#   the Dock installs by itself (dock/updates.py).
+#   the Kubb installs by itself (dock/updates.py).
 #   The Android shell: android/AndroidManifest.xml's versionName -> release
 #   "shell-v<version>", asset maos-shell-<version>.apk, signed with the maOS
 #   key (as build.ps1 -Publish). Needs two repository secrets, set once from

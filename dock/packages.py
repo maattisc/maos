@@ -1,4 +1,4 @@
-"""maOS on the Dock: the packages of games (.mgame) and apps (.mapp), opened
+"""maOS on the Kubb: the packages of games (.mgame) and apps (.mapp), opened
 into its own console's folders (docs/PACKAGES.md; the rules of the portable's
 GamePackages.java and AppPackages.java). Nothing is written unless the package
 is whole; a newer one replaces the older, saves apart."""

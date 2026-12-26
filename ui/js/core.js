@@ -6,7 +6,7 @@
 //
 // A WebView cannot load ES modules from local files, so the scripts
 // share one object, `window.maos`, and are loaded in order by index.html:
-// version, apps, core, home, library, cast, controllers, profiles, settings, pad, main.
+// version, apps, core, home, library, controllers, profiles, settings, pad, main.
 
 (function () {
   'use strict';
@@ -15,14 +15,12 @@
 
   M.VERSION = window.MAOS_VERSION || '0.0.0';
   M.bridge = window.MaOS || null;
-  // Where the interface runs: "hand" (the console) or "dock" (the Dock runs
-  // it, docs/DOCKED.md). Shells before 0.4.76 have no getPlace: in hand.
+  // Where the interface runs: "hand" (the console) or "dock" (the Kubb runs
+  // it, docs/KUBB.md). Shells before 0.4.76 have no getPlace: in hand.
   M.place = M.bridge && M.bridge.getPlace ? String(M.bridge.getPlace()) : 'hand';
   document.documentElement.dataset.place = M.place;   // the rings' width (maos.css, --px)
-  // On the Dock with no console on it: the Dock is the console (Dock 0.6.0+).
-  M.alone = M.place === 'dock' && !!(M.bridge.isAlone && M.bridge.isAlone());
   // The console's own files (covers, app icons, the family's pictures): its
-  // folder in hand; on the Dock, asked of the console by the Dock's shell.
+  // folder in hand; on the Kubb, given by its shell.
   M.FILES = M.place === 'dock' ? location.origin + '/files/'
     : 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/';
   M.$ = function (id) { return document.getElementById(id); };
@@ -39,8 +37,7 @@
   // (sounds, auto sleep), and only maOS writes them.
 
   var cache = {};
-  // On the Dock, the storage is the console's: read once from it, and every
-  // change written back to it (docs/DOCKED.md, rule 2). The Dock keeps none.
+  // On the Kubb, the storage is the shell's: read once, every change written to it.
   var onDock = M.place === 'dock';
   if (onDock) {
     // A console always has profiles: without them it did not answer, it is not
@@ -510,7 +507,7 @@
   //   - the automatic library: every game file in /sdcard/maOS/roms
   //     (shell 0.4.22+), its platform from its extension.
   // Like on the Switch, apps are installed for the whole console: every
-  // profile sees them. System apps (Bibliothèque, Diffusion) come after the others.
+  // profile sees them. System apps (Bibliothèque, Manettes) come after the others.
 
   M.config = (function () {
     try {
@@ -520,7 +517,7 @@
     } catch (e) { return {}; }
   })();
   // Modules: retro (retro games), freeGames (Bibliothèque downloads),
-  // apps (personal web apps), cast (Diffusion). All on unless the config says no.
+  // apps (personal web apps). All on unless the config says no.
   M.hasModule = function (name) { return !M.config.modules || M.config.modules[name] !== false; };
 
   var PLATFORMS = {
@@ -537,7 +534,7 @@
     sms: { name: 'Master System', core: 'genesis_plus_gx', colors: ['#ff8a8a', '#d93a4a'] },
     gg: { name: 'Game Gear', core: 'genesis_plus_gx', colors: ['#7fd3a8', '#2e9e6e'] },
     nds: { name: 'Nintendo DS', core: 'melondsds', colors: ['#b8c2d4', '#6c7a94'] },
-    // dock: played on the TV only (dock/dolphin.py), this console is too slow for it.
+    // dock: the Kubb plays it (dock/dolphin.py), the portable console is too slow for it.
     gc: { name: 'GameCube', core: 'dolphin', dock: true, colors: ['#8f86e0', '#5a4fb5'] },
     rvz: { name: 'GameCube', core: 'dolphin', dock: true, colors: ['#8f86e0', '#5a4fb5'] },
     iso: { name: 'GameCube', core: 'dolphin', dock: true, colors: ['#8f86e0', '#5a4fb5'] },
@@ -570,7 +567,7 @@
   // (android AppPackages), without Wi-Fi.
   M.APPS_DIR = M.FILES + 'apps/';
   M.APPS_HOST = '.apps.maos.invalid';
-  // On the Dock, its shell serves them at its own address for each (window.maosAppOrigin).
+  // On the Kubb, its shell serves them at its own address for each (window.maosAppOrigin).
   function startUrl(id, start) {
     var origin = window.maosAppOrigin ? window.maosAppOrigin(id) : 'https://' + id + M.APPS_HOST;
     return origin + '/' + String(start).split('/').map(encodeURIComponent).join('/');
@@ -640,15 +637,16 @@
   }
 
   var builtIn = (window.MAOS_APPS || []).filter(function (a) {
-    if (a.open === 'controllers') return M.place === 'dock' && !!M.bridge.movePlayer;   // Dock 0.5.8+
+    if (a.open === 'controllers') return M.place === 'dock' && !!M.bridge.movePlayer;
     if (a.open === 'remote') return M.place !== 'dock' && !!(M.bridge && M.bridge.startRemotePad);   // shell 0.4.94+
-    if (a.open === 'cast') return M.alone ? false : M.place === 'dock' || M.hasModule('cast');   // on the TV: "Arrêter" (cast.js)
     if (a.download) return M.hasModule('freeGames') && M.hasModule('retro');
     if (a.open === 'game') return M.hasModule('retro');
     return true;
   });
   M.CATALOG = builtIn.concat(personalApps(builtIn), library(builtIn));
   M.appById = function (id) { return M.CATALOG.filter(function (a) { return a.id === id; })[0]; };
+  // A game or an app for the Kubb only: not on the portable console's home, nor offered to it.
+  M.canRun = function (a) { return !a.dock || M.place === 'dock'; };
   function isUserApp(id) { var a = M.appById(id); return !!a && !a.system; }
   var systemApps = M.CATALOG.filter(function (a) { return a.system; });
 

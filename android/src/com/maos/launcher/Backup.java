@@ -70,8 +70,7 @@ final class Backup {
 
     private final FamilySaves family;
 
-    /** mayTake: false while a game on the TV may be using the saves. */
-    Backup(Context ctx, Listener listener, java.util.function.BooleanSupplier mayTake) {
+    Backup(Context ctx, Listener listener) {
         this.ctx = ctx.getApplicationContext();
         this.listener = listener;
         File home = ctx.getExternalFilesDir(null);         // Games.home is set later
@@ -81,7 +80,7 @@ final class Backup {
             } catch (HttpError e) {
                 throw new FamilySaves.Refused(e.code);
             }
-        }, mayTake);
+        });
     }
 
     private SharedPreferences prefs() {

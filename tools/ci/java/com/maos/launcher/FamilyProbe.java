@@ -22,7 +22,6 @@ import org.json.JSONObject;
 public final class FamilyProbe {
     private static String cut = "";
     private static JSONObject during;
-    private static boolean mayTake = true;
 
     public static void main(String[] args) throws Exception {
         File home = new File(args[0]);
@@ -37,13 +36,12 @@ public final class FamilyProbe {
                 if (d.has("path")) java.nio.file.Files.write(new File(home, "saves/" + d.getString("path")).toPath(), d.getString("data").getBytes(StandardCharsets.UTF_8));
             }
             return got;
-        }, () -> mayTake);
+        });
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         for (String line; (line = in.readLine()) != null; ) {
             JSONObject c = new JSONObject(line), out = new JSONObject();
             cut = c.optString("cut");
             during = c.optJSONObject("during");
-            mayTake = !c.optBoolean("docked");
             try {
                 switch (c.getString("do")) {
                     case "sync": {

@@ -1,11 +1,8 @@
-"""maOS on the Dock: its home Wi-Fi, by NetworkManager (docs/BRIDGE.md, "Wi-Fi").
-
-The console's own network (Diffusion, console-on-tv.py) is never shown here."""
+"""maOS on the Kubb: its Wi-Fi, by NetworkManager (docs/BRIDGE.md, "Wi-Fi")."""
 import re
 import subprocess
 import threading
 
-OURS = "maos-direct"
 
 
 def nmcli(*args, timeout=10):
@@ -42,7 +39,7 @@ class Wifi:
         """Networks around, the strongest of each name: {name: (signal, secure, in use)}."""
         out = {}
         for r in rows(nmcli("-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "no")):
-            if len(r) == 4 and r[1] and r[1] != OURS:
+            if len(r) == 4 and r[1]:
                 on, signal = r[0] == "*", int(r[2] or 0)
                 was = out.get(r[1], (0, False, False))
                 out[r[1]] = (max(signal, was[0]), r[3] not in ("", "--"), on or was[2])
@@ -74,7 +71,7 @@ class Wifi:
         return self.networks()
 
     def connect(self, ssid, password):
-        if not isinstance(ssid, str) or not ssid or ssid == OURS or self.joining or not self.available():
+        if not isinstance(ssid, str) or not ssid or self.joining or not self.available():
             return False
         self.joining = ssid
         threading.Thread(target=self._connect, args=(ssid, password or ""), daemon=True).start()

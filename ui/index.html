@@ -91,22 +91,13 @@
     <div class="page-scroll" id="saves-content"></div>
   </section>
 
-  <!-- Manettes: the players and their controllers, on the Dock -->
+  <!-- Manettes: the players and their controllers, on the Kubb -->
   <section id="controllers" class="page" hidden aria-label="Manettes">
     <header class="page-bar">
       <button class="back-btn" id="controllers-back" aria-label="Retour"></button>
       <h1>Manettes</h1>
     </header>
     <div class="page-scroll" id="controllers-content"></div>
-  </section>
-
-  <!-- Diffusion: the console's screen on a TV (Miracast) -->
-  <section id="cast" class="page" hidden aria-label="Diffusion">
-    <header class="page-bar">
-      <button class="back-btn" id="cast-back" aria-label="Retour"></button>
-      <h1>Diffusion</h1>
-    </header>
-    <div class="page-scroll" id="cast-content"></div>
   </section>
 
   <!-- Settings: a full page, sections on the left, content on the right -->
@@ -137,7 +128,7 @@
   <!-- Update notice -->
   <div id="toast" class="toast" hidden role="status"></div>
 
-  <!-- A game on the TV (the Dock only): its preparation, its pause menu (main.js) -->
+  <!-- A game on the TV (the Kubb only): its preparation, its pause menu (main.js) -->
   <div id="dockgame" class="dockgame" hidden>
     <div class="dockgame-load" id="dockgame-load">
       <span class="dockgame-name" id="dockgame-name"></span>
@@ -158,15 +149,9 @@
     </div>
   </div>
 
-  <!-- On the Dock: the TV shows maOS, the console waits (main.js) -->
-  <div id="docked" class="docked" hidden>
-    <span class="docked-title">Diffusion</span>
-    <button class="pill-btn" id="docked-leave">Arrêter</button>
-  </div>
-
   <!-- The portable console as a controller (remote.js) -->
-  <div id="remote" class="docked" hidden>
-    <span class="docked-title">Manette</span>
+  <div id="remote" class="remote" hidden>
+    <span class="remote-title">Manette</span>
     <span id="remote-state"></span>
     <button class="pill-btn" id="remote-leave">Arrêter</button>
   </div>
@@ -190,7 +175,6 @@
   <script src="js/core.js"></script>
   <script src="js/home.js"></script>
   <script src="js/library.js"></script>
-  <script src="js/cast.js"></script>
   <script src="js/controllers.js"></script>
   <script src="js/remote.js"></script>
   <script src="js/profiles.js"></script>

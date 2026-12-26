@@ -6,9 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
-import android.hardware.display.DisplayManager;
 import android.media.AudioManager;
-import android.media.MediaRouter;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -20,7 +18,6 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
-import android.view.Display;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -65,9 +62,6 @@ public class MainActivity extends Activity {
     private GameDownloads downloads;
     private Controllers controllers;
     private RemotePad remotePad;           // this console as a controller of the other one (the Manette app)
-    private Dock dock;                     // the whole console on the TV, no network needed
-    private volatile DockLink dockLink;    // maOS on the Dock: the link to its shell, once set up
-    private volatile String dockPad = "";  // the buttons the Dock wants ("game": every button)
     private Bridge bridge;
 
     private void controllerEvent(String json) {
@@ -75,14 +69,8 @@ public class MainActivity extends Activity {
     }
 
     /** An event for the interface (docs/BRIDGE.md, "Events"): window.<name>(args)
-     *  in maOS's page, from any thread. While the console is on the Dock
-     *  (DockLink), the console's events go to the Dock too, and the
-     *  controller's go to the Dock only: maOS's own page waits meanwhile. */
+     *  in maOS's page, from any thread. */
     void emit(String name, Object... args) {
-        DockLink link = dockLink;
-        boolean toDock = link != null && link.linked();
-        if (toDock) link.event(name, args);
-        if (toDock && DockLink.BUTTONS.contains(name)) return;
         StringBuilder js = new StringBuilder("window.").append(name).append(" && window.").append(name).append("(");
         for (int i = 0; i < args.length; i++) {
             if (i > 0) js.append(',');
@@ -116,15 +104,11 @@ public class MainActivity extends Activity {
     // Power button: maOS shows its lock screen when the screen goes off, and
     // again when it comes back on (in case the page was paused in between).
     // A USB controller's power is cut meanwhile (PadPower), in a game too.
-    // The Dock is looked for only while the screen is on (Dock).
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             boolean off = Intent.ACTION_SCREEN_OFF.equals(intent.getAction());
-            // On the Dock, the controller stays powered: it plays on the TV.
-            if (off && !(dock != null && dock.docked())) PadPower.screenOff(context);
-            else if (!off) PadPower.screenOn();
-            if (off) dock.screenOff(); else dock.screenOn();
+            if (off) PadPower.screenOff(context); else PadPower.screenOn();
             emit(off ? "maosScreenOff" : "maosScreenOn");
         }
     };
@@ -164,220 +148,19 @@ public class MainActivity extends Activity {
     // A game app open (Bridge.setAppPad "game"): every button of every
     // controller goes to it, pressed and released, with its player, as
     // window.maosAppPad(player, button, pressed) (ui/js/pad.js); home still
-    // goes home, the Android back still leaves. The Dock is told which
-    // controller it is, and says who is which player itself (dock/pads.py).
+    // goes home, the Android back still leaves.
     private volatile String appPad = "";   // the open app's controller: "game", or "" for maOS's words
     private final AppPad gamePad = new AppPad(new AppPad.Listener() {
         @Override public void button(int device, String name, boolean pressed) {
-            DockLink l = dockLink;
-            if (l != null && l.linked()) { emit("maosAppPad", Pads.id(device), name, pressed); return; }
             int player = Pads.port(device);
             if (player >= 0) emit("maosAppPad", player, name, pressed);
         }
-        // How far the sticks and triggers are pushed: for the Dock's games only.
-        @Override public void axes(int device, int[] v) {
-            DockLink l = dockLink;
-            if (l != null && l.linked()) emit("maosAppAxes", Pads.id(device), v[0], v[1], v[2], v[3], v[4], v[5]);
-        }
     });
     private boolean inGameApp() {
-        DockLink l = dockLink;
-        if (l != null && l.linked()) return "game".equals(dockPad);   // the Dock's page has the controller
         return appOpen && "game".equals(appPad);
     }
 
-    /** maOS on the Dock (DockLink): what its link needs from maOS. */
-    private final class LinkHost implements DockLink.Host {
-        @Override public Object bridge() { return bridge; }
-        @Override public String key() { return bridgeKey; }
-        @Override public String bridgeList() throws java.io.IOException { return new String(asset("bridge.json"), "UTF-8"); }
-        @Override public byte[] uiZip() throws java.io.IOException { return zipUi(); }
-        // The Dock's shell of this release (dock/ in the APK): the console brings it.
-        @Override public byte[] dockShellZip() throws java.io.IOException {
-            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-            try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bytes)) {
-                String[] names = getAssets().list("dock");
-                if (names != null) for (String n : names) {
-                    z.putNextEntry(new java.util.zip.ZipEntry(n));
-                    z.write(asset("dock/" + n));
-                    z.closeEntry();
-                }
-            }
-            return bytes.toByteArray();
-        }
-        @Override public String dockShellVersion() {
-            try {
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^VERSION = \"([0-9.]+)\"")
-                        .matcher(new String(asset("dock/maos-dock.py"), "UTF-8"));
-                return m.find() ? m.group(1) : null;
-            } catch (java.io.IOException e) { return null; }
-        }
-        @Override public String uiVersion() {
-            try {
-                File f = new File(getFilesDir(), "ui/version.json");
-                byte[] b = f.isFile() ? java.nio.file.Files.readAllBytes(f.toPath()) : asset("ui/version.json");
-                return new JSONObject(new String(b, "UTF-8")).optString("version");
-            } catch (Exception e) { return ""; }
-        }
-        @Override public byte[] file(String path) throws java.io.IOException {
-            File base = path.startsWith("old-art/") ? new File(Games.maosDir(), "art") : getExternalFilesDir(null);
-            if (base == null) return null;
-            File f = new File(base, path.startsWith("old-art/") ? path.substring(8) : path).getCanonicalFile();
-            if (!f.getPath().startsWith(base.getCanonicalPath() + File.separator)) return null;
-            if (!f.isFile() || f.length() > (8 << 20)) return null;
-            return java.nio.file.Files.readAllBytes(f.toPath());
-        }
-        // A game on the TV: its files as GameActivity finds them, the profile's saves.
-        @Override public File gameFile(String kind, String core, String rom, String profile) throws java.io.IOException {
-            if (!Games.safeName(core) || !Games.safeName(rom) || !Games.safeName(profile)) return null;
-            File files = getExternalFilesDir(null);
-            if (files == null) return null;
-            String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
-            switch (kind) {
-                case "rom": {
-                    File f = new File(files, "roms/" + rom);
-                    return f.isFile() ? f : new File(Games.maosDir(), "roms/" + rom);
-                }
-                case "srm": case "state": return new File(files, "saves/" + profile + "/" + base + "." + kind);
-                case "core": return dockCore(core);
-                default: return null;
-            }
-        }
-        // An app carried in its package, opened on the TV: its files, as the WebView here gets them.
-        @Override public File appFile(String id, String path) throws java.io.IOException {
-            return AppPackages.webFile(id, path);
-        }
-        @Override public String appType(String path) {
-            return AppPackages.mime(path);
-        }
-        @Override public String dockCoreSha(String core) {
-            Cores.Pin pin = Cores.pinned(MainActivity.this, core, "x86_64-linux");
-            return pin == null ? null : pin.sha256;
-        }
-        @Override public boolean putSave(String kind, String core, String rom, String profile, byte[] data) throws java.io.IOException {
-            if (!Games.safeName(rom) || !Games.safeName(profile) || data.length == 0) return false;
-            File files = getExternalFilesDir(null);
-            if (files == null) return false;
-            String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
-            File dir = new File(files, "saves/" + profile);
-            dir.mkdirs();
-            File tmp = new File(dir, base + "." + kind + ".part");
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
-                out.write(data);
-                out.getFD().sync();
-            }
-            if (!tmp.renameTo(new File(dir, base + "." + kind))) return false;
-            handler.removeCallbacks(backupSoon);
-            handler.postDelayed(backupSoon, 10000);      // to the server too, if linked
-            return true;
-        }
-        @Override public void pad(String mode) {
-            dockPad = mode == null ? "" : mode;
-            runOnUiThread(gamePad::reset);        // what was held before the pause menu is told anew
-        }
-        @Override public void linked(boolean on) {
-            dockPad = "";
-            if (on) {
-                emit("maosDocked", true);         // the console's page: "Diffusion"
-                PadPower.screenOn();              // the controller plays on the TV
-                fetchDockCores();                 // while the console may still have the Internet
-            } else {
-                // Back in hand: the page reads its storage again (the Dock may have changed it).
-                runOnUiThread(() -> { loadUi(); idleAgain(); });
-            }
-        }
-        @Override public void log(String what) { android.util.Log.i("maOS", what); }
-    }
-
-    /** The Dock's cores (x86-64), all of them, kept here: the Dock has no
-     *  Internet. At start when a Dock is set up (dock.cfg's KEY=), retried
-     *  every 10 minutes until they are all here; and again once linked. */
-    private void fetchDockCores() {
-        new Thread(() -> {
-            for (int round = 0; round < 36; round++) {
-                boolean all = true;
-                try {
-                    JSONObject cores = new JSONObject(new String(asset("cores.json"), "UTF-8")).getJSONObject("cores");
-                    for (java.util.Iterator<String> it = cores.keys(); it.hasNext(); ) {
-                        String c = it.next();
-                        try { dockCore(c); } catch (java.io.IOException e) { all = false; android.util.Log.i("maOS", "dock core " + c + ": " + e.getMessage()); }
-                    }
-                } catch (Exception e) { android.util.Log.w("maOS", "dock cores: " + e); return; }
-                if (all) return;
-                try { Thread.sleep(10 * 60 * 1000L); } catch (InterruptedException e) { return; }
-            }
-        }, "maos-dock-cores").start();
-    }
-
     private final Runnable backupSoon = () -> { if (backup != null) backup.backupAsync(); };
-
-    /** The pinned core for the Dock (x86-64, its zip), fetched once by the
-     *  console (the Dock has no Internet), checked by its SHA-256. */
-    private File dockCore(String core) throws java.io.IOException {
-        Cores.Pin pin = Cores.pinned(this, core, "x86_64-linux");
-        if (pin == null) return null;
-        File dir = new File(getFilesDir(), "dock-cores");
-        dir.mkdirs();
-        File zip = new File(dir, core + "-" + pin.sha256.substring(0, 16) + ".zip");
-        if (zip.isFile()) return zip;
-        File part = new File(dir, zip.getName() + ".part");
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(pin.url).openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(30000);
-        try (java.io.InputStream in = c.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(part)) {
-            byte[] buf = new byte[65536];
-            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-        } finally {
-            c.disconnect();
-        }
-        if (!Cores.matches(part, pin.sha256)) {
-            part.delete();
-            throw new java.io.IOException("the Dock's core " + core + " is not the pinned one");
-        }
-        if (!part.renameTo(zip)) throw new java.io.IOException("the Dock's core " + core + ": not kept");
-        return zip;
-    }
-
-    private byte[] asset(String name) throws java.io.IOException {
-        try (java.io.InputStream in = getAssets().open(name)) {
-            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[16384];
-            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-            return out.toByteArray();
-        }
-    }
-
-    /** The interface this console runs (its update, or the APK's), as a zip for the Dock. */
-    private byte[] zipUi() throws java.io.IOException {
-        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bytes)) {
-            File updated = new File(getFilesDir(), "ui");
-            if (new File(updated, "index.html").isFile()) zipDir(z, updated, "ui/");
-            else zipAssets(z, "ui");
-        }
-        return bytes.toByteArray();
-    }
-    private void zipDir(java.util.zip.ZipOutputStream z, File dir, String prefix) throws java.io.IOException {
-        File[] files = dir.listFiles();
-        if (files == null) return;
-        for (File f : files) {
-            if (f.getName().startsWith(".")) continue;            // the trial mark (Updater)
-            if (f.isDirectory()) { zipDir(z, f, prefix + f.getName() + "/"); continue; }
-            z.putNextEntry(new java.util.zip.ZipEntry(prefix + f.getName()));
-            z.write(java.nio.file.Files.readAllBytes(f.toPath()));
-            z.closeEntry();
-        }
-    }
-    private void zipAssets(java.util.zip.ZipOutputStream z, String path) throws java.io.IOException {
-        String[] names = getAssets().list(path);
-        if (names == null || names.length == 0) {                 // a file
-            z.putNextEntry(new java.util.zip.ZipEntry(path));
-            z.write(asset(path));
-            z.closeEntry();
-            return;
-        }
-        for (String n : names) zipAssets(z, path + "/" + n);
-    }
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
@@ -488,12 +271,9 @@ public class MainActivity extends Activity {
 
         // Update events are forwarded to the UI as window.maosUpdateEvent(json).
         updater = new Updater(this, json -> emit("maosUpdateEvent", json),
-                this::inUse);   // a game, an app or the TV in use: no restart
+                this::inUse);   // a game or an app in use: no restart
         // Saves on the household's server: its events go to the UI as window.maosServerEvent(json).
-        backup = new Backup(this, json -> emit("maosServerEvent", json), () -> {
-            Dock d = dock;                 // a game on the TV has read the save: it stays as it is
-            return d == null || !(d.docked() || d.joining());
-        });
+        backup = new Backup(this, json -> emit("maosServerEvent", json));
         handler.postDelayed(() -> backup.backupAsync(), 30000);   // at start, once Wi-Fi is up
         if (!fromGame) SystemSetup.gameProfile(false);   // a game profile left on (maOS restarted meanwhile)
         readToken(getIntent());
@@ -516,12 +296,6 @@ public class MainActivity extends Activity {
         ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(padListener, handler);
         Pads.look(this);
         PadPower.restore();   // a USB controller's power, cut by an earlier run (PadPower)
-        dock = new Dock(key -> {
-            fetchDockCores();                     // a Dock is set up: its cores before it is needed
-            return dockLink = new DockLink(new LinkHost(), key);
-        });
-        if (((android.os.PowerManager) getSystemService(Context.POWER_SERVICE)).isInteractive()) dock.screenOn();
-
         loadUi();
         hideSystemUi();
         handler.postDelayed(periodicCheck, FIRST_CHECK_DELAY_MS);
@@ -534,7 +308,6 @@ public class MainActivity extends Activity {
         // look for updates now, not hours later.
         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm != null) cm.registerDefaultNetworkCallback(networkCallback);
-        ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
         Games.home = getExternalFilesDir(null);  // maOS's own games folder (docs/EMULATORS.md)
         Owner.prepare(this);                   // own permissions, location (device owner)
         if (Owner.is(this)) Owner.askMissing(this);   // granted silently (auto-grant policy)
@@ -552,27 +325,6 @@ public class MainActivity extends Activity {
             }, 5000);                            // let it settle (DNS, captive checks)
         }
     };
-
-    // A TV joins or leaves (screen mirroring): tell the page.
-    private final DisplayManager.DisplayListener castListener = new DisplayManager.DisplayListener() {
-        @Override public void onDisplayAdded(int id) { castChanged(); }
-        @Override public void onDisplayRemoved(int id) { castChanged(); }
-        @Override public void onDisplayChanged(int id) { }
-    };
-
-    // True while Android's mirroring list (portrait) is open over maOS.
-    private boolean castPicking = false;
-
-    private void castChanged() {
-        emit("maosCastEvent", "change");
-        // The TV is connected: come straight back to maOS (landscape on the TV
-        // too), closing the list above it in the maOS task.
-        DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
-        if (castPicking && dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).length > 0) {
-            castPicking = false;
-            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
-        }
-    }
 
     /**
      * The read-only GitHub key is sent once from the PC by build.ps1:
@@ -680,6 +432,7 @@ public class MainActivity extends Activity {
     /** Load the interface; a new one on trial must say it started (Updater, "Trial"). */
     private void loadUi() {
         appOpen = false;                       // a fresh page has no app open
+        remotePad.stop();                      // nor the Manette app
         appPad = "";
         Pads.hold(false);
         web.loadUrl(uiUrl());
@@ -743,10 +496,9 @@ public class MainActivity extends Activity {
     private volatile boolean fromGame;     // a game was started (its own process, see GameActivity)
     private volatile boolean appOpen;      // an app is open in the page (Bridge.setAppOpen)
 
-    /** A game or an app here, or maOS on the TV: not the moment to restart. */
+    /** A game or an app here, or a controller of the other console: not the moment to restart. */
     private boolean inUse() {
-        Dock d = dock;
-        return fromGame || appOpen || remotePad.on() || (d != null && (d.docked() || d.joining()));
+        return fromGame || appOpen || remotePad.on();
     }
 
     /** Nothing in use any more: a shell update that waited installs now. */
@@ -758,7 +510,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         PadPower.screenOn();               // the screen is on: a USB controller cut meanwhile gets its power back
-        castPicking = false;               // back from the mirroring list, TV or not
+        remotePad.resume();
         kiosk.apply();
         FamilySaves.playing = null;        // maOS is in front: no game is
         if (!fromGame) {                   // screen on: what the other consoles played, once Wi-Fi is up
@@ -795,9 +547,7 @@ public class MainActivity extends Activity {
         unregisterReceiver(volumeReceiver);
         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         try { if (cm != null) cm.unregisterNetworkCallback(networkCallback); } catch (Exception ignored) { /* never registered */ }
-        ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(castListener);
         wifi.close();
-        dock.close();
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -916,38 +666,10 @@ public class MainActivity extends Activity {
             updater.checkAsync();
         }
 
-        /** Where the interface runs: always "hand" here; the Dock's shell says
-         *  "dock" (docs/BRIDGE.md, docs/DOCKED.md). Shell 0.4.76+. */
+        /** Which console this is: "hand" here; the Kubb's shell says "dock" (docs/BRIDGE.md). */
         @JavascriptInterface
         public String getPlace() {
             return "hand";
-        }
-
-        /** maOS is on the Dock now: the TV shows it, this page waits ("Sur la
-         *  télé"). Also told as window.maosDocked(true). Shell 0.4.78+. */
-        @JavascriptInterface
-        public boolean isDocked() {
-            return dock != null && dock.docked();
-        }
-
-        /** The Dock (Dock.state): "", "on", "held" or "looking". Shell 0.4.85+. */
-        @JavascriptInterface
-        public String getDockState() {
-            return dock == null ? "" : dock.state();
-        }
-
-        /** Diffusion, "Diffuser": the only way to the Dock. Shell 0.4.85+. */
-        @JavascriptInterface
-        public void joinDock(String key) {
-            if (!allowed(key) || dock == null) return;
-            dock.join();
-        }
-
-        /** "Arrêter": the console leaves the Dock (Dock.leave). Shell 0.4.78+. */
-        @JavascriptInterface
-        public void leaveDock(String key) {
-            if (!allowed(key) || dock == null) return;
-            dock.leave();
         }
 
         /** Version of this Android shell (versionName), shown next to the UI version. */
@@ -1154,48 +876,6 @@ public class MainActivity extends Activity {
             if (allowed(key) && json != null) backup.setProfiles(json);
         }
 
-        /** The interface's own storage (its localStorage: profiles, settings),
-         *  as JSON {name: value as stored}: the Dock runs this console's
-         *  interface and keeps nothing (docs/DOCKED.md, rule 2). Shell 0.4.76+. */
-        @JavascriptInterface
-        public String getStorage(String key) {
-            if (!allowed(key)) return "{}";
-            String got = page("(function(){var o={};for(var i=0;i<localStorage.length;i++){"
-                    + "var k=localStorage.key(i);if(k.indexOf('maos')===0)o[k]=localStorage.getItem(k);}"
-                    + "return JSON.stringify(o);})()");
-            return got;                    // null: the page did not answer, which is not "nothing kept"
-        }
-
-        /** One entry of that storage written by the Dock; null removes it. */
-        @JavascriptInterface
-        public boolean setStorage(String key, String name, String value) {
-            if (!allowed(key) || name == null || !name.startsWith("maos")) return false;
-            String js = value == null
-                    ? "localStorage.removeItem(" + JSONObject.quote(name) + ")"
-                    : "localStorage.setItem(" + JSONObject.quote(name) + "," + JSONObject.quote(value) + ")";
-            return page(js + ";'ok'") != null;
-        }
-
-        /** Runs a script in maOS's page and waits for its answer (text), at most
-         *  3 s; null without one. Never from the page's own thread. */
-        private String page(final String js) {
-            if (Looper.myLooper() == Looper.getMainLooper()) return null;
-            final String[] out = { null };
-            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
-            runOnUiThread(() -> {
-                if (web == null) { done.countDown(); return; }
-                web.evaluateJavascript(js, v -> {
-                    try {
-                        Object o = new org.json.JSONTokener(v).nextValue();
-                        out[0] = o instanceof String ? (String) o : null;
-                    } catch (Exception e) { /* no answer */ }
-                    done.countDown();
-                });
-            });
-            try { done.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { /* none */ }
-            return out[0];
-        }
-
         /** The games on the console (the home's automatic library), as JSON. */
         @JavascriptInterface
         public String listGames() {
@@ -1206,13 +886,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String listControllers() {
             return controllers.list();
-        }
-
-        /** The console's controllers, asked by the Dock (dock/pads.py), which
-         *  answers listControllers itself. Shell 0.4.91+. */
-        @JavascriptInterface
-        public String listPads() {
-            try { return Pads.list().toString(); } catch (org.json.JSONException e) { return "[]"; }
         }
 
         /** This console becomes a controller of the other one; its state as maosRemotePad. */
@@ -1306,33 +979,6 @@ public class MainActivity extends Activity {
             return allowed(key) && downloads.delete(file);
         }
 
-        // --------------------------------------------------------- Cast ----
-
-        /** Name of the TV maOS is mirrored to (Miracast), or "" when none. */
-        @JavascriptInterface
-        public String getCastDisplay() {
-            DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
-            Display[] shown = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
-            return shown.length > 0 ? shown[0].getName() : "";
-        }
-
-        /** Open Android's screen mirroring list (Miracast: pick, or stop, the TV).
-         *  It opens inside the maOS task, so the kiosk lets it in, and back
-         *  returns to maOS. */
-        @JavascriptInterface
-        public boolean openCast(String key) {
-            if (!allowed(key)) return false;
-            runOnUiThread(() -> {
-                try {
-                    castPicking = true;
-                    startActivity(new Intent(Settings.ACTION_CAST_SETTINGS));
-                } catch (RuntimeException e) {
-                    emit("maosCastEvent", "error");
-                }
-            });
-            return true;
-        }
-
         // ---------------------------------------------------- Root only ----
         // A rooted console (Magisk) lets maOS do what Android keeps for the
         // system. Answers of slow ones come as maosRootEvent(type, text).
@@ -1352,38 +998,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getRootState() {
             return RootCheck.state();
-        }
-
-        private void rootEvent(String type, String text) {
-            emit("maosRootEvent", type, text == null ? "" : text);
-        }
-
-        /** CastHelper (see there) as root, its one-line answer as event `type`. */
-        private void castHelper(String type, String args) {
-            final String apk = getPackageCodePath();
-            new Thread(() -> {
-                String out = SystemSetup.Root.run("cast " + type,
-                        "CLASSPATH=" + apk + " app_process /system/bin com.maos.launcher.CastHelper " + args);
-                // Its answer is the last line (Android may print warnings before it).
-                String[] lines = out == null || out.trim().isEmpty() ? new String[0] : out.trim().split("\n");
-                rootEvent(type, lines.length == 0 ? "error not rooted" : lines[lines.length - 1].trim());
-            }).start();
-        }
-
-        /** TVs around (about 6 s): event "cast-scan" with a JSON list. */
-        @JavascriptInterface
-        public boolean castScan(String key) {
-            if (!allowed(key)) return false;
-            castHelper("cast-scan", "scan");
-            return true;
-        }
-
-        /** Connect one TV: event "cast-connect" ("connected <name>", "none", "error ..."). */
-        @JavascriptInterface
-        public boolean castConnect(String key, String address) {
-            if (!allowed(key) || address == null || !address.matches("[0-9a-fA-F:]{11,17}")) return false;
-            castHelper("cast-connect", "connect " + address);
-            return true;
         }
 
         /** "off" (shut down), "reboot", or "screen" (real sleep: the screen goes
@@ -1422,17 +1036,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean setChargeLimit(String key, int percent) {
             return allowed(key) && Battery.setLimit(percent);
-        }
-
-        /** Stop mirroring, right from maOS (Android lets any app end it). */
-        @JavascriptInterface
-        public boolean stopCast(String key) {
-            if (!allowed(key)) return false;
-            runOnUiThread(() -> {
-                MediaRouter router = (MediaRouter) getSystemService(Context.MEDIA_ROUTER_SERVICE);
-                router.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, router.getDefaultRoute());
-            });
-            return true;
         }
 
         // ------------------------------------------------------- Kiosk ----

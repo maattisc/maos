@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Who is player 1, 2, 3 or 4 (docs/CONTROLLERS.md, "Players"): the one rule
- * of maOS, here and on the Dock (dock/pads.py, seated). A controller is known
+ * of maOS, here and on the Kubb (dock/pads.py, seated). A controller is known
  * by what it is, never by its place in a list. Out of a game, the seats follow
  * the list, the console's own controller first (the one it wears: the G8).
  * Held (a game is on), everyone keeps their seat, even away; a newcomer takes

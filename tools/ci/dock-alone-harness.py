@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""The Dock alone (no console), and a family's server beside it, for a browser
+"""The Kubb's shell, and a family's server beside it, for a browser
 (tools/ci/dock-alone-test.mjs, or by hand):
 
     python3 tools/ci/dock-alone-harness.py <empty folder> <page's port> <server's port>
 
 The server has two members, a retro game made for the test, a GameCube game and
 an app. "yes <name>" on the standard input: maOS Admin says yes to the TV that
-asks; "login": a link to maOS Admin; "restart": the Dock's shell starts again. Prints "ready" once both answer. Test data only."""
+asks; "login": a link to maOS Admin; "restart": the shell starts again;
+"button <event> <JSON>": a controller's (maosPad ["home"]). Prints "ready" once
+both answer. Test data only."""
 import importlib.util
 import io
 import json
@@ -20,8 +22,28 @@ import urllib.request
 import zipfile
 from http.server import ThreadingHTTPServer
 
-work, page, port = pathlib.Path(sys.argv[1]).resolve(), int(sys.argv[2]), int(sys.argv[3])
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+if sys.argv[1] == "shell":                               # the shell itself, its controller made up
+    sys.path.insert(0, str(ROOT / "dock"))
+    spec = importlib.util.spec_from_file_location("maos_dock", ROOT / "dock/maos-dock.py")
+    shell = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(shell)
+    begin = shell.Dock.start
+
+    def start_and_listen(self):
+        begin(self)
+
+        def listen():
+            for said in sys.stdin:
+                name, args = said.split(" ", 1)
+                self.button(name, json.loads(args))
+        threading.Thread(target=listen, daemon=True).start()
+    shell.Dock.start = start_and_listen
+    del sys.argv[1]
+    shell.main()
+    sys.exit()
+
+work, page, port = pathlib.Path(sys.argv[1]).resolve(), int(sys.argv[2]), int(sys.argv[3])
 spec = importlib.util.spec_from_file_location("maos_server", ROOT / "server/maos-server.py")
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
@@ -37,7 +59,9 @@ library.mkdir(parents=True, exist_ok=True)
 for id_, info, files in (
         ("essai", {"name": "Essai", "platform": "nes", "rom": "essai.nes"}, {"essai.nes": nes.read_bytes()}),
         ("disque", {"name": "Disque", "platform": "gc", "rom": "disque.rvz"}, {"disque.rvz": b"disc"}),
-        ("horloge", {"name": "Horloge", "start": "index.html"}, {"web/index.html": "<h1>12:00</h1>"})):
+        ("horloge", {"name": "Horloge", "start": "index.html", "pad": "game", "profiles": True}, {"web/index.html":
+         "<!doctype html><title>app</title><body><h1>12:00</h1><script>window.got = [];"
+         "addEventListener('message', (e) => window.got.push(e.data)); parent.postMessage({ maos: 'ready' }, '*');</script>"})):
     out = io.BytesIO()
     app = "start" in info
     with zipfile.ZipFile(out, "w") as z:
@@ -47,14 +71,12 @@ for id_, info, files in (
     (library / f"{id_}.{'mapp' if app else 'mgame'}").write_bytes(out.getvalue())
 httpd = ThreadingHTTPServer(("127.0.0.1", port), m.PublicHandler)
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
-(work / "link.key").write_text("a3" * 32)
 (work / "home").mkdir(exist_ok=True)
 env = dict(os.environ, HOME=str(work / "home"), XDG_DATA_HOME=str(work / "home/data"), XDG_CACHE_HOME=str(work / "home/cache"))
 
 
 def start():
-    return subprocess.Popen([sys.executable, str(ROOT / "dock/maos-dock.py"), "--key-file", str(work / "link.key"),
-                             "--link", f"127.0.0.1:{port + 1}", "--page", str(page)], env=env)
+    return subprocess.Popen([sys.executable, __file__, "shell", "--page", str(page)], env=env, stdin=subprocess.PIPE, text=True)
 
 
 dock = start()
@@ -67,6 +89,10 @@ for _ in range(100):
 print("ready", flush=True)
 try:
     for line in sys.stdin:
+        if line.startswith("button "):
+            dock.stdin.write(line.split(" ", 1)[1])
+            dock.stdin.flush()
+            continue
         if line.strip() == "restart":
             dock.terminate()
             dock.wait(20)

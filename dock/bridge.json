@@ -2,43 +2,35 @@
  "note": "Made from docs/BRIDGE.md by tools/ci/bridge-check.py --write: never by hand.",
  "methods": {
   "activateCode": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "backupNow": {
-   "kind": "console",
-   "key": true
-  },
-  "castConnect": {
-   "kind": "hand",
-   "key": true
-  },
-  "castScan": {
-   "kind": "hand",
+   "kind": "both",
    "key": true
   },
   "checkForUpdate": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "chooseSave": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "connectWifi": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "deleteApp": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "deleteGame": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "deleteSave": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "disconnectController": {
@@ -46,15 +38,15 @@
    "key": true
   },
   "disconnectWifi": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "downloadGame": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "forgetController": {
-   "kind": "screen",
+   "kind": "both",
    "key": true
   },
   "gameMenu": {
@@ -62,47 +54,39 @@
    "key": true
   },
   "getBattery": {
-   "kind": "console",
-   "key": false
-  },
-  "getCastDisplay": {
-   "kind": "hand",
+   "kind": "both",
    "key": false
   },
   "getChargeLimit": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "getConfig": {
-   "kind": "console",
-   "key": false
-  },
-  "getDockState": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "getFamily": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "getPlace": {
-   "kind": "screen",
+   "kind": "both",
    "key": false
   },
   "getRootState": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "getServer": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "getShellVersion": {
-   "kind": "screen",
+   "kind": "both",
    "key": false
   },
   "getStorage": {
-   "kind": "console",
+   "kind": "dock",
    "key": true
   },
   "getSystemBrightness": {
@@ -110,63 +94,47 @@
    "key": false
   },
   "getUpdateStatus": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "getVolume": {
-   "kind": "screen",
+   "kind": "both",
    "key": false
   },
   "getWifiLevel": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "getWifiStatus": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "hasGame": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "installFromServer": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
-  "isAlone": {
-   "kind": "dock",
-   "key": false
-  },
-  "isDocked": {
-   "kind": "hand",
-   "key": false
-  },
   "isKioskAvailable": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "isKioskPaused": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "isRooted": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "isWifiAvailable": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
-  "joinDock": {
-   "kind": "hand",
-   "key": true
-  },
   "launchGame": {
-   "kind": "screen",
-   "key": true
-  },
-  "leaveDock": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "linkServer": {
@@ -174,39 +142,31 @@
    "key": true
   },
   "listApps": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "listControllers": {
-   "kind": "screen",
+   "kind": "both",
    "key": false
   },
   "listGames": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "listLockedPacks": {
-   "kind": "console",
-   "key": false
-  },
-  "listPads": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "listSaves": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "movePlayer": {
    "kind": "dock",
    "key": true
   },
-  "openCast": {
-   "kind": "hand",
-   "key": true
-  },
   "pairController": {
-   "kind": "screen",
+   "kind": "both",
    "key": true
   },
   "pauseKiosk": {
@@ -214,31 +174,31 @@
    "key": true
   },
   "playGame": {
-   "kind": "screen",
+   "kind": "both",
    "key": true
   },
   "power": {
-   "kind": "screen",
+   "kind": "both",
    "key": true
   },
   "powerOptions": {
-   "kind": "screen",
+   "kind": "both",
    "key": false
   },
   "ready": {
-   "kind": "screen",
+   "kind": "both",
    "key": false
   },
   "refreshFamily": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "restartUi": {
-   "kind": "screen",
+   "kind": "both",
    "key": false
   },
   "restoreSaves": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "resumeKiosk": {
@@ -246,27 +206,27 @@
    "key": true
   },
   "scanServer": {
-   "kind": "console",
+   "kind": "hand",
    "key": true
   },
   "scanWifi": {
-   "kind": "console",
+   "kind": "both",
    "key": false
   },
   "searchControllers": {
-   "kind": "screen",
+   "kind": "both",
    "key": true
   },
   "serverLibrary": {
-   "kind": "console",
+   "kind": "both",
    "key": true
   },
   "setAppOpen": {
-   "kind": "screen",
+   "kind": "both",
    "key": true
   },
   "setAppPad": {
-   "kind": "screen",
+   "kind": "both",
    "key": true
   },
   "setBrightness": {
@@ -274,30 +234,26 @@
    "key": true
   },
   "setChargeLimit": {
-   "kind": "console",
-   "key": true
-  },
-  "setMemberAvatar": {
-   "kind": "console",
-   "key": true
-  },
-  "setServerProfiles": {
-   "kind": "console",
-   "key": true
-  },
-  "setStorage": {
-   "kind": "console",
-   "key": true
-  },
-  "setVolume": {
-   "kind": "screen",
-   "key": true
-  },
-  "startRemotePad": {
    "kind": "hand",
    "key": true
   },
-  "stopCast": {
+  "setMemberAvatar": {
+   "kind": "both",
+   "key": true
+  },
+  "setServerProfiles": {
+   "kind": "both",
+   "key": true
+  },
+  "setStorage": {
+   "kind": "dock",
+   "key": true
+  },
+  "setVolume": {
+   "kind": "both",
+   "key": true
+  },
+  "startRemotePad": {
    "kind": "hand",
    "key": true
   },
@@ -306,32 +262,29 @@
    "key": true
   },
   "vibrate": {
-   "kind": "console",
+   "kind": "hand",
    "key": false
   }
  },
  "events": {
-  "maosAppAxes": "buttons",
-  "maosAppPad": "buttons",
-  "maosBack": "buttons",
-  "maosCastEvent": "hand",
-  "maosCodeEvent": "console",
-  "maosControllerEvent": "console",
+  "maosAppAxes": "dock",
+  "maosAppPad": "both",
+  "maosBack": "both",
+  "maosCodeEvent": "both",
+  "maosControllerEvent": "both",
   "maosDockGame": "dock",
-  "maosDocked": "hand",
-  "maosDownloadEvent": "console",
-  "maosLibraryEvent": "console",
+  "maosDownloadEvent": "both",
+  "maosLibraryEvent": "both",
   "maosMaintenanceEnded": "hand",
-  "maosPad": "buttons",
+  "maosPad": "both",
   "maosRemotePad": "hand",
-  "maosRootEvent": "hand",
-  "maosRootState": "console",
-  "maosSaveChoice": "console",
-  "maosScreenOff": "screen",
-  "maosScreenOn": "screen",
-  "maosServerEvent": "console",
-  "maosUpdateEvent": "console",
-  "maosVolumeEvent": "screen",
-  "maosWifiEvent": "console"
+  "maosRootState": "both",
+  "maosSaveChoice": "both",
+  "maosScreenOff": "both",
+  "maosScreenOn": "both",
+  "maosServerEvent": "both",
+  "maosUpdateEvent": "both",
+  "maosVolumeEvent": "both",
+  "maosWifiEvent": "both"
  }
 }

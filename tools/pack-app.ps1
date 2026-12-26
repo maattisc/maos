@@ -16,8 +16,7 @@
 # -Pad: the controller in the app: menu (maOS's words: up, down, left, right,
 #       ok, back...) or game (every button of every controller, pressed and
 #       released). Default: none (back and home only).
-# -Dock: an app for the TV only (maOS on the Dock): the console alone says
-#        "jouable sur Dock" instead of opening it.
+# -Dock: an app for the Kubb only: the portable console does not offer it.
 # -Profiles: the app is told the console's players, their names and colours
 #        (they leave the console if the app is an address): only for your own.
 # -Icon: a drawing of maOS (smile, globe), or your own picture (.svg or .png,

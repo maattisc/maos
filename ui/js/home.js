@@ -14,7 +14,7 @@
   var selected = null;
 
   M.renderShelf = function (fromStart) {
-    var apps = M.installedApps();
+    var apps = M.installedApps().filter(M.canRun);
     var scroll = fromStart ? 0 : tilesEl.scrollLeft;   // a redraw (uninstall, profile) keeps the place
     tilesEl.innerHTML = '';
     selected = null;
@@ -73,14 +73,8 @@
   M.openApp = function (app, fromEl) {
     M.origin = fromEl;                  // its page or view grows from this tile (M.morph)
     if (app.open === 'library') { M.haptic(18); M.openLibrary(); return; }
-    if (app.open === 'cast') { M.haptic(18); M.openCast(); return; }
     if (app.open === 'remote') { M.haptic(18); M.openRemote(); return; }
     if (app.open === 'controllers') { M.haptic(18); M.openControllers(); return; }
-    if (app.dock && M.place !== 'dock') {   // a game or an app for the TV only
-      M.haptic(30);
-      M.showToast('<span><b>' + M.esc(app.name) + '</b> : jouable sur Dock</span>');
-      return;
-    }
     if (app.open === 'game') { launchGame(app); return; }
     if (app.open === 'url' && !app.carried && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi; not one carried in its package
     var r = fromEl.getBoundingClientRect();
@@ -162,17 +156,6 @@
   }
   M.isAppOpen = function () { return appOpen; };
   M.currentApp = function () { return M.isAppOpen() ? openedApp : null; };
-  // The console goes on the Dock: the app must not play on, unseen, under the
-  // black page (its sound was heard beside the TV's).
-  M.dropApp = function () {
-    if (!appOpen) return;
-    appOpen = false;
-    clearTimeout(pillTimer);
-    clearTimeout(closeTimer);
-    setAppOpen(false);
-    appView.classList.remove('closing', 'morphing');
-    settleApp();
-  };
   M.closeApp = function () {
     if (!appOpen) return;
     appOpen = false;

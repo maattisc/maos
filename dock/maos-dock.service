@@ -1,16 +1,16 @@
-# maOS on the Dock (docs/DOCKED.md): the Dock's shell, as the kiosk's user.
+# maOS on the Kubb (docs/KUBB.md): its shell, as the kiosk's user.
 #   cp dock/maos-dock.service ~/.config/systemd/user/
 #   systemctl --user enable --now maos-dock
 # (tools/dock/install-dock.sh does it all, docs/KUBB.md.)
 # The kiosk (Chromium) then shows http://127.0.0.1:8480/.
 [Unit]
-Description=maOS on the Dock: the Dock's shell
+Description=maOS
 After=network.target
 
 [Service]
 # A new shell that does not start gives its place back to the previous one.
 ExecStartPre=-/bin/sh %h/dock/keep.sh
-ExecStart=/usr/bin/python3 %h/maos/dock/maos-dock.py --key-file %h/dock/link.key
+ExecStart=/usr/bin/python3 %h/maos/dock/maos-dock.py
 # The games' player draws in the kiosk's session (cage), with its sound.
 Environment=WAYLAND_DISPLAY=wayland-0 SDL_VIDEODRIVER=wayland
 Restart=always

@@ -1,5 +1,4 @@
-"""maOS on the Dock: its own updates, from GitHub's releases, without the portable
-console: the interface ("v<version>") and this shell ("dock-v<version>").
+"""maOS on the Kubb: its updates, from GitHub's releases: the interface ("v<version>") and this shell ("dock-v<version>").
 
 A new one is on trial: it replaces the old one, which is kept beside it, and
 comes back if the new one does not start.
@@ -224,7 +223,7 @@ class Updates:
 
     def put_shell(self, new):
         if not (HERE.parent / "keep-shell").exists():    # nobody to bring the old one back: not replaced
-            raise ValueError("this Dock has no keep.sh")
+            raise ValueError("this console has no keep.sh")
         write(HERE.parent / "dock-trial", b"0")
         swap(new, HERE, HERE.parent / "dock-before")
         print("update: a new shell, starting again", flush=True)

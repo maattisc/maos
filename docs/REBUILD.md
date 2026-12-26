@@ -90,13 +90,9 @@ hand, phone plugged in, to `Android/data/com.maos.launcher/files/roms` and
 game of that console starts. Check: a game starts from the home, the pause
 menu saves and resumes.
 
-## 8. Home network and TV
+## 8. Home network
 
-- **Wi-Fi**: from maOS (Paramètres > Wi-Fi). Screen mirroring needs the console
-  on **2.4 GHz** (this phone cannot open the TV link on 5 GHz): on the
-  Livebox, "SSID différent pour 5GHz" = oui, the 2.4 GHz network keeps the
-  usual name.
-- **TV**: LG webOS "Screen Share" (Miracast). Diffusion app > pick the TV.
+- **Wi-Fi**: from maOS (Paramètres > Wi-Fi).
 - **Elon**: the home server's address (old PC) is reserved in the box's DHCP;
   see `console/config.json` (personal apps).
 

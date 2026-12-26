@@ -1,16 +1,15 @@
-"""maOS on the Dock: the controllers linked to the Dock itself (docs/CONTROLLERS.md).
+"""maOS on the Kubb: its controllers (docs/CONTROLLERS.md).
 
-A DualShock paired with the Dock, a controller plugged into it: read here
-(/dev/input), kept for maOS alone, and said in the very words the console uses
-for its own (maosPad in the menus, maosAppPad and maosAppAxes in a game). So
-every controller does the same everywhere, wherever it is linked. The
-console's are the first players and the Dock's come after, until another
-order is chosen (the Manettes app on the TV); it is remembered.
+A DualShock paired, the Redmi as a controller, one plugged in: read here
+(/dev/input), kept for maOS alone, and said in the same words as on the
+portable console (maosPad in the menus, maosAppPad in a game; maosAppAxes, the
+sticks, for the GameCube). The first to come is player 1, until another order
+is chosen (the Manettes app); it is remembered.
 
 This is the only place that says who is player 1, 2, 3 or 4 on the TV: the
 Manettes app, the games and the apps all read it, and no game counts or opens
-controllers by itself. A controller is known by what it is (its address, its
-id on the console), never by its place in a list.
+controllers by itself. A controller is known by what it is (its address),
+never by its place in a list.
 """
 import array
 import fcntl
@@ -34,7 +33,7 @@ KEYS = {0x130: "south", 0x131: "east", 0x133: "north", 0x134: "west", 0x136: "l1
         0x220: "up", 0x221: "down", 0x222: "left", 0x223: "right"}
 WORDS = {"south": "ok", "east": "back", "start": "menu", "l1": "prev", "r1": "next"}   # Pads.menuWord
 WAYS = ("up", "down", "left", "right")
-FIRST, NEXT = 0.3, 0.09                    # a way held repeats, as on the console
+FIRST, NEXT = 0.3, 0.09                    # a way held repeats
 
 
 def found():
@@ -72,18 +71,17 @@ def battery(path):
     return None, False
 
 
-def seated(seats, here, held, own=None):
-    """Who sits where, the same rule as the console's (Seats.java). Held (a game
-    is on): everyone keeps their seat, even away; a newcomer takes the first
-    one that nobody here has. The console's own controller (the G8) is player
-    1, and its seat is never taken."""
+def seated(seats, here, held):
+    """Who sits where, the same rule as the portable console's (Seats.java).
+    Held (a game is on): everyone keeps their seat, even away; a newcomer takes
+    the first one that nobody here has."""
     if not held:
-        return sorted(here, key=lambda i: i != own)
+        return list(here)
     seats = list(seats)
     for i in here:
         if i in seats:
             continue
-        empty = next((n for n, s in enumerate(seats) if s not in here and s != own), None)
+        empty = next((n for n, s in enumerate(seats) if s not in here), None)
         if empty is None:
             seats.append(i)
         else:
@@ -111,7 +109,7 @@ def ranges(fd):
 
 
 class Pad:
-    """One controller: its buttons and sticks, as the console names them."""
+    """One controller: its buttons and sticks, by maOS's names."""
 
     def __init__(self, fd, name, vendor, address, axes):
         self.fd, self.name, self.address, self.ranges = fd, name, address, axes
@@ -202,8 +200,6 @@ class Pads:
     def __init__(self, dock):
         self.dock = dock
         self.pads = {}                     # by event path, in the order they came
-        self.console = {}                  # the console's, by id: {id: name}, in its order
-        self.console_own = None            # the one the console wears (the G8), by id
         self.seats = []                    # the players, by id: player 1 first
         self.wanted = self.remembered()    # the order chosen, even of those away
         self.lock = threading.RLock()
@@ -223,13 +219,10 @@ class Pads:
             return []
 
     def own(self):
-        """The Dock's own: [(id, path, pad)]; by its address, else by its name."""
+        """[(id, path, pad)]; by its address, else by its name."""
         pads = list(self.pads.items())
         by_name = numbered("dock", [p.name for _, p in pads])
         return [("dock " + p.address if p.address else i, path, p) for i, (path, p) in zip(by_name, pads, strict=True)]
-
-    def here(self):
-        return ["console " + i for i in self.console] + [i for i, _, _ in self.own()]
 
     def held(self):
         """A game, or an app that took the controller, is on: nobody changes seats."""
@@ -240,21 +233,12 @@ class Pads:
         """Who sits where, now."""
         with self.lock:
             rank = {i: n for n, i in enumerate(self.wanted)}
-            here = sorted(self.here(), key=lambda i: rank.get(i, len(rank)))
-            self.seats = seated(self.seats, here, self.held(), self.console_own)
-            said = [(i.split(" ")[0] if i in here else "away") for i in self.seats]
+            here = sorted((i for i, _, _ in self.own()), key=lambda i: rank.get(i, len(rank)))
+            self.seats = seated(self.seats, here, self.held())
+            said = [("here" if i in here else "away") for i in self.seats]
         if said != self.said_seats:                      # for the journal: no name, no address
             self.said_seats = said
             print("players: " + (", ".join(f"{n} {w}" for n, w in enumerate(said, 1)) or "none"), flush=True)
-
-    def count(self, pads):
-        """The console's controllers, as it lists them: [{"id", "name", "own"}]."""
-        with self.lock:
-            for p in pads:
-                if isinstance(p, dict) and p.get("id") and p.get("own"):
-                    self.console_own = "console " + str(p["id"])
-            self.console = {str(p["id"]): str(p.get("name") or "Manette") for p in pads if isinstance(p, dict) and p.get("id")}
-        self.settle()
 
     def seat(self, i):
         """0 to 3, or None: no player's (away, or a fifth one)."""
@@ -262,44 +246,25 @@ class Pads:
             at = self.seats.index(i) if i in self.seats else 4
         return at if at < 4 else None
 
-    def from_console(self, name, args):
-        """One of the console's events, its controller's id as the player seated
-        here; None: nobody's. A button from one not listed yet proves it is there."""
-        if name not in ("maosAppPad", "maosAppAxes"):
-            return args
-        if not args or not isinstance(args[0], str) or not args[0]:
-            return None
-        if args[0] not in self.console:
-            with self.lock:
-                self.console = {**self.console, args[0]: "Manette"}
-            self.settle()
-            self.dock.count_pads()                       # its name
-        at = self.seat("console " + args[0])
-        return None if at is None else [at, *args[1:]]
-
     def players(self):
-        """Everyone, player 1 first: [{"id", "name", "where", "player", "battery"?, "charging"?}]."""
+        """Everyone, player 1 first: [{"id", "name", "player", "battery"?, "charging"?}]."""
         self.settle()
-        out = [{"id": "console " + i, "name": n, "where": "console"} for i, n in self.console.items()]
+        out = []
         for i, path, p in self.own():
             level, charging = battery(path)
-            out.append({"id": i, "name": p.name, "where": "dock", **({} if level is None else {"battery": level, "charging": charging})})
+            out.append({"id": i, "name": p.name, **({} if level is None else {"battery": level, "charging": charging})})
         for o in out:
             at = self.seat(o["id"])
-            o["own"] = o["id"] == self.console_own
             o["player"] = 0 if at is None else at + 1     # 0: a fifth one, nobody's
         with self.lock:
             return sorted((o for o in out if o["id"] in self.seats), key=lambda o: self.seats.index(o["id"]))
 
     def move(self, i):
-        """One place up: it changes places with the player before. Not during a
-        game, nor with the console's own."""
+        """One place up: it changes places with the player before. Not during a game."""
         with self.lock:
             if self.held() or i not in self.seats[1:]:
                 return False
             at = self.seats.index(i)
-            if self.seats[at - 1] == self.console_own:
-                return False
             order = list(self.seats)
             order[at - 1], order[at] = order[at], order[at - 1]
             self.wanted = (order + [w for w in self.wanted if w not in order])[:20]
@@ -386,7 +351,7 @@ class Pads:
     def said(self, p, pressed):
         self.gaming = self.dock.in_game()
         if "home" in pressed:
-            self.dock.console_event("maosPad", ["home"])
+            self.dock.button("maosPad", ["home"])
             return
         if self.gaming:
             player, held = self.player(p), p.held()
@@ -394,22 +359,22 @@ class Pads:
                 return
             if p.axes != p.sent:
                 p.sent = p.axes
-                self.dock.console_event("maosAppAxes", [player, *p.axes])
+                self.dock.button("maosAppAxes", [player, *p.axes])
             for b in sorted(p.told - held):
-                self.dock.console_event("maosAppPad", [player, b, False])
+                self.dock.button("maosAppPad", [player, b, False])
             for b in sorted(held - p.told):
-                self.dock.console_event("maosAppPad", [player, b, True])
+                self.dock.button("maosAppPad", [player, b, True])
             p.told, p.way = held, None
             return
         p.told, p.sent = set(), None
         for b in pressed:
             if b in WORDS:
-                self.dock.console_event("maosPad", [WORDS[b]])
+                self.dock.button("maosPad", [WORDS[b]])
         way = p.menu_way()
         if way != p.way:
             p.way, p.again = way, time.monotonic() + FIRST
             if way:
-                self.dock.console_event("maosPad", [way])
+                self.dock.button("maosPad", [way])
 
     def repeat(self):
         now = time.monotonic()
@@ -419,4 +384,4 @@ class Pads:
                     p.way = None
                     continue
                 p.again = now + NEXT
-                self.dock.console_event("maosPad", [p.way])
+                self.dock.button("maosPad", [p.way])

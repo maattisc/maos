@@ -1,9 +1,5 @@
-"""maOS on the Dock: its own console (docs/PLAN-DEUX-CONSOLES.md, step 4).
-
-The same face as the portable console on the link (maos-dock.py, Console):
-the interface's calls, its files, the games' pieces and saves. So nothing else
-in the Dock knows which one it is talking to. The portable, when it comes
-(Diffusion), takes its place until it leaves; neither sees the other's files.
+"""maOS on the Kubb: what this console has (docs/PLAN-DEUX-CONSOLES.md, step 4):
+the interface's calls, its files, the games and their saves.
 
 Everything is in HOME, laid out as on the portable: roms/, info/, art/,
 apps/, saves/<profile>/, members/, server-art/, and storage.json (the
@@ -26,7 +22,7 @@ from family import safe
 from saves import write
 
 HOME = pathlib.Path(os.environ.get("XDG_DATA_HOME") or pathlib.Path.home() / ".local/share") / "maos-console"
-FILES = ("art/", "server-art/", "apps/", "members/avatars/")     # what the page may ask (DockLink.FILES)
+FILES = ("art/", "server-art/", "apps/", "members/avatars/")     # what the page may ask
 CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock/cores"
 HERE = pathlib.Path(__file__).resolve().parent
 NEW_PLAYER = "Joueur 1"
@@ -60,10 +56,8 @@ def core_zip(core):
 
 
 class Local:
-    local = True
-
     def __init__(self, tell, reload, updates, home=None):
-        """tell(event, value): to the page, when it is this console's; reload(): its page, again."""
+        """tell(event, args): to the page; reload(): the page, again."""
         self.home = home or HOME
         self.home.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.tell_page, self.reload, self.updates = tell, reload, updates
@@ -79,7 +73,7 @@ class Local:
         self.tell_page(name, [json.dumps(value)])
 
     def start(self):
-        """At the Dock's start, then every 15 minutes: the saves and the family."""
+        """At the start, then every 15 minutes: the saves and the family."""
         def loop():
             time.sleep(15)                           # the Wi-Fi comes up
             while True:
@@ -97,17 +91,11 @@ class Local:
             except OSError as e:
                 print(f"package: {f.name}: {e}", flush=True)
 
-    # ----------------------------------------------------- The link's face ----
+    # ----------------------------------------------------------- The shell ----
     def call(self, method, args):
         """One of the console's bridge methods; its key, if it takes one, is only a place."""
         do = getattr(self, "do_" + method, None)
         return do(*args) if do else None
-
-    def send(self, msg):
-        """The controller's words: the Dock's own controllers go by pads.py."""
-
-    def timing(self):
-        return None
 
     def file(self, path):
         if not isinstance(path, str) or "\\" in path or path.startswith("/") or not path.startswith(FILES):
@@ -140,7 +128,7 @@ class Local:
             raise FileNotFoundError(rom)
         return f
 
-    def read(self, kind, core, rom, profile, progress=None):
+    def read(self, kind, core, rom, profile):
         if kind == "core":
             return core_zip(core)
         f = self.place(kind, rom, profile)
@@ -352,9 +340,6 @@ class Local:
         self.server.set_avatar(member, avatar)
 
     # -------------------------------------------------------------- Itself ----
-    def do_listPads(self):
-        return "[]"                                  # its controllers are the Dock's own (pads.py)
-
     def do_getBattery(self):
         return "null"
 
@@ -372,9 +357,6 @@ class Local:
 
     def do_isKioskPaused(self):
         return False
-
-    def do_getDockState(self):
-        return ""
 
     def do_isWifiAvailable(self):
         return self.wifi.available()

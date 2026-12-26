@@ -1,15 +1,13 @@
-# Setting up the Kubb as the Dock (maOS on the TV)
+# The Kubb: maOS on the TV
 
-The steps to make the Kubb mini PC the Dock of `docs/DOCKED.md`, then to try
-it with the console. About half an hour. Nothing
-private goes in this repository: the key, the network's password and the
-machine's name stay on the Kubb and on the console.
+A mini PC (Kubb, i7-8559U) plugged into the TV, a maOS console of its own: the
+same interface as the portable one, its own games and saves on its disk, joined
+to it by the family's server only (`docs/PLAN-DEUX-CONSOLES.md`). Its code is in
+`dock/`, its setup in `tools/dock/`; the releases are `dock-v…` (names from when
+it was the portable's "Dock").
 
-What is needed: the Kubb with **Debian 13** (already installed at home), on
-the home network for the setup (Wi-Fi or a cable), the TV, the console with
-maOS's shell **0.4.83** or later (release `shell-v0.4.83`), and the PC with
-`adb` and `ssh` (Windows has `ssh` built in; `adb` comes with Android's
-platform tools).
+To set it up again: about half an hour, with **Debian 13** on it, the home
+network (Wi-Fi or a cable), the TV, and a PC with `ssh`.
 
 ## 1. The Kubb reachable from the PC
 
@@ -22,12 +20,10 @@ platform tools).
    packages ("Not live until..."). If it is wrong:
    `sudo date -s "$(curl -sI http://deb.debian.org | sed -n 's/^[Dd]ate: //p')"`.
 3. As it is now is fine:
-   - **Its Wi-Fi at home** stays its home network while the console is
-     away: if it is set in `/etc/network/interfaces` (a Debian without a
-     desktop), the script moves it to NetworkManager (the same name and
-     password, the old file kept as `interfaces.before-maos`), from the next
-     start. When the console comes, the same card joins the console's
-     network instead, and goes back home after.
+   - **Its Wi-Fi at home**: if it is set in `/etc/network/interfaces` (a
+     Debian without a desktop), the script moves it to NetworkManager (the same
+     name and password, the old file kept as `interfaces.before-maos`), from
+     the next start.
    - **A desktop** (GNOME...): the machine no longer starts it by itself, so
      that the TV is the kiosk's (`sudo systemctl set-default
      graphical.target` brings it back).
@@ -36,13 +32,13 @@ platform tools).
 first, with only "SSH server" and "standard system utilities", and an empty
 root password so the user gets `sudo`.)
 
-## 2. The Dock's software (one script)
+## 2. maOS (one script)
 
 On the Kubb, over SSH:
 
 ```sh
 sudo apt-get install -y git
-git clone https://github.com/maattisc/maos ~/maos-repo   # not ~/maos: the Dock's shell goes there
+git clone https://github.com/maattisc/maos ~/maos-repo   # not ~/maos: maOS goes there
 cd ~/maos-repo
 sudo sh tools/dock/install-dock.sh
 sudo reboot
@@ -50,70 +46,58 @@ sudo reboot
 
 `tools/dock/install-dock.sh` installs and sets up everything (it says what at
 its top): the packages, the login on the TV by itself and the kiosk on it,
-maOS's shell (`maos-dock`) and the starter (`console-on-tv`: the
-console's network), the key and the network's password
-(drawn there), Bluetooth with an address that changes, no sleep. It can run
-again (after a `git pull`) without changing the key or the network.
+maOS's shell (`maos-dock`), Bluetooth with an address that changes. It can run
+again (after a `git pull`): what the console has stays. GameCube games need
+Dolphin: `sudo apt install dolphin-emu`.
 
-After the restart, the TV (plugged in by HDMI) shows maOS: the Dock is a
-console of its own. To link it to the family's server: Paramètres › Serveur,
-the server's address, then the QR code with a phone signed in to maOS Admin.
-With an empty file `~/dock/dock-only`, it shows "En attente de la console"
-instead, and is the screen of the portable console only.
+After the restart, the TV (plugged in by HDMI) shows maOS. To link it to the
+family's server: Paramètres › Serveur, the server's address, then the QR code
+with a phone signed in to maOS Admin. A controller: the app Manettes
+(`docs/CONTROLLERS.md`); the first one with a USB cable.
 
-## 3. The console knows its Dock (from the PC)
+If something is wrong: `journalctl --user -u maos-dock`, `~/dock/kiosk.log`,
+`curl -s 127.0.0.1:8480/state`. No sound: `pactl list short sinks` (the HDMI one
+must be the default). Another resolution than 1920×1080: in `~/dock/mode` (e.g.
+`1280x720`), then turn the TV off and on.
 
-The console on USB, rooted (Magisk: allow the shell when asked):
+## How it works
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools/dock/pair-console.ps1 -Dock dock@kubb.local
-```
+- **The shell** (`dock/maos-dock.py`, Python 3, standard library only) serves
+  the interface to the kiosk (Chromium) on this machine only, and answers the
+  bridge (`docs/BRIDGE.md`): the page has a key, and only the kiosk's name for
+  this machine is answered. An app from its package has its own origin
+  (`http://<id>.apps.localhost:<port>/`), apart from all that.
+- **What the console has** (`dock/local.py`): players, settings, games, saves,
+  the link with the server (`server.py`, `family.py`). `updates.py` brings the
+  new versions, on trial; `wifi.py`, `bluetooth.py`, `pads.py` and `power.py`
+  are what their names say.
 
-With another device in `adb devices`, name the console first:
-`$env:ANDROID_SERIAL = "..."`. It copies the Kubb's `~/dock/console-dock.cfg` (the network's name and
-password, the link's key) into the console's `/data/adb/maos/dock.cfg` (root
-only, 600), without keeping it on the PC, and restarts maOS. If the old
-`maos-dock.sh` (scrcpy, before maOS 0.4.74) is still in
-`/data/adb/service.d`, it says so: run it again with `-RemoveOld`.
+## Games
 
-The Raspberry Pi's setup (scrcpy, `docs/DOCK.md`) is replaced by this one:
-the console has one Dock, the Kubb. To go back to the Pi, put its
-`~/scrcpy/direct.cfg` lines back in `dock.cfg` (without `KEY=`).
+- **The player** (`dock/maos-play.py`): a small libretro frontend, the
+  counterpart of LibretroDroid on the portable console, with SDL2 (software
+  video). The same pinned cores (`tools/cores/cores.json`, x86-64), checked by
+  their SHA-256; the same saves byte for byte; the same buttons.
+- It plays over the page, from a temporary folder in memory. **Home** pauses:
+  it gives its picture and hides, and the page shows the pause menu, drawn as
+  the portable's (`GameActivity.openPause`): a change to one goes to the other
+  (`ui/css/maos.css`, "dockgame").
+- **Saves**: the game's own every 30 s while it changes, and at the end; the
+  pause menu's when it is made. Written whole or not at all; one that cannot be
+  written is put aside in `~/.local/share/maos-dock/kept`, never erased. One
+  that cannot be read is not "no save": the game does not start.
 
-## 4. Trying it
+## GameCube
 
-The console's screen on, near the Kubb, a TV plugged in. In order, and what
-to look at if it does not:
+A GameCube game (`.rvz`, `.iso`) is played in Dolphin, by `dock/dolphin.py`. Only
+the Kubb is offered it: the portable console is too slow for it.
 
-| # | Try | Expected | If not |
-|---|---|---|---|
-| 1 | On the console: Diffusion, Dock, "Diffuser" | within about 15 s, maOS on the TV; "Diffusion" on the console | Kubb: `journalctl --user -u console-on-tv -u maos-dock -f`; console: `adb logcat -s maOS` |
-| 2 | The controller: move, open the Bibliothèque | the ring moves at once on the TV | `curl -s 127.0.0.1:8480/state` on the Kubb: `calls.median_ms` (a few ms expected, under 20 fine) |
-| 3 | Sound: a game, a menu sound | from the TV | `pactl list short sinks` (the HDMI one must be the default: `pactl set-default-sink …`) |
-| 4 | A NES game | "Préparation du jeu…", then the game in front, full screen | `~/dock/kiosk.log`; the `game:` lines in `journalctl --user -u maos-dock` |
-| 5 | Home in the game | the pause menu in front of the frozen game | the window stacking in cage (see below) |
-| 6 | "Sauvegarder la partie", then "Quitter le jeu" | back on maOS; the save on the console (the game shows "Reprendre la sauvegarde" next time) | `journalctl --user -u maos-dock` (`put`) |
-| 7 | An app carried in its package | it opens, the controller works in it | |
-| 8 | "Arrêter" in Diffusion on the TV, or on the console after a touch; then Diffusion, Dock, "Diffuser" | the console back in hand, the TV on the waiting page; then maOS on the TV again | |
-| 9 | The TV off, then on | the kiosk comes back by itself | `~/dock/kiosk.log` |
-| 10 | HDMI-CEC: `cec-client -l` | an adapter listed | most Intel mini PCs have none: the TV is then turned on by hand |
-
-To note for the record (`docs/DOCK.md`, "The device"): the Kubb's exact
-model (`sudo dmidecode -s system-product-name`, its processor:
-`lscpu | grep 'Model name'`), the TV's model, the call times of row 2, and
-anything that differed.
-
-**Known to check** (not tried on a real screen yet):
-
-- **The game's window in front of the kiosk's** (row 4) and the page back in
-  front when it hides (row 5). cage shows the newest window; if the game
-  stays behind or the menu does not come back, the fix is in
-  `dock/maos-play.py` (`hide`/`show`) or a compositor that stacks windows
-  (labwc).
-- **The sound's output** (row 3): the kiosk picks the first HDMI or
-  DisplayPort output it finds (`tools/dock/kiosk.sh`).
-- **The resolution**: 1920×1080 when the TV offers it; another one in
-  `~/dock/mode` (e.g. `1280x720`), then turn the TV off and on.
+- **The save**: the profile's memory card, as `<game>.srm`: a zip of its `.gci`
+  files. In Dolphin only for the time of the game; saved within seconds of each
+  time the game writes on it. A shell stopped mid-game finds it at its next start.
+- **The controllers**: one named pipe each, up to four.
+- **The pause menu**: Dolphin is stopped where it is and its window put away
+  (`dock/xwindow.py`). No save states: the game's own saves only.
 
 ## Starting faster
 
@@ -152,9 +136,8 @@ says so ("AC power recovery").
 |---|---|
 | The home Wi-Fi, before the script (if it was there) | `/etc/network/interfaces.before-maos` |
 | maOS's shell (updates itself; the one before, to come back) | `~/maos/dock/`, `~/maos/dock-before/` |
-| Its own console: players, games, saves, the server's key (secret) | `~/.local/share/maos-console/` |
-| The starter, the kiosk | `~/dock/console-on-tv.py`, `~/dock/session.sh`, `~/dock/kiosk.sh`, `~/dock/full-range.py` (the TV's colours) |
-| Their services | `~/.config/systemd/user/maos-dock.service`, `console-on-tv.service` |
-| The key, the network (secret) | `~/dock/link.key`, `~/dock/direct.cfg`, `~/dock/console-dock.cfg` |
-| The cores (nobody's, from the console) | `~/.cache/maos-dock/cores/` |
-| Logs | `journalctl --user -u maos-dock -u console-on-tv`, `~/dock/kiosk.log` |
+| What the console has: players, games, saves, the server's key (secret) | `~/.local/share/maos-console/` |
+| The kiosk | `~/dock/session.sh`, `~/dock/kiosk.sh`, `~/dock/full-range.py` (the TV's colours) |
+| Its service | `~/.config/systemd/user/maos-dock.service` |
+| The emulators | `~/.cache/maos-dock/cores/` |
+| Logs | `journalctl --user -u maos-dock`, `~/dock/kiosk.log` |

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""The Dock as a console of its own (dock/local.py), with the real server: linked
-from the TV, its players, games installed, played (a made-up Dolphin) and
-saved for the family; its updates, on trial, and back when they fail; the
-portable console that comes and leaves. Run: python3 tools/ci/dock-local-test.py"""
+"""The Kubb's own things (dock/local.py), with the real server: linked from the
+TV, its players, games installed, played (a made-up Dolphin) and saved for the
+family; its updates, on trial, and back when they fail. Run: python3 tools/ci/dock-local-test.py"""
 import hashlib
 import importlib.util
 import io
@@ -77,20 +76,6 @@ def until(fn, seconds=12):
     return fn()
 
 
-class Portable:
-    """A console on the link, as far as this test goes."""
-    local = False
-
-    def __init__(self):
-        self.sock = type("Sock", (), {"close": lambda self: None})()
-
-    def call(self, method, args):
-        return None
-
-    def send(self, msg):
-        pass
-
-
 class Case(unittest.TestCase):
     count = 0
 
@@ -98,7 +83,7 @@ class Case(unittest.TestCase):
         Case.count += 1
         self.home = WORK / f"dock{Case.count}"
         shell.local.HOME = self.home
-        self.dock = shell.Dock(b"k" * 32, alone=True)
+        self.dock = shell.Dock()
         self.events = []
         self.dock.to_pages = lambda name, args: self.events.append((name, [json.loads(a) if isinstance(a, str) else a for a in args]))
 
@@ -132,25 +117,22 @@ class Case(unittest.TestCase):
 
 
 class AloneTest(Case):
-    def test_every_console_method_is_answered(self):
-        own = {n[3:] for n in dir(shell.local.Local) if n.startswith("do_")}
-        listed = {n for n, i in shell.BRIDGE["methods"].items() if i["kind"] == "console"}
-        self.assertEqual(listed - own - {"vibrate", "leaveDock", "setChargeLimit", "scanServer"}, set())
-        self.assertEqual(own - listed, set())
+    def test_every_method_is_answered(self):
+        here = {n[3:] for n in dir(shell.local.Local) if n.startswith("do_")} | {n[7:] for n in dir(shell.Dock) if n.startswith("screen_")}
+        self.assertEqual(here, {n for n, i in shell.BRIDGE["methods"].items() if i["kind"] != "hand"})
 
     def test_a_new_console_has_a_player_and_the_admin(self):
         self.assertEqual([p["name"] for p in self.players()], ["Joueur 1", "Admin"])
-        self.assertTrue(self.ask("isAlone"))
         self.assertEqual(self.json("getServer"), {"linked": False})
         self.assertFalse(self.ask("serverLibrary"))
 
     def test_storage_survives_a_restart_and_a_damaged_file(self):
         self.ask("setStorage", "maos.p.x.sound", "false")
         self.ask("setStorage", "maos.serverAddress", '"a"')
-        again = shell.Dock(b"k" * 32, alone=True)
+        again = shell.Dock()
         self.assertEqual(again.local.storage["maos.serverAddress"], '"a"')
         (self.home / "storage.json").write_text("{", encoding="utf-8")
-        self.assertEqual(shell.Dock(b"k" * 32, alone=True).local.storage["maos.p.x.sound"], "false")
+        self.assertEqual(shell.Dock().local.storage["maos.p.x.sound"], "false")
 
     def test_files_stay_in_their_folders(self):
         (self.home / "art").mkdir()
@@ -166,22 +148,6 @@ class AloneTest(Case):
         self.assertEqual(server.address(" jeux.example.fr/ "), "https://jeux.example.fr")
         self.assertEqual(server.address("https://jeux.example.fr:8443/x"), "https://jeux.example.fr:8443")
         self.assertIsNone(server.address("http://jeux.example.fr"))
-
-    def test_the_portable_comes_and_leaves(self):
-        portable = Portable()
-        self.dock.console = portable
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w") as z:
-            z.writestr("ui/index.html", "<head>")
-        self.dock.take_ui("9.9.9", out.getvalue())
-        self.assertFalse(self.ask("isAlone"))
-        self.assertIsNone(self.ask("getStorage"))              # never the Dock's own for it
-        self.dock.local.tell("maosServerEvent", {"linked": True})
-        self.assertEqual(self.told("maosServerEvent"), [])     # nor its events
-        self.dock.console_gone(portable)
-        self.assertTrue(self.ask("isAlone"))
-        self.assertTrue((self.dock.ui_dir / "index.html").is_file())
-        self.assertEqual(len(self.players()), 2)
 
     def test_a_bad_package_leaves_nothing(self):
         roms = self.home / "roms"
@@ -242,7 +208,6 @@ class FamilyTest(Case):
         self.assertEqual([s["path"] for s in self.json("listSaves", lola)], ["kart.srm"])
         save = until(lambda: m.family_saves(self.lola))[0]
         self.assertEqual((save["system"], save["file"]), ("gc", "kart.srm"))
-        self.assertFalse(dolphin.COPIES.exists() and any(dolphin.COPIES.iterdir()))       # no second copy of the disc
         # Another console plays: the next start here has its save.
         there = m.add_console("portable")
         call = self.other(there)
@@ -304,10 +269,8 @@ class FamilyTest(Case):
     def test_a_game_cut_short_is_found_again(self):
         self.dock.local.storage["maos.profiles"] = json.dumps([{"id": "p1", "name": "Zoé"}, {"id": "admin", "admin": True}])
         dolphin.saves.write(dolphin.USER / "GC/EUR/Card A/01-GAME.gci", b"cut short")
-        dolphin.saves.write(dolphin.OUT, json.dumps({"own": True, "rom": "kart.rvz", "profile": "p1", "base": "", "look": ""}).encode())
-        dolphin.recover(None)
-        self.assertTrue(dolphin.OUT.is_file())                 # not the portable's: it waits
-        dolphin.recover(None, self.dock.local)
+        dolphin.saves.write(dolphin.OUT, json.dumps({"rom": "kart.rvz", "profile": "p1", "look": ""}).encode())
+        dolphin.recover(self.dock.local)
         self.assertEqual(dolphin.unpack((self.home / "saves/p1/kart.srm").read_bytes()), {"EUR/01-GAME.gci": b"cut short"})
 
 
