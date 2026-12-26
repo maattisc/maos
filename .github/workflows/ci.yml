@@ -17,8 +17,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # On main, after a merge: the same files, to the byte, as the branch whose
+  # checks passed are not checked again. Any doubt: everything runs.
+  same:
+    name: Already checked?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      done: ${{ steps.look.outputs.done }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh .github/already-checked.sh >> "$GITHUB_OUTPUT"
+
   server:
     name: Server (Python ${{ matrix.python }})
+    needs: same
+    if: ${{ !cancelled() && needs.same.outputs.done != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -37,11 +59,13 @@ jobs:
 
   scripts:
     name: Shell scripts and JavaScript
+    needs: same
+    if: ${{ !cancelled() && needs.same.outputs.done != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck -S warning server/install.sh tools/magisk-grant/maos-root.sh tools/check-js.sh tools/ci-android.sh .github/prune-releases.sh tools/dock/install-dock.sh tools/dock/fast-boot.sh tools/dock/session.sh tools/dock/kiosk.sh
+        run: shellcheck -S warning server/install.sh tools/magisk-grant/maos-root.sh tools/check-js.sh tools/ci-android.sh .github/prune-releases.sh tools/dock/install-dock.sh .github/already-checked.sh tools/dock/fast-boot.sh tools/dock/session.sh tools/dock/kiosk.sh
       - name: The interface's version, said the same in both files
         run: |
           v=$(python3 -c "import json; print(json.load(open('ui/version.json'))['version'])")
@@ -58,6 +82,8 @@ jobs:
 
   admin-page:
     name: maOS Admin in a browser (nothing jumps)
+    needs: same
+    if: ${{ !cancelled() && needs.same.outputs.done != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +98,9 @@ jobs:
         run: node tools/ci/admin-steady.mjs
 
   dock:
-    name: maOS on the Kubb
+    name: maOS on the Kubb (its page, the family's saves)
+    needs: same
+    if: ${{ !cancelled() && needs.same.outputs.done != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,6 +111,24 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: SDL2, for its player
+        run: sudo apt-get install -y --no-install-recommends libsdl2-2.0-0
+      - name: Its page in a browser, a game and an app; the portable's page
+        run: node tools/ci/dock-alone-test.mjs
+      - name: The family's saves on two consoles (android FamilySaves.java, on the JVM), with the real server
+        run: python3 tools/ci/family-test.py
+
+  dock-shell:
+    name: maOS on the Kubb (its shell)
+    needs: same
+    if: ${{ !cancelled() && needs.same.outputs.done != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: Lint its shell (pyflakes errors, bugbear)
         run: pipx run ruff check --select F,E9,B dock/ tools/dock/full-range.py tools/ci/play-test.py tools/ci/dock-saves-test.py tools/ci/dock-pads-test.py tools/ci/dock-players-test.py tools/ci/dock-local-test.py tools/ci/dock-power-test.py tools/ci/dock-alone-harness.py tools/ci/family-probe.py tools/ci/make-test-nes.py tools/cores/
       - name: No save is ever lost (a disk that cannot read, or write)
@@ -95,21 +141,15 @@ jobs:
         run: python3 tools/ci/dock-pads-test.py
       - name: Several players, the same in every engine
         run: python3 tools/ci/dock-players-test.py
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
       - name: SDL2, for its player
         run: sudo apt-get install -y --no-install-recommends libsdl2-2.0-0
-      - name: Its page in a browser, a game and an app; the portable's page
-        run: node tools/ci/dock-alone-test.mjs
-      - name: The family's saves on two consoles (android FamilySaves.java, on the JVM), with the real server
-        run: python3 tools/ci/family-test.py
       - name: Its player, with a pinned core and a game made for the test
         run: python3 tools/ci/play-test.py
 
   android:
     name: Android shell (compile, package)
+    needs: same
+    if: ${{ !cancelled() && needs.same.outputs.done != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

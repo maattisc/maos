@@ -4,6 +4,14 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-26 — The checks, shorter, and the same ones
+
+**Decided**: no check removed. On main, a merge with exactly the files of a branch
+whose checks passed is not checked again (`.github/already-checked.sh`; in doubt,
+everything runs). maOS Admin's screens: phone and computer at once. The Kubb's: two
+jobs at once. A release took about 6 minutes, mostly waiting.
+The Kubb's installer also stops Chromium's "Save password?" bubble.
+
 ## 2026-12-26 — The game's green check: once in 2 minutes at most
 
 **Decided** (shell 0.4.99, Dock 0.7.5): 2 minutes at least between two checks for the

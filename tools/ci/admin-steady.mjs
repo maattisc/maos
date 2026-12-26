@@ -109,44 +109,53 @@ const fakeAdb = (delay) => {
 
 const browser = await chromium.launch();
 const errors = [];
-let state;
-try {
-  for (const [label, device] of [['phone', devices['iPhone 13']], ['computer', { viewport: { width: 1280, height: 900 } }]]) {
-    // By server: the first time (nothing kept on this device), then again.
-    const ctx = await browser.newContext({ ...device, storageState: state });
-    await ctx.route('**/admin/api/**', async (r) => { await new Promise((ok) => setTimeout(ok, DELAY)); r.continue(); });
-    const p = await ctx.newPage();
-    p.on('dialog', (d) => d.accept()); p.on('pageerror', (e) => errors.push(label + ': ' + e.message));
-    await p.addInitScript(observe);
-    const tab = (n) => () => p.click('nav button:nth-child(' + n + ')');
-    await step(p, label + ', server: sign in, État', () => p.goto(state ? link.split('#')[0] : link));
-    state = await ctx.storageState();
-    await step(p, label + ', server: Vérifier à nouveau', () => p.click('#again'));
-    await step(p, label + ', server: Consoles', tab(2));
-    await step(p, label + ', server: a console', () => p.click('.row:has-text("salon")'));
-    await step(p, label + ', server: Famille', tab(3));
-    await step(p, label + ', server: a member', () => p.click('.row:has-text("Léa")'));
-    await step(p, label + ', server: a save', () => p.click('.row:has-text("Zelda")'));
-    if (await p.locator('text=Garder').count() !== 2) { failed++; console.log('FAIL ' + label + ', the two versions to choose from'); }
-    await step(p, label + ', server: Jeux', tab(4));
-    await step(p, label + ', server: a pack', () => p.click('.row:has-text("Noël")'));
-    await step(p, label + ', server: Réglages', tab(5));
-    await step(p, label + ', server: État again', tab(1));
-    await step(p, label + ', server: reload', () => p.reload());
-    await ctx.close();
+// Both at once: most of the time is waiting for slow answers. The link signs in
+// once: the computer starts from what the phone keeps.
+let signedIn, notSignedIn;
+const kept = new Promise((ok, no) => { signedIn = ok; notSignedIn = no; });
+kept.catch(() => {});
+async function screens(label, device, first) {
+  const state = first ? undefined : await kept;
+  // By server: the first time (nothing kept on this device), then again.
+  const ctx = await browser.newContext({ ...device, storageState: state });
+  await ctx.route('**/admin/api/**', async (r) => { await new Promise((ok) => setTimeout(ok, DELAY)); r.continue(); });
+  const p = await ctx.newPage();
+  p.on('dialog', (d) => d.accept()); p.on('pageerror', (e) => errors.push(label + ': ' + e.message));
+  await p.addInitScript(observe);
+  const tab = (n) => () => p.click('nav button:nth-child(' + n + ')');
+  await step(p, label + ', server: sign in, État', () => p.goto(state ? link.split('#')[0] : link));
+  if (first) signedIn(await ctx.storageState());
+  await step(p, label + ', server: Vérifier à nouveau', () => p.click('#again'));
+  await step(p, label + ', server: Consoles', tab(2));
+  await step(p, label + ', server: a console', () => p.click('.row:has-text("salon")'));
+  await step(p, label + ', server: Famille', tab(3));
+  await step(p, label + ', server: a member', () => p.click('.row:has-text("Léa")'));
+  await step(p, label + ', server: a save', () => p.click('.row:has-text("Zelda")'));
+  if (await p.locator('text=Garder').count() !== 2) { failed++; console.log('FAIL ' + label + ', the two versions to choose from'); }
+  await step(p, label + ', server: Jeux', tab(4));
+  await step(p, label + ', server: a pack', () => p.click('.row:has-text("Noël")'));
+  await step(p, label + ', server: Réglages', tab(5));
+  await step(p, label + ', server: État again', tab(1));
+  await step(p, label + ', server: reload', () => p.reload());
+  await ctx.close();
 
-    // By cable, a phone that answers slowly.
-    const c2 = await browser.newContext(device);
-    const q = await c2.newPage();
-    q.on('dialog', (d) => d.accept()); q.on('pageerror', (e) => errors.push(label + ', cable: ' + e.message));
-    await q.addInitScript(observe);
-    await q.addInitScript(fakeAdb, DELAY);
-    await step(q, label + ', cable: open', () => q.goto('http://127.0.0.1:' + CABLE_PORT + '/admin/'));
-    await step(q, label + ', cable: Connecter', () => q.click('#plug'));
-    await step(q, label + ', cable: Actualiser', () => q.click('#again'));
-    await step(q, label + ', cable: Créer un pack', () => q.click('#pack'));
-    await c2.close();
-  }
+  // By cable, a phone that answers slowly.
+  const c2 = await browser.newContext(device);
+  const q = await c2.newPage();
+  q.on('dialog', (d) => d.accept()); q.on('pageerror', (e) => errors.push(label + ', cable: ' + e.message));
+  await q.addInitScript(observe);
+  await q.addInitScript(fakeAdb, DELAY);
+  await step(q, label + ', cable: open', () => q.goto('http://127.0.0.1:' + CABLE_PORT + '/admin/'));
+  await step(q, label + ', cable: Connecter', () => q.click('#plug'));
+  await step(q, label + ', cable: Actualiser', () => q.click('#again'));
+  await step(q, label + ', cable: Créer un pack', () => q.click('#pack'));
+  await c2.close();
+}
+try {
+  await Promise.all([
+    screens('phone', devices['iPhone 13'], true).catch((e) => { notSignedIn(e); throw e; }),
+    screens('computer', { viewport: { width: 1280, height: 900 } }, false),
+  ]);
 } finally {
   await browser.close();
   server.kill(); statics.kill();

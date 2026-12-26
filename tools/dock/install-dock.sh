@@ -85,6 +85,10 @@ P="$H/.bash_profile"
 [ -e "$P" ] || as_user sh -c "echo '[ -f ~/.profile ] && . ~/.profile' > '$P'"
 grep -q 'dock/session.sh' "$P" || as_user sh -c "printf '%s\n' '[ \"\$(tty)\" = /dev/tty1 ] && exec sh \"\$HOME/dock/session.sh\"' >> '$P'"
 
+# Its browser never offers to keep a password, an address or a card.
+mkdir -p /etc/chromium/policies/managed
+echo '{"PasswordManagerEnabled": false, "AutofillAddressEnabled": false, "AutofillCreditCardEnabled": false}' > /etc/chromium/policies/managed/maos.json
+
 echo "== the home network"
 IFACE=$(iw dev 2>/dev/null | awk '/Interface/ {print $2; exit}')
 # A Debian installed over Wi-Fi without a desktop keeps its Wi-Fi in
