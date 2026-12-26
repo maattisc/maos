@@ -501,9 +501,9 @@
   // ------------------------------------------------------------ Catalog ----
   // What this console offers comes from three places:
   //   - js/apps.js: maOS's own apps and the free games of the Bibliothèque;
-  //   - the console's config (/sdcard/maOS/config.json, written by the maOS
-  //     installer, see docs/INSTALLER.md): modules on or off, personal apps
-  //     (a web address), names of personal games;
+  //   - the console's config (/sdcard/maOS/config.json, written by maOS
+  //     Admin by cable): modules on or off, personal apps (a web address),
+  //     names of personal games;
   //   - the automatic library: every game file in /sdcard/maOS/roms
   //     (shell 0.4.22+), its platform from its extension.
   // Like on the Switch, apps are installed for the whole console: every
@@ -556,8 +556,11 @@
     return base.replace(/[-_.]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, function (c) { return c.toUpperCase(); });
   }
   function sizeLabel(bytes) {
-    return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' Ko' : (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo';
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' Ko';
+    var mo = bytes / 1024 / 1024;
+    return (mo < 1024 ? mo.toFixed(1) + ' Mo' : (mo / 1024).toFixed(1) + ' Go').replace('.', ',');
   }
+  M.sizeLabel = sizeLabel;              // also for Paramètres › Stockage
 
   // Custom apps of this console (web apps, like the home server's): from
   // their packages (.mapp, docs/PACKAGES.md), on the console like its games,

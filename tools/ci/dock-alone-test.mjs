@@ -66,6 +66,10 @@ try {
   await page.reload();
   await until(() => page.evaluate(() => !!window.maos.appById('essai')));
   await page.evaluate(() => { window.states = []; const f = window.maosDockGame; window.maosDockGame = (j) => { window.states.push(JSON.parse(j)); f(j); }; });
+  await page.evaluate(() => window.maos.openSettings('storage'));
+  check(await until(async () => /Cette console.*Jeux : .*libres sur.*Serveur.*Jeux : .*libres sur/.test(await page.textContent('#settings-content'))), 'the space taken and left, here and on the server');
+  await shot('storage');
+  await page.evaluate(() => window.maos.closeSettings());
   await page.evaluate(() => window.MaOS.playGame(window.maosKey, 'fceumm', 'essai.nes', window.maos.currentProfile().id, 'Essai'));
   check(await until(() => page.evaluate(() => window.states.some((s) => s.state === 'playing')), 30000), 'and played, its emulator downloaded and checked');
   // The controller plays, Home pauses, the TV's menu saves and quits.

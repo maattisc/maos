@@ -1,5 +1,5 @@
-/* brand.css: the maOS look, shared by the console (ui/css/maos.css), the
-   installer and the showcase site (site/). Direction "Doux": light, calm,
+/* brand.css: the maOS look, shared by the console (ui/css/maos.css), and by
+   installer/qr.html. Direction "Doux": light, calm,
    one colour (the blue of the logo's top dot), Inter, very rounded.
    Colours, fonts and motion only: sizes live with each screen (the console
    is sized in vh for a phone held sideways, the sites in px).

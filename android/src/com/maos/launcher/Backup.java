@@ -29,7 +29,7 @@ import org.json.JSONObject;
  *
  * Linked by its camera (ScanActivity reads the server's QR code, a one-time
  * code that pairAsync trades for the key: POST /v1/pair), or by cable
- * (tools/link-server.sh or .ps1):
+ * (tools/link-server.ps1):
  *   adb shell am start -n com.maos.launcher/.MainActivity
  *       --es maos_server_url https://... --es maos_server_key <key>
  *   adb shell am start -n com.maos.launcher/.MainActivity --ez maos_server_forget true

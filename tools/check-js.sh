@@ -1,8 +1,7 @@
 #!/bin/sh
 # check-js.sh: the JavaScript's syntax, with Node (no install, no build):
-# the console's interface (ui/js, plain scripts), the installer (ES modules)
-# and the scripts inside HTML pages (the server's web page, the showcase,
-# the console's index.html). Run by the CI (.github/workflows/ci.yml).
+# the console's interface (ui/js, plain scripts), maOS Admin's (ES modules) and
+# the scripts inside HTML pages (the server's, the console's, installer/qr.html). Run by the CI (.github/workflows/ci.yml).
 set -eu
 cd "$(dirname "$0")/.."
 tmp="$(mktemp -d)"
@@ -18,7 +17,7 @@ python3 - "$tmp" <<'PY'
 import os, re, sys
 tmp = sys.argv[1]
 pages = {}
-for p in ("server/admin.html", "site/index.html", "ui/index.html", "installer/index.html", "installer/qr.html"):
+for p in ("server/admin.html", "ui/index.html", "installer/qr.html"):
     if os.path.exists(p):
         pages[p] = open(p, encoding="utf-8").read()
 n = 0

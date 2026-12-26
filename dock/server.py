@@ -402,7 +402,8 @@ class Server:
 
     def _library(self):
         try:
-            items = json.loads(self.call("GET", "/v1/library"))["items"]
+            got = json.loads(self.call("GET", "/v1/library"))
+            items = got["items"]
             for it in items:
                 size = it.get("cover") or 0
                 if not safe(it.get("id")) or not isinstance(size, int) or size <= 0:
@@ -414,7 +415,7 @@ class Server:
                     except OSError as e:
                         print(f"library: a cover: {e}", flush=True)
                 it["art"] = f.is_file()
-            self.tell("maosLibraryEvent", {"items": items})
+            self.tell("maosLibraryEvent", {"items": items, "space": got.get("space")})
         except (OSError, ValueError, KeyError) as e:
             print(f"library: {e}", flush=True)
             self.tell("maosLibraryEvent", {"error": "network"})

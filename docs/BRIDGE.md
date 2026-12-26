@@ -76,6 +76,7 @@ the Kubb does not answer.
 | Method | Arguments → answer | Kind | What |
 |---|---|---|---|
 | `listGames` | → JSON | both | The games on the console |
+| `getSpace` | → JSON | both | `{"games", "free", "total"}`: what the games take on its disk, what is left, in bytes (shell 0.4.97+, Dock 0.7.1+) |
 | `launchGame` | `key, core, rom, profile` → `ok`, `no-rom`, `denied` | both | Starts a game with the profile's saves |
 | `playGame` | `key, core, rom, profile, name` → as above | both | The same, with the name for the pause menu |
 | `getStorage` | `key` → JSON `{name: value}` | dock | The interface's own storage (`localStorage` on the portable console): profiles, settings |
@@ -156,7 +157,7 @@ the Kubb does not answer.
 | `maosSaveChoice` | JSON | both | A game's save moved on on two consoles: `{"rom", "from", "versions"}`; then the choice's answer, `{"rom", "chosen"}` or `{"rom", "error"}` |
 | `maosWifiEvent` | JSON | both | Wi-Fi changes and scan results |
 | `maosDownloadEvent` | JSON | both | A download's progress |
-| `maosLibraryEvent` | JSON | both | The server's games and apps |
+| `maosLibraryEvent` | JSON | both | The server's games and apps, and its disk (`"space"`, as `getSpace`; server 32+) |
 | `maosControllerEvent` | JSON | both | Controllers connected, paired, found |
 | `maosRemotePad` | `state` (`pairing`, `connecting`, `connected`, `error`, `off`) | hand | The Manette app: how the link is; `off`: left with Home held |
 | `maosCodeEvent` | JSON | both | A pack code's answer |

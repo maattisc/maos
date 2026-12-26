@@ -750,7 +750,21 @@ class LibraryTest(ServerCase):
         self.assertIs(next(i for i in m.library_items() if i["id"] == "z3ro")["dock"], True)   # for the TV only
         m.library_remove("z3ro.mapp")
         self.assertEqual(self.owner("PUT", "library/elon.mapp", package("elon", "Elon", "app"))[0], 200)
-        items = json.loads(self.v1("GET", "library", key)[2])["items"]
+        got = json.loads(self.v1("GET", "library", key)[2])
+        items, space = got["items"], got["space"]
+        self.assertEqual(space["games"], len(package(cover=True)))              # the games only, not the apps
+        self.assertTrue(0 < space["free"] <= space["total"])
+        # One that cannot be read is said by the checks; the others still show.
+        real = m.zipfile.ZipFile
+        m.library_cache.clear()
+
+        def closed(path, *a):
+            if str(path).endswith("elon.mapp"):
+                raise PermissionError(13, "Permission denied")
+            return real(path, *a)
+        with mock.patch.object(m.zipfile, "ZipFile", closed):
+            self.assertEqual([i["id"] for i in m.library_items()], ["tetris"])
+            self.assertIn("cannot be read", m.library_report()[1][0]["error"])
         self.assertEqual(sorted(i["file"] for i in items), ["elon.mapp", "tetris.mgame"])
         tetris = next(i for i in items if i["id"] == "tetris")
         self.assertEqual((tetris["platform"], tetris["year"]), ("gb", "1989"))
