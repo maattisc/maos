@@ -4,6 +4,14 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-26 — Xbox controllers on the Kubb, by low energy
+
+**Decided** (UI 0.9.118, Dock 0.7.3): the Xbox controllers of today speak only
+Bluetooth low energy, which the search left out for the Redmi's sake. It now listens
+to it in turn, never together, and takes only an Xbox controller from it. A classic
+one that low energy also showed is forgotten by BlueZ before it is paired, so the
+Redmi still pairs by classic Bluetooth alone.
+
 ## 2026-12-26 — Every save is confirmed: a check, then a cloud
 
 **Decided** (UI 0.9.117, shell 0.4.98, Dock 0.7.2): one small pill at the top, "Sauvegarde" and an icon, the same on both

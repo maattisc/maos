@@ -14,11 +14,15 @@ ADDRESS = re.compile(r"^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$")
 SEEN = re.compile(r"Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})")
 # The Redmi: the portable console, as a controller (its Manette app).
 NAMES = re.compile(r"controller|gamepad|manette|dualshock|dualsense|gamesir|xbox|joy-?con|8bitdo|redmi", re.I)
-SEARCH_S = 30
-# Classic Bluetooth only, a controller's. The Redmi also speaks low energy:
+# Classic Bluetooth, most controllers'. The Redmi also speaks low energy:
 # found with both, BlueZ refused its buttons although it was paired
 # ("connection from !bonded device"); found this way it takes them.
 CLASSIC = ("menu scan", "transport bredr", "back")
+# Low energy, in turn with it: the Xbox controllers since 2020 (and the older ones
+# updated) speak only that. Nobody else is listened to there.
+LOW = ("menu scan", "transport le", "back")
+LOW_NAMES = re.compile(r"xbox", re.I)
+TURNS = ((CLASSIC, 11), (LOW, 8), (CLASSIC, 11))      # seconds; a classic inquiry takes 10
 
 
 def ask(*args):
@@ -82,6 +86,8 @@ class Bluetooth:
         self.stop = threading.Event()
         self.searching, self.pairing = False, None
         self.found = {}                                  # address -> name
+        self.low = set()                                 # those found that speak low energy
+        self.both = set()                                # classic ones that low energy showed too
 
     @staticmethod
     def here():
@@ -126,6 +132,7 @@ class Bluetooth:
             return False
         self.stop.set()
         self.found, self.searching = {}, True
+        self.low, self.both = set(), set()
         self.begin(self.look)
         return True
 
@@ -133,14 +140,26 @@ class Bluetooth:
         self.searching = True
         self.tell("searching")
         talk = Talk()
-        talk.say("power on", *CLASSIC, "scan on")
-        end = time.monotonic() + SEARCH_S
-        while time.monotonic() < end and not stop.wait(1):
-            for a in talk.seen - set(self.found):
-                d = info(a)
-                if "RSSI" in d and d.get("Paired") != "yes" and is_pad(d):      # really there, not remembered
-                    self.found[a] = d.get("Name", "Manette")
-                    self.tell("found")
+        talk.say("power on")
+        for way, seconds in TURNS:
+            talk.say("scan off")
+            if stop.wait(0.5):
+                break
+            talk.seen.clear()                            # what the turn before said last
+            talk.say(*way, "scan on")
+            end = time.monotonic() + seconds
+            while time.monotonic() < end and not stop.wait(1):
+                if way is LOW:
+                    self.both |= talk.seen & set(self.found) - self.low
+                for a in set(talk.seen) - set(self.found):
+                    d = info(a)
+                    if way is LOW and not LOW_NAMES.search(d.get("Name", "")):
+                        self.both.add(a)
+                    elif "RSSI" in d and d.get("Paired") != "yes" and is_pad(d):      # really there, not remembered
+                        if way is LOW:
+                            self.low.add(a)
+                        self.found[a] = d.get("Name", "Manette")
+                        self.tell("found")
         talk.close()
         self.searching = False
         self.tell("done")
@@ -163,9 +182,11 @@ class Bluetooth:
         return False
 
     def join(self, _stop, a):
+        if a in self.both:
+            ask("remove", a)                             # met again by classic Bluetooth alone (CLASSIC, above)
         talk = Talk()
-        talk.say("power on", "default-agent", "pairable on", *CLASSIC, "scan on")
-        ok = self.until(lambda: "RSSI" in info(a), 12)   # BlueZ forgets it soon after a search
+        talk.say("power on", "default-agent", "pairable on", *(LOW if a in self.low else CLASSIC), "scan on")
+        ok = self.until(lambda: "RSSI" in info(a), 20)   # BlueZ forgets it soon after a search
         if ok:
             talk.say("scan off", f"pair {a}")
             ok = self.until(lambda: info(a).get("Paired") == "yes", 20)
