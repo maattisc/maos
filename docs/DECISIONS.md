@@ -4,6 +4,26 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — On/off for the discs only, Supprimer for the rest
+
+**Decided** (UI 0.9.123): Désactiver / Activer is for what no server has: the discs, on
+the Kubb alone. All the rest (small games, N64, apps) has Supprimer, confirmed: it is
+installed again from the server. One of them turned off before is on the home again.
+Takes back part of "A game may be turned off without leaving the console".
+**Why:** said by the owner, who turned the app Cadeau off when they meant to delete it.
+
+## 2026-12-27 — The Nintendo 64, on the Kubb
+
+**Decided** (UI 0.9.123, Dock 0.7.9, server 33): N64 games (`.z64`, `.n64`, `.v64`)
+are the server's as the other small ones, and played on the Kubb by
+`mupen64plus_next`. Our player lets a core draw with OpenGL, out of sight, and reads
+its picture back: the pause menu and the save pill stay the same for all. The sticks
+reach the cores that know them. The core is added to the pinned release, the others
+untouched, for the save states kept. The portable console is not offered them until
+they are tried on it.
+**Why:** asked by the owner, for Ocarina of Time. Drawn by the processor instead, the
+picture would keep the N64's few lines on a large TV.
+
 ## 2026-12-27 — The Wii, on the Kubb, with GameCube controllers first
 
 **Decided** (UI 0.9.122, Dock 0.7.8): a Wii disc is sent, installed, played and saved

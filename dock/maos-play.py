@@ -5,13 +5,15 @@ Its own small libretro frontend, the counterpart of LibretroDroid on the
 portable console: the same pinned cores (tools/cores/cores.json, x86-64 builds),
 the same saves (the game's SRAM as .srm, the pause menu's state as .state,
 byte for byte the same), the same buttons. Python 3 standard library
-and the system's SDL2 (libsdl2-2.0-0), through ctypes; software video only.
+and the system's SDL2 (libsdl2-2.0-0), through ctypes. A core that draws with
+OpenGL (the N64's) has it out of sight, each picture then shown as the others'.
 
   python3 dock/maos-play.py --core fceumm_libretro.so --game game.nes \\
       [--save game.srm] [--state game.state] [--window] [--frames N --shot out.ppm]
 
 The shell (maos-dock.py) starts it and talks to it, one line each:
   in:   pad <player 0-3> <button> <1|0>   a controller's (AppPad's names)
+        axes <player 0-3> <lx> <ly> <rx> <ry>   its sticks, -100 to 100
         pause | resume                    the pause menu (maOS's page)
         save-state | load-state           --state
         save                              the SRAM to --save now
@@ -47,10 +49,12 @@ ENV_SHUTDOWN = 7
 ENV_GET_SYSTEM_DIRECTORY = 9
 ENV_SET_PIXEL_FORMAT = 10
 ENV_SET_INPUT_DESCRIPTORS = 11
+ENV_SET_HW_RENDER = 14
 ENV_GET_VARIABLE = 15
 ENV_SET_VARIABLES = 16
 ENV_GET_VARIABLE_UPDATE = 17
 ENV_GET_CAN_DUPE = 3
+ENV_GET_LOG_INTERFACE = 27
 ENV_GET_SAVE_DIRECTORY = 31
 ENV_SET_SYSTEM_AV_INFO = 32
 ENV_SET_GEOMETRY = 37
@@ -60,14 +64,19 @@ ENV_GET_CORE_OPTIONS_VERSION = 52
 ENV_GET_FASTFORWARDING = 64
 EXPERIMENTAL = 0x10000
 
-DEVICE_JOYPAD = 1
+DEVICE_JOYPAD, DEVICE_ANALOG = 1, 5
 ID_JOYPAD_MASK = 256
 MEMORY_SAVE_RAM = 0
+HW_FRAME = (1 << 64) - 1                 # RETRO_HW_FRAME_BUFFER_VALID: drawn with OpenGL
 
 # The console's buttons (AppPad, Pads.appButton) to libretro's, by position
 # as on the portable one (Pads.retroKey): the bottom one is B, the right one A.
 BUTTONS = {"south": 0, "west": 1, "select": 2, "start": 3, "up": 4, "down": 5, "left": 6, "right": 7,
            "east": 8, "north": 9, "l1": 10, "r1": 11, "l2": 12, "r2": 13, "l3": 14, "r3": 15}
+
+
+# What maOS sets otherwise than the core does by itself.
+OPTIONS = {"mupen64plus_next": {b"mupen64plus-43screensize": b"1440x1080"}}
 
 
 class SystemInfo(Structure):
@@ -96,6 +105,19 @@ class Variable(Structure):
     _fields_ = [("key", c_char_p), ("value", c_char_p)]
 
 
+PROC = CFUNCTYPE(None)
+FRAMEBUFFER = CFUNCTYPE(c_size_t)
+ADDRESS = CFUNCTYPE(c_void_p, c_char_p)
+LOG = CFUNCTYPE(None, c_int, c_char_p)          # what follows (printf's) is left out
+
+
+class HwRender(Structure):
+    _fields_ = [("context_type", c_int), ("context_reset", PROC), ("get_current_framebuffer", FRAMEBUFFER),
+                ("get_proc_address", ADDRESS), ("depth", c_bool), ("stencil", c_bool), ("bottom_left_origin", c_bool),
+                ("version_major", c_uint), ("version_minor", c_uint), ("cache_context", c_bool),
+                ("context_destroy", PROC), ("debug_context", c_bool)]
+
+
 ENVIRONMENT = CFUNCTYPE(c_bool, c_uint, c_void_p)
 VIDEO = CFUNCTYPE(None, c_void_p, c_uint, c_uint, c_size_t)
 SAMPLE = CFUNCTYPE(None, c_int16, c_int16)
@@ -108,6 +130,8 @@ STATE = CFUNCTYPE(c_int16, c_uint, c_uint, c_uint, c_uint)
 SDL_INIT_VIDEO, SDL_INIT_AUDIO = 0x20, 0x10
 SDL_WINDOW_FULLSCREEN_DESKTOP = 0x1001
 SDL_WINDOWPOS_CENTERED = 0x2FFF0000
+SDL_WINDOW_HIDDEN_OPENGL = 0x0A
+SDL_GL_MAJOR, SDL_GL_MINOR, SDL_GL_PROFILE = 17, 18, 21
 SDL_TEXTUREACCESS_STREAMING = 1
 SDL_QUIT, SDL_KEYDOWN, SDL_KEYUP = 0x100, 0x300, 0x301
 AUDIO_S16 = 0x8010
@@ -161,16 +185,94 @@ def load_sdl():
     sdl.SDL_PauseAudioDevice.argtypes = [c_uint32, c_int]
     sdl.SDL_GetError.restype = c_char_p
     sdl.SDL_ShowCursor.argtypes = [c_int]
+    sdl.SDL_GL_CreateContext.restype = c_void_p
+    sdl.SDL_GL_CreateContext.argtypes = [c_void_p]
+    sdl.SDL_GL_MakeCurrent.argtypes = [c_void_p, c_void_p]
+    sdl.SDL_GL_GetProcAddress.restype = c_void_p
+    sdl.SDL_GL_GetProcAddress.argtypes = [c_char_p]
     return sdl
+
+
+# ------------------------------------------------------------------ OpenGL ----
+
+GL_FRAMEBUFFER, GL_READ, GL_DRAW, GL_RENDERBUFFER = 0x8D40, 0x8CA8, 0x8CA9, 0x8D41
+GL_COLOR, GL_DEPTH_STENCIL, GL_RGBA8, GL_DEPTH24_STENCIL8 = 0x8CE0, 0x821A, 0x8058, 0x88F0
+GL_COMPLETE, GL_SCISSOR, GL_PACK_BUFFER, GL_PACK_ALIGNMENT, GL_PACK_ROW = 0x8CD5, 0x0C11, 0x88EB, 0x0D05, 0x0D02
+GL_BGRA, GL_BYTES = 0x80E1, 0x8367
+
+
+class Gl:
+    """Where a core draws with OpenGL: a context of its own, never seen, whose
+    picture is read back after each frame."""
+
+    def __init__(self, sdl, want, width, height):
+        self.sdl, self.flip, self.fbo = sdl, want.bottom_left_origin, 0
+        core = want.context_type == 3
+        for k, v in ((SDL_GL_MAJOR, want.version_major if core else 2), (SDL_GL_MINOR, want.version_minor if core else 1),
+                     (SDL_GL_PROFILE, 1 if core else 2)):
+            sdl.SDL_GL_SetAttribute(k, v)
+        self.window = sdl.SDL_CreateWindow(b"maOS (drawing)", 0, 0, 16, 16, SDL_WINDOW_HIDDEN_OPENGL)
+        self.context = sdl.SDL_GL_CreateContext(self.window) if self.window else None
+        if not self.context:
+            sys.exit("OpenGL: " + sdl.SDL_GetError().decode())
+        self.current()
+        self.calls = {}
+        self.fbo, self.read = self.target(width, height), self.target(width, height)
+        self.pixels = ctypes.create_string_buffer(width * height * 4)
+
+    def current(self):
+        self.sdl.SDL_GL_MakeCurrent(self.window, self.context)
+
+    def gl(self, name, *args):
+        f = self.calls.get(name)
+        if f is None:
+            f = self.calls[name] = CFUNCTYPE(c_uint, *(type(a) if isinstance(a, ctypes._SimpleCData) else c_void_p
+                                                      if hasattr(a, "_obj") or isinstance(a, ctypes.Array) else c_int
+                                                      for a in args))(self.sdl.SDL_GL_GetProcAddress(name.encode()))
+        return f(*(ctypes.cast(a, c_void_p) if hasattr(a, "_obj") or isinstance(a, ctypes.Array) else a for a in args))
+
+    def target(self, width, height):
+        """A framebuffer: colours, depth, stencil."""
+        ids = (c_uint * 3)()
+        self.gl("glGenFramebuffers", 1, ids)
+        fbo = ids[0]
+        self.gl("glBindFramebuffer", GL_FRAMEBUFFER, fbo)
+        for kind, at in ((GL_RGBA8, GL_COLOR), (GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL)):
+            self.gl("glGenRenderbuffers", 1, ids)
+            self.gl("glBindRenderbuffer", GL_RENDERBUFFER, ids[0])
+            self.gl("glRenderbufferStorage", GL_RENDERBUFFER, kind, width, height)
+            self.gl("glFramebufferRenderbuffer", GL_FRAMEBUFFER, at, GL_RENDERBUFFER, ids[0])
+        if self.gl("glCheckFramebufferStatus", GL_FRAMEBUFFER) != GL_COMPLETE:
+            sys.exit("OpenGL: no framebuffer")
+        return fbo
+
+    def picture(self, w, h):
+        """What the core just drew, from the top, as XRGB8888."""
+        self.gl("glDisable", GL_SCISSOR)
+        self.gl("glBindFramebuffer", GL_READ, self.fbo)
+        self.gl("glBindFramebuffer", GL_DRAW, self.read)
+        top, bottom = (h, 0) if self.flip else (0, h)
+        self.gl("glBlitFramebuffer", 0, 0, w, h, 0, top, w, bottom, 0x4000, 0x2600)
+        self.gl("glBindFramebuffer", GL_READ, self.read)
+        self.gl("glBindBuffer", GL_PACK_BUFFER, 0)
+        self.gl("glPixelStorei", GL_PACK_ALIGNMENT, 4)
+        self.gl("glPixelStorei", GL_PACK_ROW, 0)
+        self.gl("glReadPixels", 0, 0, w, h, GL_BGRA, GL_BYTES, self.pixels)
+        return ctypes.addressof(self.pixels)
 
 
 # ------------------------------------------------------------------ player ----
 
 class Player:
+    gl = None                                 # where the core draws, when it is with OpenGL
+
     def __init__(self, a):
         self.a = a
         self.core = ctypes.CDLL(str(pathlib.Path(a.core).resolve()))
         self.held = [0] * 4                   # each player's buttons, as libretro's bitmask
+        self.sticks = [(0, 0, 0, 0)] * 4      # each player's, -100 to 100
+        self.hw = None                        # what the core draws with, when it is not by itself
+        self.options = next((o for c, o in OPTIONS.items() if pathlib.Path(a.core).name.startswith(c)), {})
         self.pixel = 0                        # 0RGB1555 until the core says
         self.frame = None                     # (data pointer, width, height, pitch) of the last frame
         self.variables = {}                   # the core's options: their defaults
@@ -225,6 +327,21 @@ class Player:
                 desc = (v[i].value or b"").split(b";", 1)
                 self.variables[v[i].key] = desc[1].strip().split(b"|")[0] if len(desc) > 1 else b""
                 i += 1
+            self.variables.update({k: v for k, v in self.options.items() if k in self.variables})
+            return True
+        if cmd == ENV_GET_LOG_INTERFACE:                   # the N64's core does not live without
+            self.log = LOG(lambda level, text: level >= 3 and print(f"core: {text.decode(errors='replace').strip()}",
+                                                                    file=sys.stderr, flush=True))
+            ctypes.cast(data, POINTER(LOG))[0] = self.log
+            return True
+        if cmd == ENV_SET_HW_RENDER:
+            hw = ctypes.cast(data, POINTER(HwRender))[0]
+            if hw.context_type not in (1, 3):              # OpenGL, and no other
+                return False
+            self.hw_cb = (FRAMEBUFFER(lambda: self.gl.fbo if self.gl else 0),
+                          ADDRESS(lambda name: self.sdl.SDL_GL_GetProcAddress(name)))
+            hw.get_current_framebuffer, hw.get_proc_address = self.hw_cb
+            self.hw = HwRender.from_buffer_copy(hw)
             return True
         if cmd == ENV_GET_VARIABLE:
             v = ctypes.cast(data, POINTER(Variable))[0]
@@ -260,7 +377,11 @@ class Player:
         return False
 
     def video(self, data, width, height, pitch):
-        if data:                                           # None: the same frame again
+        if self.gl and data == HW_FRAME:
+            if width <= self.size[0] and height <= self.size[1]:
+                self.pixel = 1
+                self.frame = (self.gl.picture(width, height), width, height, width * 4)
+        elif data:                                         # None: the same frame again
             self.frame = (data, width, height, pitch)
 
     def sample(self, left, right):
@@ -275,6 +396,8 @@ class Player:
             self.sdl.SDL_QueueAudio(self.device, ctypes.cast(data, c_void_p), frames * 4)
 
     def input(self, port, device, index, id_):
+        if port <= 3 and device & 0xFF == DEVICE_ANALOG and index < 2 and id_ < 2:
+            return self.sticks[port][2 * index + id_] * 0x7FFF // 100
         if port > 3 or device != DEVICE_JOYPAD:
             return 0
         if id_ == ID_JOYPAD_MASK:
@@ -340,13 +463,19 @@ class Player:
     def command(self, w):
         if not w:
             return
+        if self.gl:
+            self.gl.current()                              # a state is made of what is drawn too
         if w[0] == "pad" and len(w) == 4 and w[1].isdigit():
             if not self.paused:                            # the menu has the controller meanwhile
                 self.press(int(w[1]), w[2], w[3] == "1")
+        elif w[0] == "axes" and len(w) == 6 and w[1] in ("0", "1", "2", "3"):
+            if not self.paused:
+                self.sticks[int(w[1])] = tuple(max(-100, min(100, int(v))) for v in w[2:])
         elif w[0] == "pause":
             self.look(settled=True)                        # a save just made: said with the menu
             self.paused = True
             self.held = [0] * 4
+            self.sticks = [(0, 0, 0, 0)] * 4
             if self.device:
                 self.sdl.SDL_PauseAudioDevice(self.device, 1)
         elif w[0] == "resume":
@@ -394,6 +523,10 @@ class Player:
         g = av.geometry
         self.aspect = g.aspect_ratio if g.aspect_ratio > 0 else g.base_width / max(1, g.base_height)
         self.fps = av.timing.fps or 60.0
+        if self.hw:
+            self.size = max(g.max_width, g.base_width), max(g.max_height, g.base_height)
+            self.gl = Gl(sdl, self.hw, *self.size)
+            self.hw.context_reset()
         self.load_save()
 
         flags = 0 if a.window else SDL_WINDOW_FULLSCREEN_DESKTOP
@@ -427,6 +560,8 @@ class Player:
                 time.sleep(0.02)
                 next_at = time.perf_counter()
                 continue
+            if self.gl:
+                self.gl.current()                          # the window's own drawing took it
             self.core.retro_run()
             self.show()
             frames += 1
@@ -448,6 +583,8 @@ class Player:
             self.shot(a.shot)
         self.save()
         say("quit")
+        if self.gl:
+            self.gl.current()
         self.core.retro_unload_game()
         self.core.retro_deinit()
         sdl.SDL_Quit()
@@ -543,15 +680,16 @@ class Player:
         for y in range(h):
             row = raw[y * pitch:y * pitch + w * size]
             out = bytearray(3 * w)
+            if self.pixel == 1:                            # by whole columns: these pictures may be large
+                out[0::3], out[1::3], out[2::3] = row[2::4], row[1::4], row[0::4]
+                yield bytes(out)
+                continue
             for x in range(w):
-                if self.pixel == 1:
-                    b, gr, r = row[4 * x], row[4 * x + 1], row[4 * x + 2]
+                v = row[2 * x] | row[2 * x + 1] << 8
+                if self.pixel == 2:
+                    r, gr, b = (v >> 11) << 3, ((v >> 5) & 63) << 2, (v & 31) << 3
                 else:
-                    v = row[2 * x] | row[2 * x + 1] << 8
-                    if self.pixel == 2:
-                        r, gr, b = (v >> 11) << 3, ((v >> 5) & 63) << 2, (v & 31) << 3
-                    else:
-                        r, gr, b = ((v >> 10) & 31) << 3, ((v >> 5) & 31) << 3, (v & 31) << 3
+                    r, gr, b = ((v >> 10) & 31) << 3, ((v >> 5) & 31) << 3, (v & 31) << 3
                 out[3 * x:3 * x + 3] = bytes((r, gr, b))
             yield bytes(out)
 
@@ -562,9 +700,9 @@ class Player:
         pad = (4 - (3 * w) % 4) % 4
         body = bytearray()
         for row in reversed(rows):
-            for x in range(w):
-                body += bytes((row[3 * x + 2], row[3 * x + 1], row[3 * x]))
-            body += bytes(pad)
+            bgr = bytearray(3 * w)
+            bgr[0::3], bgr[1::3], bgr[2::3] = row[2::3], row[1::3], row[0::3]
+            body += bgr + bytes(pad)
         header = b"BM" + (54 + len(body)).to_bytes(4, "little") + bytes(4) + (54).to_bytes(4, "little")
         info = ((40).to_bytes(4, "little") + w.to_bytes(4, "little") + h.to_bytes(4, "little", signed=True)
                 + (1).to_bytes(2, "little") + (24).to_bytes(2, "little") + bytes(4) + len(body).to_bytes(4, "little")

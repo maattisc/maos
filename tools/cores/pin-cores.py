@@ -3,6 +3,7 @@
 
   python3 tools/cores/pin-cores.py <work dir>            # fetch, check, write cores.json
   python3 tools/cores/pin-cores.py <work dir> --publish  # and make the GitHub release
+  python3 tools/cores/pin-cores.py <work dir> --add <core>  # one more, the others as they are
 
 libretro rebuilds its cores every night at the same address, so maOS keeps
 its own copy: a GitHub release "cores-<date>" of this repository, with each
@@ -10,7 +11,9 @@ core for the console (arm64-v8a, armeabi-v7a) and the Kubb (x86_64-linux).
 All three are built from the same commit the same night: this script reads
 the version each one carries and refuses a core whose builds disagree.
 It writes tools/cores/cores.json, which both shells follow (the console
-copies it into its APK). docs/EMULATORS.md.
+copies it into its APK). --add keeps the release too: its files are put in it with
+"gh release upload" (a core of another build cannot read the save states kept).
+docs/EMULATORS.md.
 """
 import datetime
 import hashlib
@@ -40,7 +43,10 @@ CORES = {
     "snes9x": ("snes9x licence (non-commercial)", "https://github.com/libretro/snes9x"),
     "genesis_plus_gx": ("Genesis Plus GX licence (non-commercial)", "https://github.com/libretro/Genesis-Plus-GX"),
     "melondsds": ("GPL-3.0", "https://github.com/JesseTG/melonds-ds"),
+    "mupen64plus_next": ("GPL-2.0", "https://github.com/libretro/mupen64plus-libretro-nx"),
 }
+# Another name on Android: for the OpenGL ES 3 of its phones.
+ANDROID = {"mupen64plus_next": "mupen64plus_next_gles3"}
 # Builds that carry no commit: their builds of the same night are taken as one.
 NO_COMMIT = {"melondsds"}
 # The version a core carries, as libretro builds write it: its own version,
@@ -76,13 +82,18 @@ def main():
     work = pathlib.Path(sys.argv[1])
     work.mkdir(parents=True, exist_ok=True)
     release = "cores-" + datetime.date.today().isoformat()
-    cores = {}
-    for core, (licence, source) in CORES.items():
+    cores, wanted = {}, CORES
+    if "--add" in sys.argv:
+        kept = json.loads(LIST.read_text(encoding="utf-8"))
+        release, cores = kept["release"], kept["cores"]
+        wanted = {c: CORES[c] for c in sys.argv[sys.argv.index("--add") + 1:]}
+    for core, (licence, source) in wanted.items():
         files, versions = {}, {}
         for abi, url in ABIS.items():
-            name = f"{abi}-{url.format(core=core).rsplit('/', 1)[1]}"
+            address = url.format(core=ANDROID.get(core, core) if "android" in url else core)
+            name = f"{abi}-{address.rsplit('/', 1)[1]}"
             dest = work / name
-            fetch(url.format(core=core), dest)
+            fetch(address, dest)
             data = dest.read_bytes()
             versions[abi] = None if core in NO_COMMIT else version(dest)
             files[abi] = {"file": name, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}

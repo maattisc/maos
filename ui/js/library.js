@@ -492,14 +492,11 @@
     '<path d="M5.5 3h10.6a2 2 0 0 1 1.4.6l2.9 2.9a2 2 0 0 1 .6 1.4v10.6a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-13A2.5 2.5 0 0 1 5.5 3z' +
     'M8 5.5v3a1 1 0 0 0 1 1h5.5a1 1 0 0 0 1-1v-3zM12 12.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>';
 
-  var REMOVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
-    '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5"/></svg>';
-
   // The panel: the game in focus, whole on the screen (it never scrolls).
   // Its cover, console, name, year and players; one button that installs it;
-  // once installed, one that takes it off the home or puts it back, and
-  // two round ones: its saves (a game's, their own page), uninstall it (not a
-  // disc: it comes from the computer only, tools/dock/add-game.sh).
+  // once installed, one that deletes it (a disc, on no server: that
+  // takes it off the home or puts it back); and a round one, a game's saves
+  // (their own page).
   function panel(app) {
     var on = M.isInstalled(app.id);
     var busy = installing[app.id] != null;
@@ -512,13 +509,13 @@
       '</div>' +
       (details ? '<div class="panel-meta">' + details + '</div>' : '') +
       '<div class="panel-actions">' +
-        (on && !busy
+        (!on || busy ? getButton(app, 'wide')
+          : app.disc
           ? '<button class="get-btn wide toggle" data-off="' + app.id + '">' + (M.isOff(app.id) ? 'Activer' : 'Désactiver') + '</button>'
-          : getButton(app, 'wide')) +
+          : '<button class="get-btn wide uninstall" data-uninstall="' + app.id + '">Supprimer</button>') +
         (on && app.open === 'game' && bridge && bridge.listSaves
           ? '<button class="round-btn" data-saves="' + app.id + '" aria-label="Sauvegardes">' + SAVES_ICON + '</button>'
           : '') +
-        (on && !busy && !(app.open === 'game' && app.dock) ? '<button class="round-btn uninstall" data-uninstall="' + app.id + '" aria-label="Désinstaller">' + REMOVE_ICON + '</button>' : '') +
       '</div>';
   }
 
@@ -608,10 +605,10 @@
     var un = e.target.closest('[data-uninstall]');
     if (un) {
       if (!confirmFirst(un)) { uninstall(M.appById(un.getAttribute('data-uninstall'))); return; }
-      setTimeout(function () {         // not confirmed: its icon again
+      setTimeout(function () {         // not confirmed: as before
         if (!un.isConnected) return;
         un.classList.remove('confirm');
-        un.innerHTML = REMOVE_ICON;
+        un.textContent = 'Supprimer';
       }, 4000);
       return;
     }

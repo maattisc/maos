@@ -1053,10 +1053,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .panel-meta { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); margin-top: var(--s3); }
 .panel-meta span { display: flex; flex-direction: column; min-width: 0; color: var(--text-3); font-size: var(--fs-xs); }
 .panel-meta b { margin-top: 0.4vh; color: var(--text); font-size: var(--fs-s); font-weight: 500; overflow-wrap: anywhere; }
-/* Installer; or Désactiver / Activer with the round buttons beside it (saves, uninstall). */
+/* Installer, Supprimer, or a disc's Désactiver / Activer; a game's round saves button beside it. */
 .panel-actions { display: flex; flex: none; align-items: center; gap: var(--s2); margin-top: auto; padding-top: var(--s3); }
 .panel-actions .get-btn { flex: 1; min-width: 0; }
 .get-btn.toggle { background: var(--surface-2); color: var(--text); }
+.get-btn.uninstall { background: var(--surface-2); color: var(--danger-text); }
+.get-btn.confirm { background: #ef5a5a; color: #fff; }   /* second tap deletes */
 .round-btn {
   flex: none;
   display: flex;
@@ -1069,10 +1071,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   color: var(--text);
   transition: transform 0.12s var(--ease);
 }
-.round-btn.uninstall { color: var(--danger-text); }
-/* Its second tap uninstalls: the word, in the room of the saves' button. */
-.round-btn.confirm { flex: 1; width: auto; border-radius: var(--h-btn); background: #ef5a5a; color: #fff; font-size: var(--fs-s); font-weight: 600; }
-.panel-actions:has(.confirm) [data-saves] { display: none; }
 .round-btn svg { width: 45%; height: 45%; }
 .round-btn:active { transform: scale(0.94); }
 /* A row of buttons (profiles, settings). */

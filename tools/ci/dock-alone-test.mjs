@@ -64,34 +64,36 @@ try {
   check(await page.evaluate(() => JSON.parse(window.MaOS.installFromServer(window.maosKey, 'essai', 'essai.mgame'))), 'a game of the server is asked for');
   check(await until(() => page.evaluate(() => JSON.parse(window.MaOS.listGames()).length === 1)), 'and installed');
   await page.reload();
-  await until(() => page.evaluate(() => !!window.maos.appById('essai')));
+  await until(() => page.evaluate(() => !!window.maos.appById('disque')));
   // A disc is turned off, never uninstalled from the TV: only the computer can bring it back.
   await page.evaluate(() => window.MaOS.installFromServer(window.maosKey, 'disque', 'disque.mgame'));
   await until(() => page.evaluate(() => JSON.parse(window.MaOS.listGames()).length === 2));
   await page.evaluate(() => { window.maos.refreshCatalog(); window.maos.openLibrary(); });
   const buttons = async (id) => { await page.click(`[data-select="${id}"]`); return page.evaluate(() => [!!document.querySelector('[data-off]'), !!document.querySelector('[data-uninstall]')].join()); };
-  check(await buttons('disque') === 'true,false' && await buttons('essai') === 'true,true', 'a disc has no uninstall button, a small game has one');
-  await page.evaluate(() => { window.maos.libraryBack(); window.MaOS.deleteGame(window.maosKey, 'disque.rvz'); window.maos.refreshCatalog(); });
-  await page.waitForTimeout(500);
+  check(await buttons('disque') === 'true,false' && await buttons('essai') === 'false,true', 'a disc is turned on and off, a small game deleted');
+  await page.reload();
+  await until(() => page.evaluate(() => !!window.maos.appById('disque')));
   // Turned off in the Bibliothèque: still on the console, not on the home, even after a restart.
-  const onHome = () => page.evaluate(() => !!document.querySelector('#home [data-id="essai"]'));
+  const onHome = () => page.evaluate(() => !!document.querySelector('#home [data-id="disque"]'));
   const press = async () => {
     await page.evaluate(() => window.maos.openLibrary());
-    await page.click('[data-select="essai"]');
-    await page.click('[data-off="essai"]');
+    await page.click('[data-select="disque"]');
+    await page.click('[data-off="disque"]');
   };
   const before = await onHome();
   await press();
-  check(before && !(await onHome()) && (await page.textContent('[data-off="essai"]')) === 'Activer', 'a game turned off is not on the home');
+  check(before && !(await onHome()) && (await page.textContent('[data-off="disque"]')) === 'Activer', 'a game turned off is not on the home');
   await page.waitForTimeout(500);
   await shot('off');
   await page.reload();
   await until(() => page.evaluate(() => !!window.maos.appById('essai')));
-  check(!(await onHome()) && await page.evaluate(() => window.maos.isInstalled('essai')), 'nor at the next start; it is still installed');
+  check(!(await onHome()) && await page.evaluate(() => window.maos.isInstalled('disque')), 'nor at the next start; it is still installed');
   await press();
   check(await onHome(), 'turned on again: on the home');
+  await page.evaluate(() => { window.maos.setOff('essai', true); window.MaOS.deleteGame(window.maosKey, 'disque.rvz'); });
   await page.reload();
   await until(() => page.evaluate(() => !!window.maos.appById('essai')));
+  check(await page.evaluate(() => !!document.querySelector('#home [data-id="essai"]')), 'a small game turned off before that is on the home');
   await page.evaluate(() => { window.states = []; const f = window.maosDockGame; window.maosDockGame = (j) => { window.states.push(JSON.parse(j)); f(j); }; });
   await page.evaluate(() => window.maos.openSettings('storage'));
   check(await until(async () => /Cette console.*Jeux : .*libres sur.*Serveur.*Jeux : .*libres sur/.test(await page.textContent('#settings-content'))), 'the space taken and left, here and on the server');
