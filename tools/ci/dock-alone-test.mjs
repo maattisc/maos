@@ -204,6 +204,44 @@ try {
   check(!(await locked()) && await hand.isVisible('#remote'), 'Manette: the screen back on, still a controller');
   await hand.evaluate(() => window.maos.closeRemote());
   check(await locked() && !(await hand.isVisible('#remote')), 'left: the lock screen that waited');
+  // The admin's lock: a player goes on without the code, nobody comes in as the admin without it.
+  await hand.evaluate(() => { window.maos.setAdminCode('1234'); window.maos.switchProfile('admin'); });
+  await hand.reload();
+  check(await locked() && await hand.isVisible('#lock'), 'started again on the admin profile: locked');
+  await hand.waitForTimeout(2600);
+  const word = async (...words) => { for (const w of words) { await hand.evaluate((x) => window.maosPad(x), w); await hand.waitForTimeout(120); } };
+  const pad = () => until(() => hand.isVisible('.code-pad'), 3000);
+  const who = () => hand.evaluate(() => window.maos.currentProfile().name);
+  const type = async (code) => { for (const k of code) await hand.click(`[data-key="${k}"]`); await hand.waitForTimeout(900); };
+  await word('ok', 'ok', 'ok', 'ok');
+  check(await pad() && await until(() => hand.isVisible('.code-key.pad-focus[data-key="1"]'), 3000), 'three taps: the code, the ring on its first key');
+  if (pictures) await hand.screenshot({ path: join(pictures, 'lock-code.png') });
+  await type('9999');
+  check(await locked() && await hand.isVisible('.code-pad'), 'a wrong code: still locked');
+  await type('1234');
+  check(!(await locked()) && await who() === 'Admin', 'the right one: in');
+  await hand.evaluate(() => { window.maos.openSettings('maintenance'); window.maosScreenOff(); window.maosScreenOn(); });
+  await word('ok', 'ok', 'ok');
+  await pad();
+  await hand.click('[data-action="switch"]');
+  if (pictures) await hand.screenshot({ path: join(pictures, 'lock-players.png') });
+  check(await hand.evaluate(() => [...document.querySelectorAll('#profiles-content button')].map((b) => b.querySelector('.profile-item-name').textContent).join()) === 'Joueur 1', 'Changer de profil: the players only');
+  await word('back');
+  check(await hand.isVisible('.code-pad') && await locked(), 'Retour: the code again');
+  await word('back');
+  check(await locked() && await until(() => hand.evaluate(() => document.getElementById('profiles').hidden), 3000), 'and again: the lock screen');
+  await word('ok', 'ok', 'ok');
+  await pad();
+  await word('left', 'ok');
+  await word('ok');
+  await hand.waitForTimeout(700);
+  check(!(await locked()) && await who() === 'Joueur 1' && !(await hand.isVisible('#settings')) && !(await hand.isVisible('#profiles')),
+    "a player comes in without the code, the admin's page closed");
+  await hand.evaluate(() => window.maos.openProfiles());
+  await hand.click('[data-pick="admin"]');
+  check(await hand.isVisible('.code-pad') && !(await hand.isVisible('[data-action="switch"]')) && await who() === 'Joueur 1', 'back to the admin: the code');
+  await hand.reload();
+  check(!(await locked()) && await who() === 'Joueur 1', 'started again on a player: not locked');
   check(wrong.length === 0, 'no error in the page in hand' + wrong.map((e) => '\n     ' + e).join(''));
 } finally {
   await browser.close();

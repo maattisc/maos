@@ -20,7 +20,8 @@
   var pad = null;
   var CODE_LENGTH = 4;
 
-  function adminUnlocked() { return M.currentProfile().admin; }   // already inside: no code
+  var unlock = null;   // the lock screen asks for the code: { onDone, onCancel, onSwitch }
+  function adminUnlocked() { return M.currentProfile().admin && !unlock; }   // already inside: no code
 
   // -------------------------------------------------------- Home chip ----
 
@@ -48,7 +49,8 @@
     editing = null;
     title.textContent = 'Profil';
     var current = M.currentProfile().id;
-    content.innerHTML = '<div class="profile-row">' + M.profiles().map(function (p) {
+    // From the lock screen: the players only (Retour is the admin's code again).
+    content.innerHTML = '<div class="profile-row">' + M.profiles().filter(function (p) { return !unlock || !p.admin; }).map(function (p) {
       return '<button class="profile-item' + (p.id === current ? ' current' : '') + '" data-pick="' + p.id + '">' +
         // The admin's lock sits beside its name, off the avatar (design rules: docs/DECISIONS.md, "Design pass").
         '<span class="avatar-wrap">' + M.avatar(p, 'big') + '</span>' +
@@ -61,6 +63,7 @@
 
   function pick(id) {
     var p = M.profileById(id);
+    if (unlock) { if (!p.admin) leaveLock(function (u) { u.onSwitch(); enter(id); }); return; }
     if (p.admin && !adminUnlocked()) {
       askCode(function () { enter(id); }, renderPicker);
       return;
@@ -243,6 +246,7 @@
       '<div class="code-info">' +
         '<h2 class="code-title">' + PAD_TITLES[pad.mode] + '</h2>' +
         '<div class="code-dots" id="code-dots">' + dots() + '</div>' +
+        (unlock ? '<button class="pill-btn" data-action="switch">Changer de profil</button>' : '') +   // no code needed to play
       '</div>' +
       '<div class="code-keys">' + keys.map(function (k) {
         if (!k) return '<span></span>';
@@ -353,7 +357,8 @@
     var action = e.target.closest('[data-action]');
     if (!action) return;
     var a = action.getAttribute('data-action');
-    if (a === 'add') { M.sfx.select(); edit(null, 'picker'); }
+    if (a === 'switch') { M.sfx.select(); renderPicker(); }
+    else if (a === 'add') { M.sfx.select(); edit(null, 'picker'); }
     else if (a === 'save') save();
     else if (a === 'delete') { if (!M.confirmFirst(action)) remove(); }
     else if (a === 'change-code') {
@@ -378,23 +383,30 @@
     M.openPage(page);
   };
   // Unlocking the console while in the admin profile: the code pad opens
-  // above the lock screen.
-  M.askAdminUnlock = function (onDone, onCancel) {
+  // above the lock screen. Someone else changes profile there, without the
+  // code (onSwitch, just before the player they chose comes in).
+  M.askAdminUnlock = function (onDone, onCancel, onSwitch) {
+    unlock = { onDone: onDone, onCancel: onCancel, onSwitch: onSwitch };
     page.classList.add('over-lock');
-    function leave(then) {
-      return function () {
-        M.closePage(page, true);
-        setTimeout(function () { page.classList.remove('over-lock'); }, 280);
-        then();
-      };
-    }
-    openPad('enter', leave(onDone), leave(onCancel));
+    unlockPad();
     M.openPage(page);
+    M.padSettle();                       // a controller's ring, on the first key
   };
+  function unlockPad() {
+    openPad('enter', function () { leaveLock(function (u) { u.onDone(); }); }, function () { leaveLock(function (u) { u.onCancel(); }); });
+  }
+  function leaveLock(then) {
+    var u = unlock;
+    unlock = null;
+    M.closePage(page, true);
+    setTimeout(function () { page.classList.remove('over-lock'); }, 280);
+    then(u);
+  }
   M.isUnlockPadOpen = function () { return !page.hidden && page.classList.contains('over-lock'); };
   M.isProfilesOpen = function () { return !page.hidden; };
   M.profilesBack = function () {
     if (pad) { cancelPad(); return; }
+    if (unlock) { M.sfx.back(); unlockPad(); return; }   // the players, over the lock: the code again
     if (editing && editing.from === 'picker') { M.sfx.back(); done(false); return; }
     editing = null;
     M.closePage(page);

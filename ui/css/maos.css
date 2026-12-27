@@ -1128,6 +1128,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .code-dots i + i { margin-left: var(--s3); }
 .code-dots i.on { background: var(--accent); border-color: var(--accent); transform: scale(1.1); }
+.code-info .pill-btn { margin-top: var(--s5); }   /* over the lock: another profile */
 .code-dots.shake { animation: shake 0.4s var(--ease); }
 @keyframes shake {
   20% { transform: translateX(-2.4vh); }

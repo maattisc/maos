@@ -59,8 +59,8 @@
     var picked = root.querySelector(PICKED);
     return picked && all.indexOf(picked) !== -1 ? picked : all[0] || null;
   }
-  // What is selected on a shelf, in a menu, among the profiles.
-  var PICKED = '.tile.selected, .lib-card.selected, .menu-item.active, .profile-item.current';
+  // What is selected on a shelf, in a menu, among the profiles; the code's first key.
+  var PICKED = '.tile.selected, .lib-card.selected, .menu-item.active, .profile-item.current, .code-key[data-key="1"]';
 
   function ring(el) {
     if (current) current.classList.remove('pad-focus');
