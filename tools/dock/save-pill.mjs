@@ -1,4 +1,4 @@
-// save-pill.mjs: the interface's save pill (ui/js/core.js showSave) as
+// save-pill.mjs: the interface's save pill (ui/js/feedback.js showSave) as
 // pictures, for the Kubb's player to draw over a game (dock/maos-play.py),
 // for a screen of 1080 lines, the space above it included. After a change to
 // the pill:

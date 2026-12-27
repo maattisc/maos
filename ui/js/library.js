@@ -237,7 +237,7 @@
         renderChoice();
         return;
       }
-      M.closeSaves();
+      M.closePage(savesPage);
       M.openApp(app);
     }
   };
@@ -249,9 +249,7 @@
     M.origin = from;                   // grows from the round button
     M.openPage(savesPage);
   }
-  M.isSavesOpen = function () { return M.isOpen(savesPage); };
-  M.closeSaves = function () { choice = null; M.closePage(savesPage); };
-  M.setupBackButton('saves-back', M.closeSaves);
+  M.addPage('saves', { closed: function () { choice = null; } });
 
   savesContent.addEventListener('click', function (e) {
     var pick = e.target.closest('[data-choose-save]');
@@ -549,7 +547,5 @@
     render();
     M.openPage(page);
   };
-  M.isLibraryOpen = function () { return M.isOpen(page); };
-  M.libraryBack = function () { M.closePage(page); };
-  M.setupBackButton('library-back', M.libraryBack);
+  M.addPage('library');
 })();

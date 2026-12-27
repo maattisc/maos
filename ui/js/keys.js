@@ -72,6 +72,8 @@
     M.padSettle(was.isConnected ? was : null);
   };
 
+  M.addLayer('keys', { isOpen: M.isKeysOpen, back: M.closeKeys, ring: function () { return box; } });
+
   box.addEventListener('click', function (e) {
     var b = e.target.closest('[data-key]');
     if (!b || !field) return;

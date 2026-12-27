@@ -43,6 +43,8 @@
     close();
   };
 
+  M.addLayer('remote', { isOpen: M.isRemoteOpen, back: M.closeRemote, ring: function () { return null; } });   // its buttons play on the TV
+
   // From the shell. "off": left with Home held.
   window.maosRemotePad = function (s) {
     if (el.hidden) return;

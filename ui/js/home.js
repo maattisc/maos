@@ -88,7 +88,7 @@
     if (b && b.setAppPad) b.setAppPad(window.maosKey, app.pad || '');   // a game: every button (shell 0.4.68+)
     showPill();
     appView.classList.remove('closing', 'morphing');   // its own entrance plays unless it morphs
-    appOpen = true;                     // decided now; the animation catches up (see M.openPage)
+    appOpen = true;                     // decided now; the animation catches up (see pages.js)
     appOrigin = M.origin;
     M.origin = null;
     M.morph(appOrigin, appView, settleApp);
@@ -161,6 +161,7 @@
     closeTimer = setTimeout(settleApp, 180);
   };
   pill.addEventListener('click', M.closeApp);
+  M.addLayer('app', { isOpen: M.isAppOpen, back: M.closeApp, ring: function () { return null; } });   // its own page
 
   // Messages to the open app (docs/CONTROLLERS.md, "In apps"): the
   // controller, for an app that asks for it ("pad" in its package).

@@ -117,7 +117,9 @@ jobs:
           java-version: '17'
       - name: SDL2, for its player
         run: sudo apt-get install -y --no-install-recommends libsdl2-2.0-0
-      - name: Its page in a browser, a game and an app; the portable's page
+      - name: The portable console's page in a browser
+        run: node tools/ci/hand-test.mjs
+      - name: The Kubb's page in a browser, a game and an app
         run: node tools/ci/dock-alone-test.mjs
       - name: The family's saves on two consoles (android FamilySaves.java, on the JVM), with the real server
         run: python3 tools/ci/family-test.py
@@ -165,11 +167,12 @@ jobs:
           key: android-libs-${{ hashFiles('tools/libs.sha256') }}
       - name: Compile and package (not signed)
         run: sh tools/ci-android.sh --apk
-      - name: An update that waits is never put away, a save never taken for none
+      - name: An update goes in whole or not at all and comes back, a save is never taken for none
         run: |
-          javac -d build-ci/console android/src/com/maos/launcher/Trial.java android/src/com/maos/launcher/SaveFile.java tools/ci/java/com/maos/launcher/TrialTest.java tools/ci/java/com/maos/launcher/SaveFileTest.java
+          javac -d build-ci/console android/src/com/maos/launcher/Trial.java android/src/com/maos/launcher/SaveFile.java android/src/com/maos/launcher/UiFiles.java tools/ci/java/com/maos/launcher/TrialTest.java tools/ci/java/com/maos/launcher/SaveFileTest.java tools/ci/java/com/maos/launcher/UiFilesTest.java
           java -cp build-ci/console com.maos.launcher.TrialTest
           java -cp build-ci/console com.maos.launcher.SaveFileTest
+          java -cp build-ci/console com.maos.launcher.UiFilesTest
       - name: Who is which player, the same rule as the Kubb's
         run: |
           javac -d build-ci/seats android/src/com/maos/launcher/Seats.java tools/ci/java/com/maos/launcher/SeatsTest.java

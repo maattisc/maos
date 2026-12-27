@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 WORK = pathlib.Path(tempfile.mkdtemp(prefix="maos-power-"))
 os.environ["HOME"] = str(WORK)
@@ -134,6 +135,49 @@ class PowerTest(unittest.TestCase):
         self.assertIn("--output DP-1 --off", self.said())
         self.assertTrue(g.menu("resume"))
         self.assertTrue(g.playing())
+
+    def test_a_server_that_does_not_answer_holds_nothing(self):
+        self.dock.local.server.work = lambda: time.sleep(30)
+        self.game()
+        self.power.hold()
+        with mock.patch.object(power, "SEND_S", 0.3):
+            began = time.monotonic()
+            self.power.sleep()
+        self.assertLess(time.monotonic() - began, 5)
+        self.assertTrue(power.until(lambda: "free" in self.said(), 3))      # the machine may sleep
+        self.assertIsNone(self.power.held)
+
+    def test_asleep_in_dolphin(self):
+        """It has no "save" to be told: its card is read again. A disk that refuses does not keep the Kubb awake."""
+        class Disc:
+            done, state, saves = False, "playing", 0
+
+            def pause(self):
+                self.state = "paused"
+
+            def save(self):
+                self.saves += 1
+                if self.saves > 1:
+                    raise OSError("full")
+        self.dock.game = g = Disc()
+        try:
+            for n in (1, 2):
+                self.power.sleep()
+                self.assertEqual((g.state, g.saves, self.dock.local.server.sent), ("paused", n, n))
+        finally:
+            self.dock.game = None
+
+    def test_a_page_that_crashed_is_started_again(self):
+        browser = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(browser.kill)
+        with mock.patch.object(power, "PAGE_GONE_S", 0), mock.patch.object(power.time, "sleep", lambda s, wait=time.sleep: wait(min(s, 0.05))):
+            self.dock.ui_dir, self.dock.pages = WORK, [1]
+            self.power.kiosk = lambda: browser.pid if browser.poll() is None else None
+            threading.Thread(target=self.power.watch_page, daemon=True).start()
+            time.sleep(0.3)
+            self.assertIsNone(browser.poll())            # its page is there
+            self.dock.pages = []
+            self.assertEqual(browser.wait(5), -signal.SIGTERM)
 
     def test_the_tv_back_in_its_mode(self):
         (WORK / "mode").write_text("3840x2160\n")

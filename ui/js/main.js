@@ -114,8 +114,7 @@
   function closeAll() {
     if (M.isKeysOpen()) M.closeKeys();
     M.closeApp();
-    if (M.isSavesOpen()) M.closeSaves();
-    ['library', 'controllers', 'settings'].forEach(function (id) { M.closePage($(id), true); });
+    M.closePages();
   }
   function reveal(delay) {
     setTimeout(function () {
@@ -145,6 +144,8 @@
     tapTimer = setTimeout(function () { setTaps(0); }, 1200);
   }
   sleepEl.addEventListener('click', sleepTap);
+  // Retour counts as a tap on the lock screen.
+  M.addLayer('sleep', { isOpen: function () { return !sleepEl.hidden; }, back: sleepTap, ring: function () { return sleepEl; } });
 
   // Phone's power button (sent by the shell, 0.4.0+): the screen comes back on
   // the lock screen, even over an open app.
@@ -170,6 +171,11 @@
     var b = e.target.closest('[data-game]');
     if (b) gameMenu(b.dataset.game);
   });
+  // Its pause menu, else the game has every button.
+  function menuOpen() { return !$('dockgame-menu').hidden; }
+  M.addLayer('game', { isOpen: function () { return !gameEl.hidden; },
+    back: function () { if (menuOpen()) gameMenu('resume'); },
+    ring: function () { return menuOpen() ? gameEl : null; } });
   window.maosDockGame = function (json) {
     var g;
     try { g = JSON.parse(json); } catch (e) { return; }
@@ -297,17 +303,8 @@
 
   // Android back button (sent by the shell): close what's on top, never leave maOS.
   window.maosBack = function () {
-    if (!$('dockgame').hidden) { if (!$('dockgame-menu').hidden) gameMenu('resume'); return; }   // the TV's game
-    if (M.isKeysOpen()) { M.closeKeys(); return; }
-    if (M.isUnlockPadOpen()) { M.profilesBack(); return; }   // admin code over the lock: give up
-    if (!sleepEl.hidden) { sleepTap(); return; }   // counts as a tap on the lock screen
-    if (M.isRemoteOpen()) { M.closeRemote(); return; }
-    if (M.isAppOpen()) { M.closeApp(); return; }
-    if (M.isProfilesOpen()) { M.profilesBack(); return; }
-    if (M.isSavesOpen()) { M.closeSaves(); return; }      // above the Bibliothèque
-    if (M.isLibraryOpen()) { M.libraryBack(); return; }
-    if (M.isControllersOpen()) { M.closeControllers(); return; }
-    if (M.isSettingsOpen()) { M.closeSettings(); }
+    var top = M.top();
+    if (top) top.back();
   };
 
   setTimeout(function () {

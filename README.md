@@ -23,8 +23,7 @@ set up by cable, `docs/CRDROID.md`) and one on the TV (a Kubb mini PC,
 |-------------------|--------------------------------------------------------------|
 | `ui/`             | The maOS interface (HTML/CSS/JS): home, Bibliothèque, settings |
 | `ui/js/apps.js`   | maOS's own apps                                              |
-| `ui/js/*.js`      | One file per part: `core` (shared, profiles), `home`,        |
-|                   | `library` (games, saves), `controllers`, `profiles`, `settings`, `main` |
+| `ui/js/*.js`      | One file per part. Shared: `core` (storage, profiles, settings), `feedback` (sounds, notices), `pages` (what opens over what), `catalog` (the games and apps). Screens: `home`, `library` (games, saves), `controllers`, `remote`, `profiles`, `settings`, `main` (the lock, a game on the TV, the start). The controller: `pad`, `keys` |
 | `android/`        | The Android shell: launcher app that hosts the UI            |
 | `build.ps1`       | Builds the shell APK, optionally installs it on the phone    |
 | `tools/serve.ps1` | Tiny local web server to preview the UI on the PC            |
@@ -67,8 +66,13 @@ set up by cable, `docs/CRDROID.md`) and one on the TV (a Kubb mini PC,
   (`ui/js/apps.js`) and opens them, for now as web apps served on the home
   network. "Installing" one only puts it on the shelf: nothing is downloaded.
 
-The phone's WebView is version 83 (2020): write the UI for Chrome 83 (no CSS
-`inset`, no flexbox `gap`, no ES modules).
+The interface runs in crDroid's WebView (156) and in the Kubb's Chromium: modern
+CSS is fine. Its scripts are plain ones, loaded in order by `ui/index.html`: a
+WebView loads no ES module from a local file.
+
+**A new page** (a `<section class="page">`): `M.addPage(id)` when its script
+loads, then `M.openPage` and `M.closePage`. Retour, Home, the controller and the
+lock know it from there (`ui/js/pages.js`).
 
 ## Requirements (Windows PC)
 

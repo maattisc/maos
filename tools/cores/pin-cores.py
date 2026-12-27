@@ -32,7 +32,7 @@ ABIS = {
     "arm64-v8a": (NIGHTLY + "/android/latest/arm64-v8a/{core}_libretro_android.so.zip"),
     "x86_64-linux": (NIGHTLY + "/linux/x86_64/latest/{core}_libretro.so.zip"),
 }
-# Every core the interface names (ui/js/core.js, PLATFORMS), with its licence
+# Every core the interface names (ui/js/catalog.js, PLATFORMS), with its licence
 # and source. snes9x's and Genesis Plus GX's licences allow free copies, not
 # selling them: maOS is never sold.
 CORES = {
