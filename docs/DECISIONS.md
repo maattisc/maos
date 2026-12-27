@@ -4,6 +4,16 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — The admin's lock lets the players through, and holds at a restart
+
+**Decided** (UI 0.9.124, Dock 0.7.12): over the lock screen, the admin's code pad has
+"Changer de profil": the players, without the code; what the admin left open is closed.
+maOS started (or loaded) again on the admin profile opens on the lock screen, its code asked.
+The Kubb's shell changes its version only to start again, so that the new interface
+is on the TV without anyone pressing "Redémarrer".
+**Why:** a console left on the admin profile kept everyone else out, and a
+restart let anyone in as the admin. The owner is away from the Kubb.
+
 ## 2026-12-27 — The Kubb faster for a game only
 
 **Decided** (Dock 0.7.11): the graphics chip's slowest pace and the processor's wake-up

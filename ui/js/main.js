@@ -90,7 +90,9 @@
 
   // A short pause first, so the third dot is seen filling (like the Switch).
   var unlocking = false;
-  // The admin profile also types its code; giving up shows the lock again.
+  // The admin profile also types its code; giving up shows the lock again. A
+  // player goes on without it, on their own profile: what the admin left open
+  // is closed first.
   function unlock() {
     clearTimeout(idleTimer);
     clearTimeout(tapTimer);
@@ -99,11 +101,18 @@
     M.haptic(8);
     if (M.currentProfile().admin && M.hasAdminCode()) {
       setTimeout(function () {
-        M.askAdminUnlock(function () { reveal(0); }, function () { unlocking = false; lockNow(); });
+        M.askAdminUnlock(function () { reveal(0); }, function () { unlocking = false; lockNow(); },
+          function () { closeAll(); reveal(0); });
       }, 300);
       return;
     }
     reveal(200);
+  }
+  function closeAll() {
+    if (M.isKeysOpen()) M.closeKeys();
+    M.closeApp();
+    if (M.isSavesOpen()) M.closeSaves();
+    ['code', 'library', 'controllers', 'settings'].forEach(function (id) { M.closePage($(id), true); });
   }
   function reveal(delay) {
     setTimeout(function () {
@@ -274,6 +283,8 @@
   updateStatus();
   setInterval(updateClock, 10000);
   setInterval(updateStatus, 30000);
+  // Started again on the admin profile: locked, or a restart would go round its code.
+  if (M.currentProfile().admin && M.hasAdminCode()) lockNow();
 
   // Android back button (sent by the shell): close what's on top, never leave maOS.
   window.maosBack = function () {
