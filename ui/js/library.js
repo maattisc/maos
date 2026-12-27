@@ -3,7 +3,7 @@
 // then those to install ("Disponible": the server's), then the apps. On the right, a
 // third of the screen for the game in focus: install it, its details and
 // pictures, its saves for the profile playing now, uninstall it. Games are
-// played from the home only.
+// played from the home only; one turned off is not on it.
 //
 // Installing a free game downloads it (the shell, maosDownloadEvent below);
 // apps that ship with maOS play a short progress animation.
@@ -476,9 +476,10 @@
   // A card: the cover, the name, the console under it. A tap shows the game
   // in the panel on the right.
   function card(app) {
-    return '<button class="lib-card' + (app.id === selectedId ? ' selected' : '') + '" data-select="' + app.id + '">' + cover(app) +
+    var off = M.isInstalled(app.id) && M.isOff(app.id);
+    return '<button class="lib-card' + (off ? ' off' : '') + (app.id === selectedId ? ' selected' : '') + '" data-select="' + app.id + '">' + cover(app) +
       '<strong class="lib-name">' + M.esc(app.name) + '</strong>' +
-      '<small class="lib-sub">' + M.esc(app.category || 'Application') + '</small>' +
+      '<small class="lib-sub">' + (off ? 'Désactivé' : M.esc(app.category || 'Application')) + '</small>' +
       '</button>';
   }
 
@@ -490,10 +491,13 @@
   var SAVES_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">' +
     '<path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>';
 
+  var REMOVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5"/></svg>';
+
   // The panel: the game in focus, whole on the screen (it never scrolls).
-  // Its cover, console, name, year and players; one button that installs it,
-  // or once installed uninstalls it; and, for an installed game, a round
-  // button for its saves (their own page).
+  // Its cover, console, name, year and players; one button that installs it;
+  // once installed, one that takes it off the home or puts it back, and
+  // two round ones: its saves (a game's, their own page), uninstall it.
   function panel(app) {
     var on = M.isInstalled(app.id);
     var busy = installing[app.id] != null;
@@ -507,11 +511,12 @@
       (details ? '<div class="panel-meta">' + details + '</div>' : '') +
       '<div class="panel-actions">' +
         (on && !busy
-          ? '<button class="get-btn wide uninstall" data-uninstall="' + app.id + '">Désinstaller</button>'
+          ? '<button class="get-btn wide toggle" data-off="' + app.id + '">' + (M.isOff(app.id) ? 'Activer' : 'Désactiver') + '</button>'
           : getButton(app, 'wide')) +
         (on && app.open === 'game' && bridge && bridge.listSaves
           ? '<button class="round-btn" data-saves="' + app.id + '" aria-label="Sauvegardes">' + SAVES_ICON + '</button>'
           : '') +
+        (on && !busy ? '<button class="round-btn uninstall" data-uninstall="' + app.id + '" aria-label="Désinstaller">' + REMOVE_ICON + '</button>' : '') +
       '</div>';
   }
 
@@ -600,7 +605,23 @@
     }
     var un = e.target.closest('[data-uninstall]');
     if (un) {
-      if (!confirmFirst(un)) uninstall(M.appById(un.getAttribute('data-uninstall')));
+      if (!confirmFirst(un)) { uninstall(M.appById(un.getAttribute('data-uninstall'))); return; }
+      setTimeout(function () {         // not confirmed: its icon again
+        if (!un.isConnected) return;
+        un.classList.remove('confirm');
+        un.innerHTML = REMOVE_ICON;
+      }, 4000);
+      return;
+    }
+    var sw = e.target.closest('[data-off]');
+    if (sw) {
+      var target = sw.getAttribute('data-off');
+      M.setOff(target, !M.isOff(target));
+      M.sfx.select();
+      M.haptic(10);
+      M.renderShelf();
+      render(true);
+      M.padSettle(content.querySelector('[data-off]'));   // the ring stays on it
       return;
     }
     var sv = e.target.closest('[data-saves]');

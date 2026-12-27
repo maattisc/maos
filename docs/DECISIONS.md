@@ -4,6 +4,13 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — A game may be turned off without leaving the console
+
+**Decided** (UI 0.9.119): the Bibliothèque's panel has Désactiver / Activer, for a
+game or an app. Turned off, it is not on the home, and stays installed with its saves,
+dimmed in the Bibliothèque. Désinstaller is a round button beside it, still confirmed. For the console, every player, as installing is.
+**Why:** asked by the owner: a disc sent to the Kubb is long to send again.
+
 ## 2026-12-27 — The discs live on the Kubb, not on the server
 
 **Decided** (Dock 0.7.6): a GameCube game goes from the computer straight to the

@@ -14,7 +14,7 @@
   var selected = null;
 
   M.renderShelf = function (fromStart) {
-    var apps = M.installedApps().filter(M.canRun);
+    var apps = M.installedApps().filter(function (a) { return M.canRun(a) && !M.isOff(a.id); });
     var scroll = fromStart ? 0 : tilesEl.scrollLeft;   // a redraw (uninstall, profile) keeps the place
     tilesEl.innerHTML = '';
     selected = null;

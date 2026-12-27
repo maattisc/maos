@@ -729,6 +729,14 @@
     if (it.art) app.cover = M.SERVER_ART_DIR + app.id + '.png?' + (it.cover || 0);
     return app;
   };
+  // Turned off in the Bibliothèque: on the console still, not on the home.
+  var off = load('maos.off', []);
+  M.isOff = function (id) { return off.indexOf(id) !== -1; };
+  M.setOff = function (id, yes) {
+    off = off.filter(function (x) { return x !== id && installed.indexOf(x) !== -1; });   // forget uninstalled apps
+    if (yes) off.push(id);
+    store('maos.off', off);
+  };
   // Most recently launched by this profile first (like the Switch), never
   // launched ones next in install order; system apps last.
   M.installedApps = function () {
@@ -751,6 +759,7 @@
     installed = installed.filter(function (x) { return x !== id; });
     if (yes) installed.push(id);
     store('maos.installed', installed);
+    M.setOff(id, false);               // installed again: on the home
   };
   // Uninstalling, from the Bibliothèque.
   M.uninstallApp = function (app) {
