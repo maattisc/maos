@@ -106,6 +106,24 @@ class SavesTest(unittest.TestCase):
         self.assertFalse(dolphin.whole({"EUR/a.gci": good, "EUR/b.gci": good[:-100]}))
         self.assertFalse(dolphin.whole({"EUR/a.gci": b""}))
 
+    def test_a_wii_games_files(self):
+        """Its own files in the Wii's memory, folders and empty ones too; nothing outside of it."""
+        what = {"Wii/00010004/524d4350/rksys.dat": b"licence", "Wii/00010004/524d4350/ghosts/a.bin": b"ghost", "Wii/00010004/524d4350/ghosts/none": b""}
+        self.assertTrue(dolphin.whole(what))
+        self.assertFalse(dolphin.whole({"Wii/00010004/524d4350/rksys.dat": b""}))
+        self.local.saves[WHAT] = dolphin.pack(dict(what, **{"Wii/00010004/524d4350/../../x": b"no", "Wii/00010000/../x": b"no"}))
+        saves.write(dolphin.WII / "title/00010000/52414145/data/other", b"another game's")
+        g = self.play(last="14", wait=False)
+        self.until(lambda: g.proc)
+        self.assertEqual(dolphin.cards(), what)
+        self.assertEqual((dolphin.USER / "Wii/title/00010004/524d4350/data/ghosts/a.bin").read_bytes(), b"ghost")
+        conf = dolphin.WII / "shared2/sys/SYSCONF"
+        self.assertEqual((conf.stat().st_size, conf.read_bytes()[10:19]), (0x4000, b"\x66IPL.LNG\3"))
+        saves.write(dolphin.WII / "title/00010004/524d4350/data/rksys.dat", b"a cup won")
+        self.until(lambda: dolphin.unpack(self.local.saves[WHAT])["Wii/00010004/524d4350/rksys.dat"] == b"a cup won", 14)
+        g.proc.kill()
+        self.until(lambda: g.done)
+
     def test_its_card_is_saved_and_comes_again(self):
         self.play(b"one")
         self.assertEqual(self.card(), b"one")

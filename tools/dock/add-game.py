@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""On the Kubb, sent there and run by add-game.sh: a GameCube game's discs,
+"""On the Kubb, sent there and run by add-game.sh: a GameCube or Wii game's discs,
 checked, compressed (.rvz) and installed in its maOS. The title and pictures
 are found as the family's server does (wrap_rom)."""
 import argparse
@@ -13,7 +13,7 @@ HERE = pathlib.Path.cwd()
 MAOS = pathlib.Path(os.environ.get("MAOS_DOCK", HERE / "dock"))
 HOME = pathlib.Path.home() / ".local/share/maos-console"
 TOOL = os.environ.get("DOLPHIN_TOOL", "/usr/games/dolphin-tool")
-DISCS = (".rvz", ".iso", ".gcm", ".ciso", ".gcz")
+DISCS = (".rvz", ".iso", ".gcm", ".ciso", ".gcz", ".wbfs", ".wia")
 MAX = 10 << 30
 
 

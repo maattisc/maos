@@ -1,9 +1,9 @@
 #!/bin/sh
-# A GameCube game, from this computer straight to the Kubb (docs/KUBB.md,
-# "GameCube"): it never goes through the family's server, which has no room
+# A GameCube or Wii game, from this computer straight to the Kubb (docs/KUBB.md,
+# "GameCube and Wii"): it never goes through the family's server, which has no room
 # for discs. From a copy of this repository, the Kubb on:
 #   sh tools/dock/add-game.sh <file> [<disc 2>] [--id ID] [--name NAME] [--title TITLE]
-# A file: .rvz, .iso, .gcm, .ciso or .gcz, or a .zip or .7z holding one.
+# A file: .rvz, .iso, .gcm, .ciso, .gcz, .wbfs or .wia, or a .zip or .7z holding one.
 # Cut on the way, it goes on from there, by itself or run again the same way.
 # KUBB: its name for ssh (kubb). Keep the original: the Kubb has the only copy.
 set -eu

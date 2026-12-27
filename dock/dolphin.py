@@ -1,7 +1,7 @@
-"""maOS on the Kubb: a GameCube game on the TV, in Dolphin (docs/KUBB.md, "GameCube").
+"""maOS on the Kubb: a GameCube or Wii game on the TV, in Dolphin (docs/KUBB.md, "GameCube and Wii").
 
-The memory card is the profile's save ("<game>.srm", a zip of its .gci files):
-it is put in Dolphin at the start, and saved each time the game writes on it.
+The memory card is the profile's save ("<game>.srm", a zip of its .gci files;
+of the Wii's own memory, the game's files): it is put in Dolphin at the start, and saved each time the game writes on it.
 Every controller comes to Dolphin by a named pipe (its "Pipe" input), from
 pads.py: the buttons as for the other games, and the sticks and triggers as far
 as they are pushed (maosAppAxes). Home is the TV's pause menu: Dolphin is stopped where it is and its window put away
@@ -28,10 +28,18 @@ DOLPHIN = "/usr/games/dolphin-emu"               # Debian's place, not in a serv
 PADS = 4
 USER = pathlib.Path.home() / ".local/share/maos-dolphin"        # Dolphin's own folder, apart from any other Dolphin
 OUT = USER / "card.json"                         # whose memory card is in Dolphin, and as it was last saved
-CARD = re.compile(r"^(EUR|USA|JAP)/[^/\\\x00-\x1f]+\.gci$")
+CARD = re.compile(r"^(EUR|USA|JAP)/[^/\\\x00-\x1f]+\.gci$|"
+                  r"^Wii/0001000[04]/[0-9a-f]{8}(/(?!\.{1,2}(/|$))[^/\\\x00-\x1f]+)+$")       # Wii/<kind>/<the game's number>/<file>
+WII = USER / "Wii"                               # the Wii's memory
+KINDS = ("00010000", "00010004")                 # its discs' games; those that bring a channel too (Mario Kart Wii)
+GFX = """[Settings]
+InternalResolution = 3
+ShaderCompilationMode = 2
+"""
 # By place, as on a DualShock: Cross accelerates, Square brakes.
 BUTTONS = {"south": "A", "west": "B", "east": "X", "north": "Y", "r1": "Z", "start": "START",
            "l1": "L", "l2": "L", "r2": "R", "up": "D_UP", "down": "D_DOWN", "left": "D_LEFT", "right": "D_RIGHT"}
+WIIMOTES = ("Wiimote1", "Wiimote2", "Wiimote3", "Wiimote4", "BalanceBoard")
 CROSS = ("up", "down", "left", "right")
 
 PIPE = """Device = Pipe/0/maos%d
@@ -81,14 +89,47 @@ def unpack(data):
     return card
 
 
+def place(name):
+    """Where a file of a memory card is in Dolphin."""
+    first, rest = name.split("/", 1)
+    if first == "Wii":
+        kind, number, file = rest.split("/", 2)
+        return WII / "title" / kind / number / "data" / file
+    return USER / "GC" / first / "Card A" / rest
+
+
 def cards():
-    """The memory card as Dolphin has it now: {"EUR/<file>.gci": bytes}."""
+    """The memory card as Dolphin has it now: {"EUR/<file>.gci": bytes}, {"Wii/<kind>/<number>/<file>": bytes}."""
     out = {}
+    for data in (d for kind in KINDS for d in (WII / "title" / kind).glob("*/data")):
+        for f in data.rglob("*"):
+            name = f"Wii/{data.parent.parent.name}/{data.parent.name}/{f.relative_to(data).as_posix()}"
+            if f.is_file() and CARD.match(name):
+                out[name] = f.read_bytes()
     for f in (USER / "GC").glob("*/Card A/*.gci"):
         name = f"{f.parent.parent.name}/{f.name}"
         if CARD.match(name):
             out[name] = f.read_bytes()
     return out
+
+
+def wii_in_french():
+    """The Wii's own settings: its language, which Dolphin takes from there only."""
+    f = WII / "shared2/sys/SYSCONF"
+    key, french = b"\x66IPL.LNG", b"\3"
+    try:
+        old = f.read_bytes()
+    except FileNotFoundError:
+        old = b""
+    at = old.find(key) + len(key)
+    if at >= len(key):
+        new = old[:at] + french + old[at + 1:]
+    else:                                        # none yet: that alone, Dolphin adds the rest
+        item = key + french
+        new = b"SCv0" + b"".join(n.to_bytes(2, "big") for n in (1, 10, 10 + len(item))) + item
+        new = new.ljust(0x4000 - 4, b"\0") + b"SCed"
+    if new != old:
+        saves.write(f, new)
 
 
 def look(card):
@@ -100,8 +141,12 @@ def look(card):
 
 
 def whole(card):
-    """No file empty or cut short (a power cut): its header says how many blocks follow."""
-    return all(b and (len(b) < 64 or len(b) == 64 + 8192 * int.from_bytes(b[56:58], "big")) for b in card.values())
+    """No file empty or cut short (a power cut): its header says how many blocks follow.
+    The Wii's files say nothing of the kind, and may be empty: not all of them."""
+    if all(name.startswith("Wii/") for name in card):
+        return any(card.values())
+    return all(b and (len(b) < 64 or len(b) == 64 + 8192 * int.from_bytes(b[56:58], "big"))
+               for name, b in card.items() if not name.startswith("Wii/"))
 
 
 def aside(card, rom, profile):
@@ -159,6 +204,10 @@ class Dolphin:
                 os.mkfifo(p, 0o600)
             ini += f"[GCPad{i}]\n" + PIPE % i
         (self.user / "Config/GCPadNew.ini").write_text(ini)
+        # The Wii takes the GameCube's controllers too: no Wii Remote beside them.
+        (self.user / "Config/WiimoteNew.ini").write_text("".join(f"[{w}]\nSource = 0\n" for w in WIIMOTES))
+        (self.user / "Config/GFX.ini").write_text(GFX)
+        wii_in_french()
         return [6] * PADS                        # one in every port, always: who plays is maOS's to say (pads.py)
 
     def insert_card(self):
@@ -167,10 +216,10 @@ class Dolphin:
         got = self.local.read("srm", "dolphin", self.rom, self.profile)
         self.card = unpack(got[0]) if got else {}
         shutil.rmtree(self.user / "GC", ignore_errors=True)
+        for kind in KINDS:
+            shutil.rmtree(WII / "title" / kind, ignore_errors=True)
         for name, data in self.card.items():
-            region, file = name.split("/")
-            f = self.user / "GC" / region / "Card A" / file
-            saves.write(f, data)
+            saves.write(place(name), data)
         self.note()
 
     def note(self):
@@ -224,8 +273,6 @@ class Dolphin:
                          ("Dolphin.Input.BackgroundInput", True),
                          ("Dolphin.Core.SelectedLanguage", 2),          # games in several languages: French
                          ("Dolphin.Core.AutoDiscChange", True),         # the next disc, when the game asks for it
-                         ("GFX.Settings.InternalResolution", 3),
-                         ("GFX.Settings.ShaderCompilationMode", 2),
                          *((f"Dolphin.Core.SIDevice{i}", k) for i, k in enumerate(kinds))):
                 args += ["-C", f"{k}={v}"]
             env = dict(os.environ, QT_QPA_PLATFORM="xcb", DISPLAY=os.environ.get("DISPLAY", ":0"))
