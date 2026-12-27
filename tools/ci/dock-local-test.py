@@ -47,6 +47,7 @@ threading.Thread(target=httpd.serve_forever, daemon=True).start()
 URL = "http://127.0.0.1:%d" % httpd.server_address[1]
 FAKE = WORK / "dolphin"
 FAKE.write_text("""#!/bin/sh
+echo "$@" > "$HOME/dolphin-args"
 while [ "$1" != -u ]; do shift; done
 d="$2/GC/EUR/Card A"; mkdir -p "$d"
 cat "$d"/*.gci > "$2/seen" 2>/dev/null
@@ -114,6 +115,45 @@ class Case(unittest.TestCase):
 
     def quiet(self):
         self.assertTrue(until(lambda: self.json("getServer").get("last") and not self.json("getServer")["busy"]))
+
+
+class AddGameTest(unittest.TestCase):
+    """tools/dock/add-game.py: discs sent from the computer (a made-up dolphin-tool)."""
+
+    def add(self, files, *more):
+        at = pathlib.Path(tempfile.mkdtemp(dir=WORK))
+        (at / "server").symlink_to(ROOT / "server")
+        for name, data in files.items():
+            (at / name).write_bytes(data)
+        tool = at / "tool"
+        tool.write_text("""#!/bin/sh
+if [ "$1" = verify ]; then grep -q BROKEN "$5" && echo "Problems Found: Yes" || echo "Problems Found: No"; exit; fi
+{ printf 'RVZ\\001'; head -c 84 /dev/zero; cat "$5"; } > "$7"
+""")
+        tool.chmod(0o755)
+        env = dict(os.environ, MAOS_DOCK=str(ROOT / "dock"), DOLPHIN_TOOL=str(tool),
+                   MAOS_DATABASE="http://127.0.0.1:9", MAOS_THUMBNAILS="http://127.0.0.1:9")
+        return subprocess.run([sys.executable, str(ROOT / "tools/dock/add-game.py"), *files, *more],
+                              cwd=at, env=env, capture_output=True, text=True)
+
+    def disc(self, n, game=b"GEMP01", rest=b""):
+        return game + bytes([n]) + b"\0" * 21 + b"\xc2\x33\x9f\x3d" + b"\0" * 300 + rest
+
+    def test_a_game_of_two_discs_given_in_any_order(self):
+        home = WORK / ".local/share/maos-console"
+        got = self.add({"1-b.iso": self.disc(1), "2-a.iso": self.disc(0)}, "--id", "matrix", "--name", "L'Entrée")
+        self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+        self.assertEqual([(g["file"], g["info"]["name"]) for g in packages.games(home)], [("matrix.rvz", "L'Entrée")])
+        self.assertEqual((home / "roms/matrix.rvz").read_bytes()[0x58 + 6], 0)
+        self.assertEqual([f.read_bytes()[0x58 + 6] for f in packages.discs(home, "matrix.rvz")], [1])
+        for files, why in (({"1-a.iso": self.disc(0), "2-b.iso": self.disc(1, b"GALP01")}, "not the discs of one game"),
+                           ({"1-b.iso": self.disc(1)}, "not the discs of one game"),
+                           ({"1-c.iso": self.disc(0, rest=b"BROKEN")}, "damaged"),
+                           ({"1-d.nes": b"x"}, "not a disc")):
+            got = self.add(files, "--id", "other")
+            self.assertNotEqual(got.returncode, 0)
+            self.assertIn(why, got.stderr)
+        self.assertEqual(len(packages.games(home)), 1)
 
 
 class AloneTest(Case):
@@ -256,10 +296,20 @@ class FamilyTest(Case):
         self.assertEqual(self.told("maosServerEvent", "sent"), [])                       # nothing new: not a word
         self.assertTrue(until(lambda: hashlib.sha256((self.home / "saves" / lola / "kart.srm").read_bytes()).hexdigest()
                               == m.family_saves(self.lola)[0]["head"]["sha"]))
+        # A second disc: said to Dolphin after the first, never a game of its own.
+        disc = WORK / "second"
+        disc.write_bytes(b"disc 2")
+        packages.keep_discs(self.home, "kart.rvz", [disc])
+        self.assertEqual([g["file"] for g in self.json("listGames")], ["kart.rvz"])
+        self.assertEqual(self.json("getSpace")["games"], game["size"] + 6)
+        self.play(lola)
+        said = (WORK / "dolphin-args").read_text().split()
+        self.assertEqual([pathlib.Path(b).name for a, b in zip(said, said[1:], strict=False) if a == "-e"], ["kart.rvz", "kart.2.rvz"])
         # Removed: the saves stay.
         self.assertTrue(self.ask("deleteGame", "kart.rvz"))
         self.assertTrue(self.ask("deleteApp", "horloge"))
         self.assertEqual((self.json("listGames"), self.json("listApps")), ([], []))
+        self.assertEqual(list((self.home / "discs").iterdir()), [])
         self.assertEqual(len(self.json("listSaves", lola)), 1)
 
     def play(self, profile):

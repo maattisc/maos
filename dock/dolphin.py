@@ -20,6 +20,7 @@ import threading
 import time
 import zipfile
 
+import packages
 import saves
 import xwindow
 
@@ -215,11 +216,14 @@ class Dolphin:
             game = self.local.rom(self.rom)
             self.insert_card()
             kinds = self.setup()
-            args = [DOLPHIN, "-b", "-u", str(self.user), "-e", str(game), "-v", "Vulkan"]
+            args = [DOLPHIN, "-b", "-u", str(self.user), "-v", "Vulkan"]
+            for f in (game, *packages.discs(self.local.home, self.rom)):
+                args += ["-e", str(f)]
             for k, v in (("Dolphin.Analytics.PermissionAsked", True), ("Dolphin.Analytics.Enabled", False),
                          ("Dolphin.Display.Fullscreen", True), ("Dolphin.Interface.ConfirmStop", False),
                          ("Dolphin.Input.BackgroundInput", True),
                          ("Dolphin.Core.SelectedLanguage", 2),          # games in several languages: French
+                         ("Dolphin.Core.AutoDiscChange", True),         # the next disc, when the game asks for it
                          ("GFX.Settings.InternalResolution", 3),
                          ("GFX.Settings.ShaderCompilationMode", 2),
                          *((f"Dolphin.Core.SIDevice{i}", k) for i, k in enumerate(kinds))):

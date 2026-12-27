@@ -92,6 +92,13 @@ must be the default). Another resolution than 1920×1080: in `~/dock/mode` (e.g.
 A GameCube game (`.rvz`, `.iso`) is played in Dolphin, by `dock/dolphin.py`. Only
 the Kubb is offered it: the portable console is too slow for it.
 
+- **Where it is**: on the Kubb's own disk only, sent there from the computer:
+  `sh tools/dock/add-game.sh <file> [<disc 2>]` (an `.iso`, `.rvz`..., or the
+  `.zip` or `.7z` holding it). The disc is checked, compressed, given its title
+  and pictures, and installed. The server keeps its saves, never the disc: keep
+  the original on the computer.
+- **Several discs**: the others in `discs/<game>.2.rvz`; Dolphin changes them
+  when the game asks.
 - **The save**: the profile's memory card, as `<game>.srm`: a zip of its `.gci`
   files. In Dolphin only for the time of the game; saved within seconds of each
   time the game writes on it. A shell stopped mid-game finds it at its next start.

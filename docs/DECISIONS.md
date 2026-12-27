@@ -4,6 +4,17 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — The discs live on the Kubb, not on the server
+
+**Decided** (Dock 0.7.6): a GameCube game goes from the computer straight to the
+Kubb (`tools/dock/add-game.sh`), the only console that plays it. The server keeps
+its saves, and the small games, which every console installs from anywhere. A game
+may have several discs. Nothing of it is listed on the server: the portable shows
+only what it can run.
+**Why:** four discs took 3.7 of the library's 4.4 GB on a 20 GB server, and the
+Kubb has 190 GB free. The Wii's discs are larger still.
+**The price:** one copy; the originals stay on the computer.
+
 ## 2026-12-26 — The checks, shorter, and the same ones
 
 **Decided**: no check removed. On main, a merge with exactly the files of a branch

@@ -130,7 +130,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Lint its shell (pyflakes errors, bugbear)
-        run: pipx run ruff check --select F,E9,B dock/ tools/dock/full-range.py tools/ci/play-test.py tools/ci/dock-saves-test.py tools/ci/dock-pads-test.py tools/ci/dock-players-test.py tools/ci/dock-local-test.py tools/ci/dock-power-test.py tools/ci/dock-alone-harness.py tools/ci/family-probe.py tools/ci/make-test-nes.py tools/cores/
+        run: pipx run ruff check --select F,E9,B dock/ tools/dock/full-range.py tools/dock/add-game.py tools/ci/play-test.py tools/ci/dock-saves-test.py tools/ci/dock-pads-test.py tools/ci/dock-players-test.py tools/ci/dock-local-test.py tools/ci/dock-power-test.py tools/ci/dock-alone-harness.py tools/ci/family-probe.py tools/ci/make-test-nes.py tools/cores/
       - name: No save is ever lost (a disk that cannot read, or write)
         run: python3 tools/ci/dock-saves-test.py
       - name: Its games, saves and players with the real server, and its updates
