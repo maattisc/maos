@@ -131,6 +131,7 @@ systemctl restart bluetooth
 
 echo "== a shorter start"
 sh "$REPO/tools/dock/fast-boot.sh"
+sh "$REPO/tools/dock/speed.sh"
 
 echo "== done"
 echo "   maOS's shell $(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$REPO/dock/maos-dock.py")"

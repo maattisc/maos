@@ -4,6 +4,14 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — The Kubb faster for a game only
+
+**Decided** (Dock 0.7.11): the graphics chip's slowest pace and the processor's wake-up
+are raised at a game's start and put back at its end, not for good.
+Nintendo 64 games stay the Kubb's: the owner does not want them on the portable console.
+**Why:** games were late one picture in ten with the machine almost idle (KUBB.md,
+"Speed"); always on, it would be 18 °C hotter for nothing.
+
 ## 2026-12-27 — The Wii Remote, by a controller
 
 **Decided** (Dock 0.7.10): a Wii game that does not take the GameCube's controllers says

@@ -38,10 +38,11 @@ import local
 import pads
 import power
 import saves
+import speed
 import updates
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.10"          # this shell, shown next to the interface's version
+VERSION = "0.7.11"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
@@ -106,6 +107,7 @@ class Dock:
         return bool(self.game and not self.game.done) or self.app_open or bool(self.local.server.running)
 
     def start(self):
+        speed.game(False)                        # a shell stopped mid-game left it so
         try:
             dolphin.recover(self.local)          # a game cut short
         except (OSError, ValueError) as e:
@@ -250,9 +252,11 @@ class Dock:
         if choice:                               # two consoles moved on: the page asks which one
             game.done = True
             return self.to_pages("maosSaveChoice", [json.dumps(choice)])
+        speed.game(True)
         try:
             game.run()
         finally:
+            speed.game(False)
             self.local.after_game()
 
     def screen_powerOptions(self):

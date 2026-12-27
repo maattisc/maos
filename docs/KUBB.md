@@ -129,6 +129,20 @@ settings change that (Fast Boot, no network boot). The initramfs of before
 stays in `/boot/before-maos.initrd`. A disk moved to another machine needs
 `undo` first.
 
+## Speed
+
+For the time of a game, maOS keeps the graphics chip at 700 MHz at least and has the
+processor wake up faster (`dock/speed.py`); at the home, both rest as before.
+`tools/dock/speed.sh` (run by `install-dock.sh`; `undo`) gives it the right to.
+Ocarina of Time on the Kubb, 1239 pictures:
+
+| | Late pictures | Work for a picture, 1 in 100 over | Processor |
+|---|---|---|---|
+| Before | 143 | 26 ms | 48 °C |
+| Graphics chip at 700 MHz | 38 | 18 ms | 50 °C |
+| And the processor faster | 2 | 7 ms | 66 °C |
+| Graphics chip at 1000 MHz instead | 2 | 6 ms | 68 °C |
+
 ## Sleep and power
 
 `tools/dock/power.sh` (run by `install-dock.sh`) lets maOS ask for sleep, off and
