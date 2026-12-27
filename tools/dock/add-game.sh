@@ -25,5 +25,5 @@ while [ $# -gt 0 ]; do
        ARGS="$ARGS$(quoted "$F")"; shift ;;
   esac
 done
-tar -C "$HERE" -cf - server/maos-server.py tools/dock/add-game.py | ssh "$KUBB" "tar -C '$T' -xf -"
+tar -C "$HERE" -cf - server/maos-server.py dock tools/dock/add-game.py | ssh "$KUBB" "tar -C '$T' -xf -"
 ssh "$KUBB" "cd '$T' && python3 tools/dock/add-game.py $ARGS"

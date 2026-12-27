@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 HERE = pathlib.Path.cwd()
-MAOS = pathlib.Path(os.environ.get("MAOS_DOCK", pathlib.Path.home() / "maos/dock"))
+MAOS = pathlib.Path(os.environ.get("MAOS_DOCK", HERE / "dock"))
 HOME = pathlib.Path.home() / ".local/share/maos-console"
 TOOL = os.environ.get("DOLPHIN_TOOL", "/usr/games/dolphin-tool")
 DISCS = (".rvz", ".iso", ".gcm", ".ciso", ".gcz")
