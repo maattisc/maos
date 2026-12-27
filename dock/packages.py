@@ -11,7 +11,8 @@ import zipfile
 from family import safe
 from saves import write
 
-GAMES = (".nes", ".gb", ".gbc", ".gba", ".sfc", ".smc", ".md", ".bin", ".gen", ".sms", ".gg", ".nds", ".rvz", ".iso")
+GAMES = (".nes", ".gb", ".gbc", ".gba", ".sfc", ".smc", ".md", ".bin", ".gen", ".sms", ".gg", ".nds",
+         ".z64", ".n64", ".v64", ".rvz", ".iso")
 IMAGES = ("cover", "title", "snap")
 APP_FILES = ("app.json", "icon.svg", "icon.png", "cover.png")
 ID = re.compile(r"[a-z0-9-]{1,64}")

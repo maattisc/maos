@@ -41,7 +41,7 @@ import saves
 import updates
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.8"          # this shell, shown next to the interface's version
+VERSION = "0.7.9"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
@@ -269,6 +269,10 @@ class Dock:
 FROZEN_S = 6
 
 
+STICKS = {"mupen64plus_next"}      # the cores that know sticks; the others have the left one as the cross
+CROSS = ("up", "down", "left", "right")
+
+
 class Game:
     """One game on the TV, played by maos-play.py on a copy in memory, gone at
     the end. Every save the player writes goes to the console's (local.py) at once."""
@@ -285,6 +289,7 @@ class Game:
         self.stopping = False
         self.frozen = False
         self.tmp = None
+        self.stick = {}                   # per player: the left stick away from its middle
         self.marks = {}                   # the saves as they are kept, by their marks
         self.frame = None                 # the picture behind the pause menu (BMP)
         self.frames = 0
@@ -415,10 +420,15 @@ class Game:
 
     def pad(self, player, button, pressed):
         if isinstance(player, int) and isinstance(button, str) and BUTTON.match(button):
+            # The left stick is said as the cross too: only a real cross goes to a game that knows sticks.
+            if pressed and button in CROSS and self.stick.get(player):
+                return
             self.send(f"pad {player} {button} {1 if pressed else 0}")
 
-    def axes(self, player, *v):
-        """The sticks: these consoles have none (the left one comes as the cross)."""
+    def axes(self, player, lx, ly, rx, ry, *_):
+        if self.core in STICKS and isinstance(player, int):
+            self.stick[player] = max(abs(lx), abs(ly)) > 30
+            self.send(f"axes {player} {int(lx)} {int(ly)} {int(rx)} {int(ry)}")
 
     def frame_url(self):
         return f"/dock/game-frame?{self.frames}" if self.frame else ""

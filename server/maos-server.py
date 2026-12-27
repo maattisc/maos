@@ -112,7 +112,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 32                       # maos-server update and the web page compare it with GitHub's
+VERSION = 33                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -432,6 +432,9 @@ PLATFORMS = {
     ".sms": ("sms", "Sega - Master System - Mark III"),
     ".gg": ("gg", "Sega - Game Gear"),
     ".nds": ("nds", "Nintendo - Nintendo DS"),
+    ".z64": ("n64", "Nintendo - Nintendo 64"),
+    ".n64": ("n64", "Nintendo - Nintendo 64"),
+    ".v64": ("n64", "Nintendo - Nintendo 64"),
     ".rvz": ("gc", "Nintendo - GameCube"),           # a disc, compressed (Dolphin's format)
     ".iso": ("gc", "Nintendo - GameCube"),
 }
@@ -3565,7 +3568,7 @@ def main():
     u.set_defaults(fn=cmd_undelete)
     lib = sub.add_parser("library", help="the family's games and apps").add_subparsers(dest="what", required=True)
     lib.add_parser("list", help="what every console sees under \"Sur le serveur\"").set_defaults(fn=cmd_library_list)
-    la = lib.add_parser("add", help="a package (.mgame, .mapp) or a game file (.nes .gb .gbc .gba .sfc .smc .md .sms .gg .nds .rvz .iso, or a zip)")
+    la = lib.add_parser("add", help="a package (.mgame, .mapp) or a game file (.nes .gb .gbc .gba .sfc .smc .md .sms .gg .nds .z64 .n64 .v64 .rvz .iso, or a zip)")
     la.add_argument("file", help="the file, or - for stdin (with --filename)")
     la.add_argument("--filename", help="its name, when it comes from stdin")
     la.add_argument("--id", help="a game's id (lowercase, digits, -); default: from the file name")

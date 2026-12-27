@@ -133,6 +133,28 @@
           "size": 1969455
         }
       }
+    },
+    "mupen64plus_next": {
+      "version": "3.0-Vulkan 8623e49",
+      "licence": "GPL-2.0",
+      "source": "https://github.com/libretro/mupen64plus-libretro-nx/tree/8623e49",
+      "files": {
+        "arm64-v8a": {
+          "file": "arm64-v8a-mupen64plus_next_gles3_libretro_android.so.zip",
+          "sha256": "e0956eed0559e194bfca4267413ceb3076565f4ee6afa85dd44457143f1ae7d5",
+          "size": 2201469
+        },
+        "armeabi-v7a": {
+          "file": "armeabi-v7a-mupen64plus_next_gles3_libretro_android.so.zip",
+          "sha256": "b0b3460e3a97952b20c37b697949f92141ef71cfa6a4578e3fb3ac2ae69e5773",
+          "size": 2307715
+        },
+        "x86_64-linux": {
+          "file": "x86_64-linux-mupen64plus_next_libretro.so.zip",
+          "sha256": "a7074f2727c73260b5d4de009cae99e1fb1060eb5d6b8628da159d2cb26088ea",
+          "size": 2719490
+        }
+      }
     }
   }
 }

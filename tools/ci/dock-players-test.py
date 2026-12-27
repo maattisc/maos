@@ -105,6 +105,29 @@ class Scenes:
         self.assertEqual([p["player"] for p in self.pads.players()], [1, 2, 3, 4, 0])
 
 
+class Sticks(unittest.TestCase):
+    """The sticks go to the cores that know them, without the cross the left one also makes."""
+
+    def said(self, core):
+        g = shell.Game(None, None, core, "game.z64", "p-lola", "Game")
+        out = []
+        g.send = out.append
+        g.axes(0, 0, -80, 5, 0, 0, 0)
+        g.pad(0, "up", True)
+        g.pad(0, "south", True)
+        g.pad(0, "up", False)
+        g.axes(0, 0, 0, 0, 0, 0, 0)
+        g.pad(0, "up", True)
+        return out
+
+    def test_a_core_with_sticks(self):
+        self.assertEqual(self.said("mupen64plus_next"),
+                         ["axes 0 0 -80 5 0", "pad 0 south 1", "pad 0 up 0", "axes 0 0 0 0 0", "pad 0 up 1"])
+
+    def test_a_core_without(self):
+        self.assertEqual(self.said("fceumm"), ["pad 0 up 1", "pad 0 south 1", "pad 0 up 0", "pad 0 up 1"])
+
+
 class GameCube(Scenes, unittest.TestCase):
     def start(self):
         g = self.dock.game = dolphin.Dolphin(self.dock, None, "game.rvz", "p-lola", "Game")

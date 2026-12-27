@@ -21,7 +21,7 @@ import urllib.parse
 from saves import write
 
 SYSTEMS = dict(p.split("=") for p in ("nes=nes gb=gb gbc=gbc gba=gba sfc=snes smc=snes md=md gen=md bin=md "
-                                      "sms=sms gg=gg nds=nds rvz=gc iso=gc").split())
+                                      "sms=sms gg=gg nds=nds z64=n64 n64=n64 v64=n64 rvz=gc iso=gc").split())
 SAFE = re.compile(r"(?!\.)(?!.*\.\.)[A-Za-z0-9_.()\[\] -]+")      # Games.safeName on the console
 
 

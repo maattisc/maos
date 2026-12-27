@@ -9,7 +9,7 @@ the library behind the Lemuroid app). No RetroArch.
 | Piece | What | Ours or reused |
 |---|---|---|
 | Emulation, video (OpenGL), audio, input plumbing | LibretroDroid 0.14.0: `GLRetroView` (a `GLSurfaceView`) given a core, a game, a saves folder | reused (`tools/fetch-libs.ps1` → `android/libs/`) |
-| Cores | libretro's own Android builds (`fceumm`, `gambatte`, `mgba`, `snes9x`, `genesis_plus_gx`, `melondsds`), pinned by maOS (below), downloaded by the console into its private storage (`files/cores`, loaded from there: allowed on Android 10) | reused |
+| Cores | libretro's own Android builds (`fceumm`, `gambatte`, `mgba`, `snes9x`, `genesis_plus_gx`, `melondsds`, and `mupen64plus_next` on the Kubb), pinned by maOS (below), downloaded by the console into its private storage (`files/cores`, loaded from there: allowed on Android 10) | reused |
 | Game screen | `GameActivity`: the `GLRetroView` full screen, landscape, maOS's touch controls over it, pause menu (resume, save, quit) in maOS's look | **ours** |
 | Touch controls | drawn by maOS (native view, low latency), per platform layout | **ours** |
 | Saves | per profile: in-game saves (SRAM) and save states, in maOS's folder | **ours** |
@@ -29,6 +29,8 @@ its own copy and the two consoles run the same build:
   libretro's zips, unchanged. The release notes give each core's licence and
   source (GPL-2.0, GPL-3.0, MPL-2.0; snes9x and Genesis Plus GX allow free
   copies, not selling them).
+- One more core: `pin-cores.py <work dir> --add <core>`, then `gh release upload`
+  its files to the same release. The others stay as they are.
 - To pin again: Actions, "Pin the cores", Run. It runs
   `tools/cores/pin-cores.py`, which refuses a core whose three builds carry
   different versions, publishes the release and pushes the new list on the
