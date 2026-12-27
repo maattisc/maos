@@ -67,6 +67,49 @@ D-Pad/Down = `Button D_DOWN`
 D-Pad/Left = `Button D_LEFT`
 D-Pad/Right = `Button D_RIGHT`
 """
+
+# A game for the Wii Remote and its Nunchuk ("controller": "wiimote" in its game.json): the right
+# stick points, East and R1 swing the Remote; the left stick is the Nunchuk's, and leans it too.
+WII_BUTTONS = {"south": "A", "west": "X", "north": "Y", "east": "B", "r1": "Z", "l1": "L", "select": "R", "start": "START",
+               "up": "D_UP", "down": "D_DOWN", "left": "D_LEFT", "right": "D_RIGHT"}
+WIIMOTE = """Source = 1
+Device = Pipe/0/maos%d
+Buttons/A = `Button A`
+Buttons/B = `Axis R +`
+Buttons/1 = `Button X`
+Buttons/2 = `Button Y`
+Buttons/- = `Button R`
+Buttons/+ = `Button START`
+D-Pad/Up = `Button D_UP`
+D-Pad/Down = `Button D_DOWN`
+D-Pad/Left = `Button D_LEFT`
+D-Pad/Right = `Button D_RIGHT`
+IR/Up = `Axis C Y +`
+IR/Down = `Axis C Y -`
+IR/Left = `Axis C X -`
+IR/Right = `Axis C X +`
+IR/Dead Zone = 8.
+IR/Relative Input = True
+IR/Total Yaw = 18.
+Swing/Right = `Button B`
+Swing/Down = `Button Z`
+Extension = Nunchuk
+Extension/Attach MotionPlus = False
+Nunchuk/Buttons/C = `Button L`
+Nunchuk/Buttons/Z = `Axis L +`
+Nunchuk/Stick/Up = `Axis MAIN Y +`
+Nunchuk/Stick/Down = `Axis MAIN Y -`
+Nunchuk/Stick/Left = `Axis MAIN X -`
+Nunchuk/Stick/Right = `Axis MAIN X +`
+Nunchuk/Stick/Dead Zone = 8.
+Nunchuk/Tilt/Forward = `Axis MAIN Y +`
+Nunchuk/Tilt/Backward = `Axis MAIN Y -`
+Nunchuk/Tilt/Left = `Axis MAIN X -`
+Nunchuk/Tilt/Right = `Axis MAIN X +`
+Nunchuk/Tilt/Dead Zone = 8.
+"""
+
+
 def axis(v):
     """-100..100, as pads.py says it, to the pipe's 0..1 (0.5: the middle)."""
     return f"{0.5 + max(-100, min(100, int(v))) / 200:.3f}"
@@ -176,6 +219,8 @@ class Dolphin:
     def __init__(self, dock, local, rom, profile, name):
         self.dock, self.local, self.rom, self.profile = dock, local, rom, profile
         self.name = name
+        self.wiimote = packages.info(local.home, rom).get("controller") == "wiimote" if local else False
+        self.buttons = WII_BUTTONS if self.wiimote else BUTTONS
         self.card = {}                           # the memory card as last saved
         self.user = USER
         self.fds = {}
@@ -196,19 +241,21 @@ class Dolphin:
         pipes = self.user / "Pipes"
         pipes.mkdir(parents=True, exist_ok=True)
         (self.user / "Config").mkdir(exist_ok=True)
-        ini = ""
+        ini = wii = ""
         for i in range(1, PADS + 1):
             p = pipes / f"maos{i}"
             if not p.is_fifo():
                 p.unlink(missing_ok=True)
                 os.mkfifo(p, 0o600)
             ini += f"[GCPad{i}]\n" + PIPE % i
+            wii += f"[Wiimote{i}]\n" + WIIMOTE % i
         (self.user / "Config/GCPadNew.ini").write_text(ini)
-        # The Wii takes the GameCube's controllers too: no Wii Remote beside them.
-        (self.user / "Config/WiimoteNew.ini").write_text("".join(f"[{w}]\nSource = 0\n" for w in WIIMOTES))
+        # Most of the Wii's games take the GameCube's controllers too: no Wii Remote beside them.
+        none = "".join(f"[{w}]\nSource = 0\n" for w in WIIMOTES)
+        (self.user / "Config/WiimoteNew.ini").write_text(wii + "[BalanceBoard]\nSource = 0\n" if self.wiimote else none)
         (self.user / "Config/GFX.ini").write_text(GFX)
         wii_in_french()
-        return [6] * PADS                        # one in every port, always: who plays is maOS's to say (pads.py)
+        return [0 if self.wiimote else 6] * PADS                        # one in every port, always: who plays is maOS's to say (pads.py)
 
     def insert_card(self):
         """The profile's memory card, in place of the last one."""
@@ -271,6 +318,7 @@ class Dolphin:
             for k, v in (("Dolphin.Analytics.PermissionAsked", True), ("Dolphin.Analytics.Enabled", False),
                          ("Dolphin.Display.Fullscreen", True), ("Dolphin.Interface.ConfirmStop", False),
                          ("Dolphin.Input.BackgroundInput", True),
+                         ("Dolphin.Interface.SkipNKitWarning", True),          # a question no controller answers
                          ("Dolphin.Core.SelectedLanguage", 2),          # games in several languages: French
                          ("Dolphin.Core.AutoDiscChange", True),         # the next disc, when the game asks for it
                          *((f"Dolphin.Core.SIDevice{i}", k) for i, k in enumerate(kinds))):
@@ -313,7 +361,7 @@ class Dolphin:
                 os.close(fd)
 
     def pad(self, player, button, pressed):
-        if not isinstance(player, int) or button not in BUTTONS:
+        if not isinstance(player, int) or button not in self.buttons:
             return
         with self.lock:
             # The left stick is said as the cross too: only a real cross goes.
@@ -321,8 +369,8 @@ class Dolphin:
                 return
             down = self.down.setdefault(player, set())
             (down.add if pressed else down.discard)(button)
-            name = BUTTONS[button]
-            held = any(BUTTONS[b] == name for b in down)          # L1 and L2 are both L
+            name = self.buttons[button]
+            held = any(self.buttons[b] == name for b in down)          # L1 and L2 are both L
             self.write(player, ("PRESS " if held else "RELEASE ") + name)
 
     def axes(self, player, lx, ly, rx, ry, l2, r2):

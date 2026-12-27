@@ -3,6 +3,7 @@
 # "GameCube and Wii"): it never goes through the family's server, which has no room
 # for discs. From a copy of this repository, the Kubb on:
 #   sh tools/dock/add-game.sh <file> [<disc 2>] [--id ID] [--name NAME] [--title TITLE]
+#      [--year YEAR] [--players "1 à 2"] [--controller wiimote]
 # A file: .rvz, .iso, .gcm, .ciso, .gcz, .wbfs or .wia, or a .zip or .7z holding one.
 # Cut on the way, it goes on from there, by itself or run again the same way.
 # KUBB: its name for ssh (kubb). Keep the original: the Kubb has the only copy.

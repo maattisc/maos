@@ -4,6 +4,17 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — The Wii Remote, by a controller
+
+**Decided** (Dock 0.7.10): a Wii game that does not take the GameCube's controllers says
+`"controller": "wiimote"` in its info (`add-game.sh --controller wiimote`). Dolphin then
+imitates a Remote and its Nunchuk: right stick to point (it stays on the screen), left
+stick for the Nunchuk's and its lean, Cross A, R2 B, L1 C, L2 Z, Circle and R1 to swing.
+An NKit image is taken when its checksum is the whole disc's in the public list.
+A core that draws with OpenGL has its picture taken a frame later, without waiting.
+**Why:** Avatar, asked by the owner. Waiting for the graphics chip made Ocarina of Time
+late one frame in five.
+
 ## 2026-12-27 — On/off for the discs only, Supprimer for the rest
 
 **Decided** (UI 0.9.123): Désactiver / Activer is for what the server has not: the discs, on

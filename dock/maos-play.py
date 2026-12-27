@@ -198,12 +198,13 @@ def load_sdl():
 GL_FRAMEBUFFER, GL_READ, GL_DRAW, GL_RENDERBUFFER = 0x8D40, 0x8CA8, 0x8CA9, 0x8D41
 GL_COLOR, GL_DEPTH_STENCIL, GL_RGBA8, GL_DEPTH24_STENCIL8 = 0x8CE0, 0x821A, 0x8058, 0x88F0
 GL_COMPLETE, GL_SCISSOR, GL_PACK_BUFFER, GL_PACK_ALIGNMENT, GL_PACK_ROW = 0x8CD5, 0x0C11, 0x88EB, 0x0D05, 0x0D02
-GL_BGRA, GL_BYTES = 0x80E1, 0x8367
+GL_BGRA, GL_BYTES, GL_STREAM_READ = 0x80E1, 0x8367, 0x88E1
 
 
 class Gl:
     """Where a core draws with OpenGL: a context of its own, never seen, whose
-    picture is read back after each frame."""
+    picture is read back after each frame: asked for at one, taken at the next, as
+    waiting for the graphics chip each time would leave it idle, slow, and the game late."""
 
     def __init__(self, sdl, want, width, height):
         self.sdl, self.flip, self.fbo = sdl, want.bottom_left_origin, 0
@@ -219,6 +220,12 @@ class Gl:
         self.calls = {}
         self.fbo, self.read = self.target(width, height), self.target(width, height)
         self.pixels = ctypes.create_string_buffer(width * height * 4)
+        self.buffers = (c_uint * 2)()
+        self.gl("glGenBuffers", 2, self.buffers)
+        for b in self.buffers:
+            self.gl("glBindBuffer", GL_PACK_BUFFER, b)
+            self.gl("glBufferData", GL_PACK_BUFFER, c_size_t(width * height * 4), c_void_p(None), GL_STREAM_READ)
+        self.turn, self.asked = 0, None           # the size of the picture asked for last
 
     def current(self):
         self.sdl.SDL_GL_MakeCurrent(self.window, self.context)
@@ -247,17 +254,22 @@ class Gl:
         return fbo
 
     def picture(self, w, h):
-        """What the core just drew, from the top, as XRGB8888."""
+        """What the core drew the time before, from the top, as XRGB8888."""
         self.gl("glDisable", GL_SCISSOR)
         self.gl("glBindFramebuffer", GL_READ, self.fbo)
         self.gl("glBindFramebuffer", GL_DRAW, self.read)
         top, bottom = (h, 0) if self.flip else (0, h)
         self.gl("glBlitFramebuffer", 0, 0, w, h, 0, top, w, bottom, 0x4000, 0x2600)
         self.gl("glBindFramebuffer", GL_READ, self.read)
-        self.gl("glBindBuffer", GL_PACK_BUFFER, 0)
+        self.gl("glBindBuffer", GL_PACK_BUFFER, self.buffers[self.turn])
         self.gl("glPixelStorei", GL_PACK_ALIGNMENT, 4)
         self.gl("glPixelStorei", GL_PACK_ROW, 0)
-        self.gl("glReadPixels", 0, 0, w, h, GL_BGRA, GL_BYTES, self.pixels)
+        self.gl("glReadPixels", 0, 0, w, h, GL_BGRA, GL_BYTES, c_void_p(None))      # into the buffer
+        if self.asked == (w, h):                  # else the first of its size: that one, waited for
+            self.gl("glBindBuffer", GL_PACK_BUFFER, self.buffers[1 - self.turn])
+        self.gl("glGetBufferSubData", GL_PACK_BUFFER, c_size_t(0), c_size_t(w * h * 4), self.pixels)
+        self.gl("glBindBuffer", GL_PACK_BUFFER, 0)
+        self.turn, self.asked = 1 - self.turn, (w, h)
         return ctypes.addressof(self.pixels)
 
 

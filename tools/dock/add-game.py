@@ -4,8 +4,10 @@ checked, compressed (.rvz) and installed in its maOS. The title and pictures
 are found as the family's server does (wrap_rom)."""
 import argparse
 import importlib.util
+import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -24,8 +26,8 @@ def run(*args):
     return got.stdout
 
 
-def disc(file, n):
-    """A file as sent, as a checked .rvz."""
+def disc(file, n, listed):
+    """A file as sent, as a checked .rvz. listed(checksum): in the public lists of discs?"""
     if file.suffix.lower() in (".zip", ".7z"):
         into = HERE / f"out{n}"
         run("7z", "x", "-y", f"-o{into}", str(file))
@@ -38,7 +40,10 @@ def disc(file, n):
         sys.exit(f"{file.name}: not a disc ({' '.join(DISCS)})")
     user = str(HERE / f"user{n}")
     said = run(TOOL, "verify", "-u", user, "-i", str(file))
-    if "Problems Found: No" not in said:
+    # An NKit image (its padding left out) is never "a good dump", but keeps the whole one's checksum.
+    crc = re.search(r"CRC32: ([0-9a-f]{8})", said)
+    nkit = "NKit" in said and set(re.findall(r"Severity: (\w+)", said)) == {"Low"} and crc and listed(crc[1])
+    if "Problems Found: No" not in said and not nkit:
         sys.exit(f"{file.name}: damaged\n" + said[-800:])
     if file.suffix.lower() != ".rvz":
         rvz = HERE / f"disc{n}.rvz"
@@ -58,8 +63,9 @@ def number(rvz):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("files", nargs="+")
-    for o in ("--id", "--name", "--title"):
+    for o in ("--id", "--name", "--title", "--year", "--players"):
         p.add_argument(o)
+    p.add_argument("--controller", choices=["wiimote"], help="a Wii game that does not take the GameCube's")
     a = p.parse_args()
     sys.path.insert(0, str(MAOS))
     import packages
@@ -68,7 +74,10 @@ def main():
     spec.loader.exec_module(server)
     server.DATA, server.MAX_ROM, packages.MAX_GAME = str(HERE / "data"), MAX, MAX
 
-    discs = sorted((disc(HERE / f, i) for i, f in enumerate(a.files, 1)), key=lambda d: number(d[0])[1])
+    def listed(crc):
+        return any(f"crc {crc.upper()}" in (server.database("redump", "Nintendo - " + s, print) or "") for s in ("Wii", "GameCube"))
+
+    discs = sorted((disc(HERE / f, i, listed) for i, f in enumerate(a.files, 1)), key=lambda d: number(d[0])[1])
     if len({number(d[0])[0] for d in discs}) != 1 or [number(d[0])[1] for d in discs] != list(range(len(discs))):
         sys.exit("not the discs of one game: " + ", ".join(d[1] for d in discs))
     rvz, name = discs[0]
@@ -80,6 +89,9 @@ def main():
     except ValueError as e:
         sys.exit(str(e))
     packages.open_game(HOME, package)
+    more = {k: v for k, v in (("year", a.year), ("players", a.players), ("controller", a.controller)) if v}
+    if more:                                         # what the lists do not say of a disc
+        packages.write(HOME / "info" / (info["id"] + ".json"), json.dumps(dict(info, **more), ensure_ascii=False).encode())
     packages.keep_discs(HOME, info["rom"], [d[0] for d in discs[1:]])
     print(f"Added: {info['name']} ({info['rom']}, {len(discs)} disc{'s' if len(discs) > 1 else ''})")
     # The page reads its games again at the shell's start; never under a game.

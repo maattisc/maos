@@ -135,6 +135,15 @@ def keep_discs(home, file, others):
         shutil.move(f, home / "discs" / f"{file.rsplit('.', 1)[0]}.{i}.rvz")
 
 
+def info(home, file):
+    """What the game's package said of it (game.json); {}: nothing."""
+    try:
+        got = json.loads((home / "info" / (file.rsplit(".", 1)[0] + ".json")).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
 def games(home):
     """[{"file", "size", "info", "images"}], as listGames says it."""
     out = []
@@ -143,10 +152,8 @@ def games(home):
             continue
         base = f.name.rsplit(".", 1)[0]
         entry = {"file": f.name, "size": f.stat().st_size, "images": [k for k in IMAGES if picture(home, base, k).is_file()]}
-        try:
-            entry["info"] = json.loads((home / "info" / (base + ".json")).read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
-            pass                                     # listed without it
+        if said := info(home, f.name):               # listed without it, else
+            entry["info"] = said
         out.append(entry)
     return out
 
