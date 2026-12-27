@@ -4,6 +4,13 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — maOS Admin opens whatever it kept
+
+**Decided** (server 36): a screen kept on the device by an older version of maOS Admin and
+no longer readable is dropped, and the fresh one loaded; an answer that fails is said.
+**Why:** on the owner's phone the Jeux tab did nothing: its kept screen dated from before
+"Stockage" and stopped the page before it asked the server.
+
 ## 2026-12-27 — Twelve faults found by the audit
 
 **Decided** (UI 0.9.125, Dock 0.7.13, shell 0.4.100, server 35), each with its test:

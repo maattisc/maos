@@ -223,10 +223,13 @@ try { screens = JSON.parse(localStorage.getItem(CACHE)) || {}; } catch (e) { scr
 let painting = 0;
 async function screen(key, skeleton, load, paint, fail, quiet) {
   const mine = ++painting;
-  const last = screens[key];
-  if (!quiet) { if (last !== undefined) paint(last); else shell(skeleton); }
+  let last = screens[key];
+  if (!quiet) {
+    try { if (last !== undefined) paint(last); } catch (e) { last = undefined; }   // kept by an older version: not in the shape this one reads
+    if (last === undefined) shell(skeleton);
+  }
   let data;
-  try { data = await load(); } catch (e) { if (mine === painting && fail) fail(e); return; }
+  try { data = await load(); } catch (e) { if (mine === painting) { if (fail) fail(e); else if (!quiet) toast(e, true); } return; }
   if (mine !== painting) return;                     // another screen since
   if (!quiet && JSON.stringify(data) === JSON.stringify(last)) return;
   screens[key] = data;

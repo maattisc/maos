@@ -137,6 +137,22 @@ async function screens(label, device, first) {
   await step(p, label + ', server: Réglages', tab(5));
   await step(p, label + ', server: État again', tab(1));
   await step(p, label + ', server: reload', () => p.reload());
+  // What an older version kept, in another shape: every tab opens all the same.
+  await p.evaluate(() => localStorage.setItem('maos-admin-screens', JSON.stringify(Object.fromEntries(
+    Object.keys(JSON.parse(localStorage.getItem('maos-admin-screens'))).map((k) => [k, k === 'library' ? [{ items: [] }, []] : {}])))));
+  await p.reload();
+  for (const [n, sign] of [[4, '#add'], [2, '#add-console'], [3, '.row:has-text("Léa")'], [5, '#logout'], [1, '#again']]) {
+    await tab(n)();
+    checked++;
+    if (await p.waitForSelector(sign, { timeout: 6000 }).catch(() => null)) console.log('ok   ' + label + ', kept by an older version: tab ' + n);
+    else { failed++; console.log('FAIL ' + label + ', kept by an older version: tab ' + n); }
+  }
+  // An answer that does not come is said.
+  await ctx.route('**/admin/api/library', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }));
+  await tab(4)();
+  checked++;
+  if (await p.waitForSelector('.toast.bad', { timeout: 4000 }).catch(() => null)) console.log('ok   ' + label + ', a refusal is said');
+  else { failed++; console.log('FAIL ' + label + ', a refusal is said'); }
   await ctx.close();
 
   // By cable, a phone that answers slowly.
