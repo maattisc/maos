@@ -56,7 +56,7 @@ try {
     $mem = $out[4].Trim()
     $prof = $out[5].Trim()
     # Underruns of the game's sound track (cumulative): new ones since the last line.
-    $total = if ($out.Count -gt 6 -and $out[6].Trim() -match '^d+$') { [int]$out[6].Trim() } else { $lastCuts }
+    $total = if ($out.Count -gt 6 -and $out[6].Trim() -match '^\d+$') { [int]$out[6].Trim() } else { $lastCuts }
     $cuts = if ($lastCuts -ge 0 -and $total -ge $lastCuts) { $total - $lastCuts } else { 0 }
     $lastCuts = $total
     $rows += [pscustomobject]@{ fps = $fps; drop = $drop; cuts = $cuts }

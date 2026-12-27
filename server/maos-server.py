@@ -112,7 +112,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 34                       # maos-server update and the web page compare it with GitHub's
+VERSION = 35                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -387,6 +387,9 @@ def library_file(file):
 def library_add(tmp, file):
     """A package file (any path) joins the library under its name, checked first."""
     item = read_package(tmp, file)
+    for i in library_items():
+        if i["id"] == item["id"] and i.get("platform") != item.get("platform"):
+            raise ValueError("another game or app of the library is already named %s (%s)" % (item["id"], i.get("platform") or i["kind"]))
     os.makedirs(library_dir(), exist_ok=True)
     dest = os.path.join(library_dir(), file)
     if os.path.dirname(os.path.abspath(tmp)) == os.path.abspath(library_dir()):
@@ -402,13 +405,47 @@ def library_add(tmp, file):
 
 
 def library_remove(file):
-    """A package leaves the library, kept aside in library-removed/."""
+    """A package leaves the library, kept aside in library-removed/ (purge)."""
     path = library_file(file)
     if not path:
         raise ValueError("no such package: " + str(file))
     gone = os.path.join(DATA, "library-removed", stamp(), file)
     os.makedirs(os.path.dirname(gone), exist_ok=True)
     os.replace(path, gone)
+
+
+# --------------------------------------------------------------- Removed ----
+# What was removed is kept aside, dated, then erased: a game takes room and
+# can be added again; a save is small, and nobody can make it again.
+
+REMOVED = (("library-removed", 30), ("packs-removed", 30),
+           ("consoles-removed", 365), ("family-saves-removed", 365))    # days
+REMOVED_SAVES = 365
+
+
+def purge(now=None):
+    """Erases what was removed long ago: the folders erased, relative to DATA."""
+    now = now or time.time()
+    gone = []
+    places = [(os.path.join(DATA, d), days) for d, days in REMOVED]
+    root = os.path.join(DATA, "consoles")
+    places += [(os.path.join(root, c, "deleted"), REMOVED_SAVES) for c in (os.listdir(root) if os.path.isdir(root) else [])]
+    for place, days in places:
+        for d in sorted(os.listdir(place)) if os.path.isdir(place) else []:
+            if re.match(r"^\d{8}-\d{6}$", d) and stamp_ms(d) / 1000 < now - days * 86400:      # nothing else is ours
+                shutil.rmtree(os.path.join(place, d), ignore_errors=True)
+                gone.append(os.path.relpath(os.path.join(place, d), DATA))
+    return gone
+
+
+def purge_daily():
+    while True:
+        try:
+            for d in purge():
+                print("Removed long ago, erased: %s" % d, flush=True)
+        except (OSError, ValueError) as e:
+            print("purge: %s" % e, flush=True)
+        time.sleep(86400)
 
 
 # --------------------------------------------------------------- Packing ----
@@ -590,6 +627,7 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
     platform, system = PLATFORMS[ext]
     if ext in (".gen", ".bin"):
         ext = ".md"
+    given = bool(pid)
     pid = pid or re.sub(r"[^a-z0-9]+", "-", os.path.splitext(filename)[0].lower()).strip("-")
     if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
         raise ValueError("the id must be lowercase letters, digits and dashes (got '%s')" % pid)
@@ -600,6 +638,9 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
     if disc:
         platform, disc = disc
         system = "Nintendo - Wii" if platform == "wii" else system
+    # The same name on another console (Tetris.nes, Tetris.gb): another game, beside the first.
+    if not given and any(i["id"] == pid and i.get("platform") != platform for i in library_items()):
+        pid = "%s-%s" % (pid[:63 - len(platform)].rstrip("-"), platform)
     crcs = [] if disc else [crc32_of(src)]
     if ext == ".nes" and size > 16 and head[:3] == b"NES":       # the 16-byte header the database may leave out
         crcs.append(crc32_of(src, 16))
@@ -2173,24 +2214,39 @@ def update_source():
     return repo, ref
 
 
-def latest_version(fresh=False):
-    """The newest server version on GitHub, or None (no network). Asked again
-    every 10 minutes, or on demand (fresh: the page's "Vérifier à nouveau"),
-    at most every 30 seconds. GitHub itself may take 5 minutes to serve a
-    new version."""
-    age = time.time() - latest_cache.get("at", 0)
-    if age < (30 if fresh else 600):
-        return latest_cache.get("version")
-    repo, ref = update_source()
-    version = None
+def version_at(repo, ref):
+    """The server's version at that branch or tag, or None (no such one, no network)."""
     try:
         req = urllib.request.Request("https://raw.githubusercontent.com/%s/%s/server/maos-server.py" % (repo, ref),
                                      headers={"Range": "bytes=0-16383", "User-Agent": "maos-server/%d" % VERSION})
         with urllib.request.urlopen(req, timeout=10) as r:
             m = re.search(rb"^VERSION = (\d+)", r.read(16384), re.M)
-            version = int(m.group(1)) if m else None
+            return int(m.group(1)) if m else None
     except (urllib.error.URLError, OSError, ValueError):
-        pass
+        return None
+
+
+def cmd_latest(args):
+    """For "maos-server update": the version to take and where it is."""
+    version = latest_version()
+    if not version:
+        sys.exit("GitHub does not answer.")
+    ref = update_source()[1]
+    print(version, "server-v%d" % version if ref == "main" else ref)
+
+
+def latest_version(fresh=False):
+    """The newest server version on GitHub, or None (no network). From main: the
+    newest whose tests passed (release.yml tags it server-v<version>), never
+    one that only just arrived. Asked again every 10 minutes, or on demand
+    (fresh: the page's "Vérifier à nouveau"), at most every 30 seconds."""
+    age = time.time() - latest_cache.get("at", 0)
+    if age < (30 if fresh else 600):
+        return latest_cache.get("version")
+    repo, ref = update_source()
+    version = version_at(repo, ref)
+    if ref == "main" and version and version > VERSION:
+        version = next((v for v in range(version, max(VERSION, version - 5), -1) if version_at(repo, "server-v%d" % v) == v), VERSION)
     latest_cache.update(at=time.time(), version=version)
     return version
 
@@ -3506,6 +3562,7 @@ def cmd_serve(args):
         print("Admin page on http://127.0.0.1:%d (this machine only)" % args.admin_port, flush=True)
     httpd = ThreadingHTTPServer((args.host, args.port), PublicHandler)
     print("maOS server on http://%s:%d, data in %s" % (args.host, args.port, DATA), flush=True)
+    threading.Thread(target=purge_daily, daemon=True).start()
     httpd.serve_forever()
 
 
@@ -3525,6 +3582,7 @@ def main():
     ck = sub.add_parser("check", help="health checks (exit code 1 if one fails)")
     ck.add_argument("--notify", action="store_true", help="alert (maos-server notify) when the problems change")
     ck.set_defaults(fn=cmd_check)
+    sub.add_parser("latest", help="the newest version whose tests passed, and its tag (for update)").set_defaults(fn=cmd_latest)
     pk = sub.add_parser("pack", help="packs: games and apps given together, maybe behind codes (docs/MPACK.md)").add_subparsers(dest="what", required=True)
     pk.add_parser("list", help="the packs, their codes and who used them").set_defaults(fn=cmd_pack)
     pc = pk.add_parser("create", help="a pack made of library packages (they move into it)")

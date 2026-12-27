@@ -20,7 +20,6 @@
   var FOCUSABLE = 'button, [data-action], [data-select], input[type="range"], .text-field, .row-button';
 
   // What is on top now: where the ring may go.
-  function open(page) { return page.isOpen !== undefined ? page.isOpen : !page.hidden; }   // closing counts as closed
   function layer() {
     // A game on the TV: its pause menu, else the game has every button.
     if (!$('dockgame').hidden) return $('dockgame-menu').hidden ? null : $('dockgame');
@@ -29,7 +28,7 @@
     if (!$('sleep').hidden) return $('sleep');
     if (M.isAppOpen()) return null;     // an app's own page: only back and home
     var pages = ['profiles', 'code', 'saves', 'library', 'controllers', 'settings'];   // the one opened last is on top
-    for (var i = 0; i < pages.length; i++) { if (open($(pages[i]))) return $(pages[i]); }
+    for (var i = 0; i < pages.length; i++) { if (M.isOpen($(pages[i]))) return $(pages[i]); }
     return $('home');
   }
 
@@ -256,6 +255,7 @@
   }
 
   window.maosPad = function (word) {
+    M.used();
     var root = layer();
     // An app for menus (MCU Visions...): its words, but home (docs/CONTROLLERS.md, "In apps").
     if (!root && M.openAppPad() === 'menu' && word !== 'home') { M.toApp({ maos: 'pad', word: word }); return; }
@@ -292,6 +292,7 @@
   // screen over it still answers the controller as maOS's menus do.
   var APP_WORDS = { south: 'ok', east: 'back', up: 'up', down: 'down', left: 'left', right: 'right', start: 'menu' };
   window.maosAppPad = function (player, button, pressed) {
+    M.used();
     if (layer()) { if (pressed && APP_WORDS[button]) window.maosPad(APP_WORDS[button]); return; }
     M.toApp({ maos: 'pad', player: player, button: button, pressed: !!pressed });
   };
@@ -301,7 +302,7 @@
   var beforeToast = null;
   M.onToast = function (toast) {
     var b = toast.querySelector('.toast-btn');
-    if (!b || !document.body.classList.contains('pad-mode') || !layer()) return;
+    if (!b || !document.body.classList.contains('pad-mode') || !layer() || M.isKeysOpen()) return;   // while writing, OK is a letter
     if (!current || !toast.contains(current)) beforeToast = current;
     ring(b);
     M.sfx.select();

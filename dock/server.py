@@ -8,6 +8,7 @@ the server gives a QR code to show, and maOS Admin, opened by it, says yes
 user only; the interface never sees it.
 """
 import hashlib
+import http.client
 import json
 import os
 import pathlib
@@ -52,10 +53,21 @@ def ask(url, method="GET", body=None, headers=None, timeout=60):
     """An open answer (to be closed); Refused, or OSError without a network."""
     req = urllib.request.Request(url, data=body, method=method, headers=dict(headers or {}, **{"User-Agent": "maOS"}))
     try:
-        return urllib.request.urlopen(req, timeout=timeout)
+        got = urllib.request.urlopen(req, timeout=timeout)
     except urllib.error.HTTPError as e:
         e.close()
         raise Refused(e.code) from None
+    except http.client.HTTPException as e:
+        raise OSError(f"cut short: {e!r}") from None
+    read = got.read
+
+    def whole(*size):                             # cut in the middle: no network, as any other time
+        try:
+            return read(*size)
+        except http.client.HTTPException as e:
+            raise OSError(f"cut short: {e!r}") from None
+    got.read = whole
+    return got
 
 
 def address(typed):
@@ -173,8 +185,12 @@ class Server:
 
     # -------------------------------------------------------------- Backup ----
     def background(self, what, job):
-        if self.linked():
-            threading.Thread(target=self.work, args=(what, job), daemon=True).start()
+        """The thread that does it, to be waited for; None without a server."""
+        if not self.linked():
+            return None
+        t = threading.Thread(target=self.work, args=(what, job), daemon=True)
+        t.start()
+        return t
 
     def work(self, what, job):
         with self.worker:
@@ -192,7 +208,8 @@ class Server:
                 self.error = "key" if isinstance(e, Refused) and e.code == 401 else "network"
                 if what == "game" and self.played_since(before):
                     more = {"waiting": True}
-            self.busy = False
+            finally:
+                self.busy = False
             self.emit(**more)
 
     def profiles(self):
@@ -220,7 +237,7 @@ class Server:
     def backup(self, after_game=False):
         """Its last event says what the interface confirms: "sent", how many saves
         made here the server now has; after a game, "waiting": one is not there yet."""
-        self.background("game" if after_game else "backup", lambda: self._backup(after_game))
+        return self.background("game" if after_game else "backup", lambda: self._backup(after_game))
 
     def played_since(self, last):
         """A save made here after that time (ms)."""

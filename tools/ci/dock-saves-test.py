@@ -167,6 +167,28 @@ class SavesTest(unittest.TestCase):
         self.assertEqual(self.card(), b"one")
         self.assertEqual([dolphin.unpack(k)["EUR/01-GAME.gci"] for k in self.kept()], [b"two"])      # aside, not lost
 
+    def test_told_and_tried_again(self):
+        self.play(b"one")
+        self.local.full = True
+        g = self.play(b"two", last="18", wait=False)
+        self.until(lambda: g.failed is not None)
+        self.until(lambda: len(self.kept()) == 1)
+        self.local.full = False                           # room again: by itself, during the game
+        self.until(lambda: self.card() == b"two", 14)
+        self.assertEqual(len(self.kept()), 1)             # put aside once
+        g.proc.kill()
+        self.until(lambda: g.done)
+        self.assertNotIn("error", dolphin.json.loads(self.dock.told[-1]))
+
+    def test_told_at_the_end_and_found_again(self):
+        self.play(b"one")
+        self.local.full = True
+        self.play(b"two")
+        self.assertIn("Sauvegarde impossible", self.dock.told[-1])
+        self.local.full = False
+        self.play()                                       # the next start: the console's, at last
+        self.assertEqual((self.seen(), self.card()), (b"two", b"two"))
+
     def test_a_retro_game_too(self):
         what = ("srm", "fceumm", "x.nes", "p-lola")
         g = shell.Game(self.dock, self.local, "fceumm", "x.nes", "p-lola", "X")

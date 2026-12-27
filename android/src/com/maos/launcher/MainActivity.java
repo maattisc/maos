@@ -436,16 +436,18 @@ public class MainActivity extends Activity {
         appPad = "";
         Pads.hold(false);
         web.loadUrl(uiUrl());
+        trial.loaded(updater.onTrial());
         watchTrial();
     }
     // The page's timers stop with the screen (onStop): its time to start counts only while it is on.
     private void watchTrial() {
         handler.removeCallbacks(trialCheck);
-        if (started && updater.onTrial()) handler.postDelayed(trialCheck, Updater.TRIAL_MS);
+        if (started && trial.watched(updater.onTrial())) handler.postDelayed(trialCheck, Updater.TRIAL_MS);
     }
+    private final Trial trial = new Trial();
     private boolean started;
     private final Runnable trialCheck = () -> {
-        if (!updater.onTrial()) return;
+        if (!trial.watched(updater.onTrial())) return;
         updater.rollBack();                    // it did not start: the previous one
         loadUi();
     };
@@ -493,7 +495,7 @@ public class MainActivity extends Activity {
     }
 
     private volatile boolean launching;    // a game is about to start (its save is asked to the server)
-    private volatile boolean fromGame;     // a game was started (its own process, see GameActivity)
+    private static volatile boolean fromGame;     // a game was started (its own process, see GameActivity); a page started again (recreate) knows it too
     private volatile boolean appOpen;      // an app is open in the page (Bridge.setAppOpen)
 
     /** A game or an app here, or a controller of the other console: not the moment to restart. */
@@ -720,7 +722,8 @@ public class MainActivity extends Activity {
         public void ready() {
             runOnUiThread(() -> {
                 handler.removeCallbacks(trialCheck);
-                if (updater.onTrial()) android.util.Log.i("maOS", "update: " + updater.installedVersion() + " started, kept");
+                if (!trial.started(updater.onTrial())) return;
+                android.util.Log.i("maOS", "update: " + updater.installedVersion() + " started, kept");
                 updater.confirm();
             });
         }

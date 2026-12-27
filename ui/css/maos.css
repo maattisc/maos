@@ -445,7 +445,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .toast {
   position: fixed;
-  z-index: 35;
+  z-index: 65;                         /* above all but the start screen: the lock and the TV's pause menu too */
   left: 50%;
   bottom: 5vh;
   display: flex;

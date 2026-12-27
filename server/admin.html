@@ -353,9 +353,12 @@ function askName() {
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
   const input = document.getElementById("name");
   input.focus();
-  document.getElementById("go").onclick = () => {
+  document.getElementById("go").onclick = async () => {
     const name = slug(input.value).slice(0, 32);            // "Chambre de Léa" -> chambre-de-lea
     if (!name) return toast("Il manque le nom de la console.", true);
+    try {                                                   // its key would replace the other's
+      if ((await api("GET", "consoles")).some(c => c.name === name && c.linked)) return toast("Une console a déjà ce nom. Pour la relier à nouveau, ouvrez-la dans la liste.", true);
+    } catch (e) { return toast(e, true); }
     showPair(name);
   };
 }
@@ -453,7 +456,7 @@ function paintConsole(name, files, list) {
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
   document.getElementById("relink").onclick = () => showPair(name);
   app.querySelectorAll("[data-delete]").forEach(b => b.onclick = async () => {
-    if (!confirm("Supprimer la sauvegarde de « " + b.dataset.name + " » ? Elle disparaîtra aussi de la console, sauf si une partie plus récente y a été jouée. Une copie reste ici, dans « Supprimées ».")) return;
+    if (!confirm("Supprimer la sauvegarde de « " + b.dataset.name + " » ? Elle disparaîtra de toutes les consoles de la famille, sauf si une partie plus récente y a été jouée. Une copie reste ici, dans « Supprimées ».")) return;
     b.disabled = true;
     try { await api("POST", "consoles/" + enc(name) + "/delete-save", { path: b.dataset.delete }); toast("Sauvegarde supprimée."); }
     catch (e) { toast(e, true); }

@@ -4,6 +4,24 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — Twelve faults found by the audit
+
+**Decided** (UI 0.9.125, Dock 0.7.13, shell 0.4.100, server 35), each with its test:
+- Portable: only the interface on the screen is on trial (`Trial`), not one that waits for
+  "Redémarrer". A game that cannot start is left by a touch, Retour or Home. A save that is
+  there and cannot be read stops the game from starting (`SaveFile`): never taken for none.
+- Kubb: asleep in the admin's game, the lock comes once the game is left. Sleep and off
+  wait for the saves to be sent (7 s at most). A connection cut in the middle is only "no
+  network" (`server.ask`); the updates' loop survives anything and looks again after a
+  sleep. A GameCube save that cannot be written is tried again, said, and found at the next
+  start. The network is asked each time; its cable counts.
+- Both: Home closes every page, one over another; notices show over the lock.
+- Server: a game named as another console's gets its own id (`tetris-gb`). What is removed
+  is erased after 30 days (games, packs) or a year (saves). An update takes only a version
+  whose tests passed (tag `server-v<version>`, release.yml) and puts the one before back
+  if it does not answer.
+**Why:** the owner wants maOS of the highest quality before anything is removed from it.
+
 ## 2026-12-27 — The admin's lock lets the players through, and holds at a restart
 
 **Decided** (UI 0.9.124, Dock 0.7.12): over the lock screen, the admin's code pad has

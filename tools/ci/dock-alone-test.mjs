@@ -164,6 +164,33 @@ try {
   harness.stdin.write('restart\n');
   check(await until(() => page.evaluate((k) => !window.before && window.maosKey !== k && JSON.parse(window.MaOS.listControllers()).players.length === 0, old), 25000),
     'the shell started again: the page loads again, its calls answered');
+  // The Kubb falls asleep in the admin's game: whoever wakes it and leaves the game meets the lock.
+  const game = (state) => page.evaluate((s) => window.maosDockGame(JSON.stringify({ state: s, name: 'x' })), state);
+  const lock = () => page.isVisible('#lock');
+  await until(() => page.evaluate(() => !!window.maosDockGame && document.getElementById('boot').hidden));
+  await game('paused');
+  await page.evaluate(() => { window.maosScreenOff(); window.maosScreenOn(); });
+  await game('ended');
+  check(!(await lock()), "a player's game after a sleep: left without a lock");
+  await page.evaluate(() => { window.maos.setAdminCode('1234'); window.maos.switchProfile('admin'); });
+  await game('paused');
+  await page.evaluate(() => { window.maosScreenOff(); window.maosScreenOn(); });
+  check(!(await lock()), "the admin's game, awake again: it goes on");
+  await game('ended');
+  check(await lock(), 'once it is left: locked');
+  // Its network, asked each time: it says nothing when it comes back.
+  check(await page.evaluate(() => {
+    const was = window.MaOS.getWifiStatus;
+    let now = { connected: false, ssid: '', level: 0, wired: false };
+    window.MaOS.getWifiStatus = () => JSON.stringify(now);
+    const seen = [window.maos.wifiConnected()];
+    now = { connected: true, ssid: 'Maison', level: 3 };
+    seen.push(window.maos.wifiConnected());
+    now = { connected: false, ssid: '', level: 0, wired: true };
+    seen.push(window.maos.wifiConnected());
+    window.MaOS.getWifiStatus = was;
+    return seen.join();
+  }) === 'false,true,true', 'the Wi-Fi back, or a cable: seen at once');
   check(errors.length === 0, 'no error in the page' + errors.map((e) => '\n     ' + e).join(''));
 
   // The portable console's page: only what it can run; a notification's button; Manette.
@@ -199,6 +226,12 @@ try {
     return [ringed, window.pressed === 1, document.getElementById('toast').hidden, !!document.querySelector('#home .pad-focus')].join();
   });
   check(toast === 'true,true,true,true', "a notification's button: ringed, pressed, closed, the ring back (" + toast + ')');
+  // Home, from a page over another: all of them closed.
+  await hand.evaluate(() => { window.maos.openLibrary(); window.maos.openPage(document.getElementById('saves')); });
+  await hand.waitForTimeout(300);
+  await hand.evaluate(() => window.maosPad('home'));
+  await hand.waitForTimeout(600);
+  check(!(await hand.isVisible('#saves')) && !(await hand.isVisible('#library')), 'Home from the Sauvegardes: the home');
   const locked = () => hand.evaluate(() => !document.getElementById('sleep').hidden);
   await hand.evaluate(() => { window.maos.openRemote(); window.maosRemotePad('connected'); window.maosScreenOff(); window.maosScreenOn(); });
   check(!(await locked()) && await hand.isVisible('#remote'), 'Manette: the screen back on, still a controller');
@@ -218,6 +251,7 @@ try {
   if (pictures) await hand.screenshot({ path: join(pictures, 'lock-code.png') });
   await type('9999');
   check(await locked() && await hand.isVisible('.code-pad'), 'a wrong code: still locked');
+  check(await hand.evaluate(() => { const t = document.getElementById('toast'), r = t.getBoundingClientRect(); return !t.hidden && t.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), 'and it says so, over the lock');
   await type('1234');
   check(!(await locked()) && await who() === 'Admin', 'the right one: in');
   await hand.evaluate(() => { window.maos.openSettings('maintenance'); window.maosScreenOff(); window.maosScreenOn(); });

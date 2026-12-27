@@ -55,6 +55,7 @@
   function sleep(screenStays) {
     clearTimeout(idleTimer);
     clearTimeout(tapTimer);
+    if (M.isKeysOpen()) M.closeKeys();
     setTaps(0);
     lockEl.hidden = true;
     sleepEl.classList.remove('unlocking');
@@ -68,7 +69,7 @@
   // quiet: the screen is going off (power button, sleep): no buzz, no brightness change.
   function showLock(quiet) {
     var d = new Date();
-    $('lock-time').textContent = $('clock').textContent;
+    updateClock();
     $('lock-date').textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
     var p = M.currentProfile();
     $('lock-avatar').style.background = M.profileGradient(p);
@@ -101,8 +102,10 @@
     M.haptic(8);
     if (M.currentProfile().admin && M.hasAdminCode()) {
       setTimeout(function () {
-        M.askAdminUnlock(function () { reveal(0); }, function () { unlocking = false; lockNow(); },
-          function () { closeAll(); reveal(0); });
+        // Left alone: the lock again, then black.
+        idleTimer = setTimeout(function () { while (M.isUnlockPadOpen()) M.profilesBack(); }, 60000);
+        M.askAdminUnlock(function () { clearTimeout(idleTimer); reveal(0); }, function () { unlocking = false; lockNow(); },
+          function () { clearTimeout(idleTimer); closeAll(); reveal(0); });
       }, 300);
       return;
     }
@@ -187,6 +190,7 @@
       document.body.classList.add('pad-mode');         // the TV is played with the controller
       M.padSettle($('dockgame-menu').querySelector('.dockgame-btn'));
     }
+    if (g.state === 'ended' && lockLater) { lockLater = false; lockNow(false); }
     if (g.state === 'ended' && g.error) M.showToast('<span>' + M.esc(g.error) + '</span>');
     if (g.state === 'ended' && cloud) serverHas(cloud);
   };
@@ -201,7 +205,10 @@
   M.serverHas = serverHas;
 
   window.maosScreenOff = function () {
-    if (M.place === 'dock') { if (gameEl.hidden) sleep(true); return; }   // the Kubb sleeps: black; a game waits behind its menu
+    if (M.place === 'dock') {          // the Kubb sleeps: black; a game waits behind its menu, the admin's profile locked once it is left
+      if (gameEl.hidden) sleep(true); else lockLater = M.currentProfile().admin && M.hasAdminCode();
+      return;
+    }
     if (M.isRemoteOpen()) { lockLater = true; return; }   // a controller: back at once, locked when it is left
     lockNow(true);
   };
@@ -228,6 +235,8 @@
     }, min * 60000);
   }
   document.addEventListener('pointerdown', resetAutoSleep, true);
+  document.addEventListener('visibilitychange', resetAutoSleep);   // back from a game: its time does not count
+  M.used = resetAutoSleep;             // the controller (pad.js)
   M.onAutoSleepChange = resetAutoSleep;
   resetAutoSleep();
 
@@ -235,7 +244,7 @@
 
   function updateClock() {
     var d = new Date();
-    $('clock').textContent = M.hhmm(d);
+    $('clock').textContent = $('lock-time').textContent = M.hhmm(d);
   }
 
   var webBattery = null;

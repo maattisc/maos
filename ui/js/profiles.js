@@ -402,8 +402,8 @@
     setTimeout(function () { page.classList.remove('over-lock'); }, 280);
     then(u);
   }
-  M.isUnlockPadOpen = function () { return !page.hidden && page.classList.contains('over-lock'); };
-  M.isProfilesOpen = function () { return !page.hidden; };
+  M.isUnlockPadOpen = function () { return M.isOpen(page) && page.classList.contains('over-lock'); };
+  M.isProfilesOpen = function () { return M.isOpen(page); };
   M.profilesBack = function () {
     if (pad) { cancelPad(); return; }
     if (unlock) { M.sfx.back(); unlockPad(); return; }   // the players, over the lock: the code again

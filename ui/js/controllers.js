@@ -109,7 +109,7 @@
   };
 
   M.openControllers = function () { render(); M.openPage(page); };
-  M.isControllersOpen = function () { return !page.hidden; };
+  M.isControllersOpen = function () { return M.isOpen(page); };
   M.closeControllers = function () { M.closePage(page); };
   M.setupBackButton('controllers-back', M.closeControllers);
 })();

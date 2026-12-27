@@ -311,13 +311,13 @@
 
   var wifi = null;
   M.wifiStatus = function () {
-    if (!wifi) {
+    if (!wifi || M.place === 'dock') {                     // the Kubb says no event when its network comes or goes: asked each time
       try { wifi = JSON.parse(M.bridge.getWifiStatus()); } catch (e) { wifi = { connected: navigator.onLine, ssid: '' }; }
     }
     return wifi;
   };
   M.setWifiStatus = function (s) { wifi = s; };
-  M.wifiConnected = function () { return !!M.wifiStatus().connected; };
+  M.wifiConnected = function () { var s = M.wifiStatus(); return !!(s.connected || s.wired); };   // wired: the Kubb's cable
 
   // Apps that need the network: without Wi-Fi, say so and offer the settings.
   M.needsWifi = function () {
@@ -496,6 +496,7 @@
   // catch up with it, so closing a page while it still opens (a quick double
   // tap) always ends closed.
   function settle(page) { page.hidden = !page.isOpen; }
+  M.isOpen = function (page) { return !!page.isOpen; };    // one that is closing counts as closed
 
   M.openPage = function (page) {
     clearTimeout(page.closeTimer);
@@ -778,11 +779,17 @@
   // Uninstalling, from the Bibliothèque.
   M.uninstallApp = function (app) {
     if (app.system) return;
-    M.setInstalled(app.id, false);
+    var gone = true;
     // A downloaded game: its file goes too (the profiles' saves stay).
-    if ((app.download || app.library) && app.game && M.bridge && M.bridge.deleteGame) M.bridge.deleteGame(window.maosKey, app.game.rom);
+    if ((app.download || app.library) && app.game && M.bridge && M.bridge.deleteGame) gone = M.bridge.deleteGame(window.maosKey, app.game.rom) || !app.library;
     // A packaged app: its folder goes.
-    if (app.appPackage && M.bridge && M.bridge.deleteApp) M.bridge.deleteApp(window.maosKey, app.id);
+    if (app.appPackage && M.bridge && M.bridge.deleteApp) gone = M.bridge.deleteApp(window.maosKey, app.id);
+    if (gone === false) {
+      M.haptic(30);
+      M.showToast('<span>Impossible de supprimer <b>' + M.esc(app.name) + '</b></span>');
+      return;
+    }
+    M.setInstalled(app.id, false);
     // A library game or packaged app is its files: gone from the console, gone from the catalog.
     if (app.library) M.CATALOG = M.CATALOG.filter(function (a) { return a.id !== app.id; });
     M.renderShelf();

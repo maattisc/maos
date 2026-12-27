@@ -7,6 +7,8 @@
 #   The Dock's shell: VERSION in dock/maos-dock.py -> release "dock-v<version>",
 #   asset maos-dock-<version>.zip (dock/, and the list of the emulators), which
 #   the Kubb installs by itself (dock/updates.py).
+#   The server: VERSION in server/maos-server.py -> the tag "server-v<version>",
+#   which "maos-server update" takes.
 #   The Android shell: android/AndroidManifest.xml's versionName -> release
 #   "shell-v<version>", asset maos-shell-<version>.apk, signed with the maOS
 #   key (as build.ps1 -Publish). Needs two repository secrets, set once from
@@ -91,6 +93,26 @@ jobs:
           gh release create "dock-v$v" "$RUNNER_TEMP/maos-dock-$v.zip" --target "$SHA" --latest=false \
             --title "maOS Dock $v" --notes "The Dock's shell: Docks install it by themselves."
           sh .github/prune-releases.sh dock-v
+
+  server:
+    name: Server
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+      - name: Tag it, if it is a new version (its tests passed; servers take nothing else)
+        run: |
+          v=$(sed -n 's/^VERSION = \([0-9]*\).*/\1/p' server/maos-server.py)
+          [ -n "$v" ] || { echo "::error::no version in server/maos-server.py"; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/server-v$v" >/dev/null 2>&1; then
+            echo "server-v$v is already published."; exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/server-v$v" -f "sha=$SHA"
 
   shell:
     name: Android shell

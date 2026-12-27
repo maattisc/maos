@@ -66,15 +66,14 @@ class Wifi:
         on = [(n, s) for n, (s, _, used) in self.seen().items() if used]
         got = {"type": "status", "enabled": True, "connected": bool(on), "ssid": on[0][0] if on else "",
                "level": bars(on[0][1]) if on else 0}
+        if not on:
+            got["wired"] = any(r[:2] == ["ethernet", "connected"] for r in rows(nmcli("-t", "-f", "TYPE,STATE", "device")))
         return dict(got, connecting=self.joining) if self.joining else got
 
     def level(self):
         """For the status bar; a cable counts as the best signal."""
         now = self.status()
-        if now["connected"]:
-            return now["level"]
-        wired = any(r[:2] == ["ethernet", "connected"] for r in rows(nmcli("-t", "-f", "TYPE,STATE", "device")))
-        return 3 if wired else 0
+        return 3 if now.get("wired") else now["level"]
 
     def networks(self):
         found = sorted(self.seen().items(), key=lambda n: (not n[1][2], -n[1][0]))

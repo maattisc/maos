@@ -103,6 +103,15 @@ if [ "${1:-}" = update ]; then
   token="$(cat /etc/maos-server/github-token 2>/dev/null || true)"
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
+  # From main: the newest version whose tests passed, by its tag (server-v<version>).
+  have="$(sed -n 's/^VERSION = \([0-9]*\).*/\1/p' /opt/maos-server/maos-server.py)"
+  if [ "$REF" = main ]; then
+    latest="$(run latest)" || { echo "Cannot ask GitHub for the newest version."; exit 1; }
+    REF="${latest#* }"
+    if [ "${2:-}" != --force ] && [ "${latest%% *}" -le "${have:-0}" ]; then
+      echo "Up to date (version $have)."; exit 0
+    fi
+  fi
   # The repository's archive: its server/ folder, whatever files it holds.
   if ! curl -fsSL ${token:+-H "Authorization: Bearer $token"} -o "$tmp/repo.tgz" \
       "https://api.github.com/repos/$REPO/tarball/$REF" || ! tar -xzf "$tmp/repo.tgz" -C "$tmp"; then
@@ -111,17 +120,36 @@ if [ "${1:-}" = update ]; then
     exit 1
   fi
   srv="$(find "$tmp" -mindepth 2 -maxdepth 2 -type d -name server | head -n 1)"
-  have="$(sed -n 's/^VERSION = \([0-9]*\).*/\1/p' /opt/maos-server/maos-server.py)"
   new="$(sed -n 's/^VERSION = \([0-9]*\).*/\1/p' "$srv/maos-server.py" 2>/dev/null)"
   [ -n "$new" ] || { echo "The downloaded file is not the maOS server."; exit 1; }
   if [ "${2:-}" != --force ] && [ "$new" -le "${have:-0}" ]; then
     echo "Up to date (version $have)."; exit 0
   fi
   echo "Version ${have:-?} -> $new"
-  sh "$srv/install.sh" || exit 1
-  sleep 1                                  # the restarted service starts listening
-  /usr/local/bin/maos-server check
-  exit $?
+  # The one before, whole: back if the new one does not answer.
+  unit=/etc/systemd/system/maos-server.service
+  rm -rf /opt/maos-server-before
+  cp -a /opt/maos-server /opt/maos-server-before && cp "$unit" "$tmp/unit" || { echo "No room to keep the version in use: nothing changed."; exit 1; }
+  running() { curl -fsS -m 3 http://127.0.0.1:8788/api/version 2>/dev/null | sed -n 's/.*"version": *\([0-9]*\).*/\1/p'; }
+  tries=0
+  if sh "$srv/install.sh"; then
+    while [ "$tries" -lt 20 ]; do
+      if [ "$(running)" = "$new" ]; then
+        echo "Version $new answers."
+        /usr/local/bin/maos-server check || true   # what it says is about the whole server, not this update
+        exit 0
+      fi
+      tries=$((tries + 1)); sleep 1
+    done
+  fi
+  echo "Version $new does not start: back to version ${have:-?}."
+  rm -rf /opt/maos-server-failed
+  mv /opt/maos-server /opt/maos-server-failed
+  mv /opt/maos-server-before /opt/maos-server
+  cp "$tmp/unit" "$unit"
+  systemctl daemon-reload
+  systemctl restart maos-server
+  exit 1
 fi
 if [ "${1:-}" = logs ]; then
   shift

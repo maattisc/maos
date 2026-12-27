@@ -5,7 +5,7 @@
 // against (server/tests/codes.tsv); zips and packs read back by Python's own
 // zipfile and the server's rules, and a zip made by Python read here.
 
-import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { codeText, normalizeCode, makeCode, codeHash, codeMatches } from '../../server/admin/js/codes.js';
 import { makeZip, readZip, crc32 } from '../../server/admin/js/zip.js';
 import { makePack, readPackage } from '../../server/admin/js/mpack.js';
+import { removeSteps } from '../../server/admin/js/install.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 let failed = 0, checked = 0;
@@ -80,6 +81,24 @@ check(!JSON.parse(new TextDecoder().decode(await readZip(plain.bytes).get('pack.
 let wrong = false;
 try { await makePack({ id: 'jeux', name: 'Jeux', files: [{ name: 'tetris.mgame', bytes: game }], code: 'Z3RO' }); } catch (e) { wrong = true; }
 check(wrong, 'a wrong code refused');
+
+// "Retirer maOS", its games and saves kept: not removed unless they are copied (its own commands, run by sh).
+for (const room of [true, false]) {
+  const phone = mkdtempSync(join(tmpdir(), 'maos-phone-')), ran = [];
+  mkdirSync(join(phone, 'files/saves'), { recursive: true });
+  writeFileSync(join(phone, 'files/saves/x.srm'), 'save');
+  if (!room) writeFileSync(join(phone, 'aside'), 'not a folder: nothing can be copied there');
+  const sh = async (c) => {
+    ran.push(c);
+    if (c.includes('pm uninstall com.maos')) return 'Success';
+    if (!c.includes('mkdir')) return '';
+    return execFileSync('sh', ['-c', c.replaceAll('/sdcard/Android/data/com.maos.launcher/files', phone + '/files').replaceAll('/sdcard/maOS', phone + '/aside') + ' 2>/dev/null'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  };
+  let refused = false;
+  try { await removeSteps({ sh }, true).at(-1)[1](); } catch { refused = true; }
+  const gone = ran.some((c) => c.includes('pm uninstall com.maos'));
+  check(room ? gone && !refused && readFileSync(join(phone, 'aside/saves/x.srm'), 'utf8') === 'save' : refused && !gone, 'removed with its saves kept, room: ' + room);
+}
 
 console.log(`${checked} checks, ${failed} failure(s)`);
 process.exit(failed ? 1 : 0);
