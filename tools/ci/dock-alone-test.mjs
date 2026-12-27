@@ -65,6 +65,25 @@ try {
   check(await until(() => page.evaluate(() => JSON.parse(window.MaOS.listGames()).length === 1)), 'and installed');
   await page.reload();
   await until(() => page.evaluate(() => !!window.maos.appById('essai')));
+  // Turned off in the Bibliothèque: still on the console, not on the home, even after a restart.
+  const onHome = () => page.evaluate(() => !!document.querySelector('#home [data-id="essai"]'));
+  const press = async () => {
+    await page.evaluate(() => window.maos.openLibrary());
+    await page.click('[data-select="essai"]');
+    await page.click('[data-off="essai"]');
+  };
+  const before = await onHome();
+  await press();
+  check(before && !(await onHome()) && (await page.textContent('[data-off="essai"]')) === 'Activer', 'a game turned off is not on the home');
+  await page.waitForTimeout(500);
+  await shot('off');
+  await page.reload();
+  await until(() => page.evaluate(() => !!window.maos.appById('essai')));
+  check(!(await onHome()) && await page.evaluate(() => window.maos.isInstalled('essai')), 'nor at the next start; it is still installed');
+  await press();
+  check(await onHome(), 'turned on again: on the home');
+  await page.reload();
+  await until(() => page.evaluate(() => !!window.maos.appById('essai')));
   await page.evaluate(() => { window.states = []; const f = window.maosDockGame; window.maosDockGame = (j) => { window.states.push(JSON.parse(j)); f(j); }; });
   await page.evaluate(() => window.maos.openSettings('storage'));
   check(await until(async () => /Cette console.*Jeux : .*libres sur.*Serveur.*Jeux : .*libres sur/.test(await page.textContent('#settings-content'))), 'the space taken and left, here and on the server');
