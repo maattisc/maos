@@ -9,6 +9,7 @@ import importlib.util
 import os
 import pathlib
 import queue
+import shutil
 import sys
 import tempfile
 import types
@@ -149,6 +150,25 @@ class GameCube(Scenes, unittest.TestCase):
                 elif line == "RELEASE " + name:
                     self.held.discard(n)
         return set(self.held)
+
+
+class WiiRemote(unittest.TestCase):
+    """A game said to be for the Wii Remote: a Remote and its Nunchuk in every seat, no GameCube pad."""
+
+    def test_it(self):
+        home = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home)
+        (home / "info").mkdir()
+        (home / "info/avatar.json").write_text('{"controller": "wiimote"}')
+        g = dolphin.Dolphin(None, types.SimpleNamespace(home=home), "avatar.rvz", "p-lola", "Avatar")
+        g.user = home
+        self.assertEqual(g.setup(), [0] * 4)
+        self.assertEqual((home / "Config/WiimoteNew.ini").read_text().count("Extension = Nunchuk"), 4)
+        self.assertEqual(set(g.buttons.values()), set(dolphin.BUTTONS.values()))       # all the pipe has
+        g = dolphin.Dolphin(None, types.SimpleNamespace(home=home), "other.rvz", "p-lola", "Other")
+        g.user = home
+        self.assertEqual(g.setup(), [6] * 4)
+        self.assertNotIn("Source = 1", (home / "Config/WiimoteNew.ini").read_text())
 
 
 class Retro(Scenes, unittest.TestCase):

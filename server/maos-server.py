@@ -112,7 +112,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 33                       # maos-server update and the web page compare it with GitHub's
+VERSION = 34                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -651,6 +651,8 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
         thumbs = [re.sub(r'[&*/:`<>?\\|"]', "_", db_title) + ".png"]      # libretro-thumbnails' rule for names
         if "(Europe, Australia)" in db_title:                    # its pictures are often under the older name
             thumbs.append(thumbs[0].replace("(Europe, Australia)", "(Europe)"))
+        if " (Rev " in db_title:                                  # one picture for all of its revisions
+            thumbs.append(re.sub(r" \(Rev [^)]*\)", "", thumbs[0]))
         for entry, folder, what in (("cover.png", "Named_Boxarts", "box art"), ("title.png", "Named_Titles", "title screen"),
                                     ("snap.png", "Named_Snaps", "screenshot")):
             if entry in pictures:

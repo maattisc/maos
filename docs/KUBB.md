@@ -104,8 +104,9 @@ the Kubb is offered it: the portable console is too slow for it.
   time the game writes on it. For a Wii game, its files in the Wii's memory
   (`Wii/<kind>/<number>/<file>` in the zip). A shell stopped mid-game finds it at its next start.
 - **The controllers**: one named pipe each, up to four, as GameCube controllers.
-  So a Wii game must take those (Mario Kart Wii does): the Wii Remote is not
-  played yet.
+  A Wii game that does not take those, added with `--controller wiimote`, has a Wii
+  Remote and its Nunchuk imitated: right stick to point, left stick the Nunchuk's, Cross A,
+  R2 B, L1 C, L2 Z, Square 1, Triangle 2, Circle and R1 to swing, Options + and Share −.
 - **The pause menu**: Dolphin is stopped where it is and its window put away
   (`dock/xwindow.py`). No save states: the game's own saves only.
 
