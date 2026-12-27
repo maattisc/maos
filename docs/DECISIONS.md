@@ -4,6 +4,16 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — The Wii, on the Kubb, with GameCube controllers first
+
+**Decided** (UI 0.9.122, Dock 0.7.8): a Wii disc is sent, installed, played and saved
+as a GameCube one is, by the same Dolphin. Its save is the game's files in the Wii's
+memory, in the same zip. The controllers are the GameCube's, which some Wii games take
+(Mario Kart Wii), with the buttons of Double Dash; the Wii Remote comes with the first
+game that needs it.
+**Why:** asked by the owner. Said by step 8 of the plan to begin with the Classic
+Controller: the GameCube's was there already, and has the same games' buttons.
+
 ## 2026-12-27 — A Wi-Fi known is joined again without its password
 
 **Decided** (UI 0.9.121, Dock 0.7.7): after "Déconnecter", the Kubb joins a network it

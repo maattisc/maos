@@ -835,7 +835,12 @@ class LibraryTest(ServerCase):
         self.assertEqual((info["platform"], info["rom"], info["name"]), ("gc", "test.rvz", "The Test"))
         with open(os.path.join(cache, "redump - Nintendo - GameCube.dat")) as f:
             self.assertEqual(m.disc_title(f.read(), "GTSE"), "Test, The (USA)")
-        self.assertEqual(m.disc_id(disc, ".iso"), "GTST")
+        self.assertEqual(m.disc_id(disc, ".iso"), ("gc", "GTST"))
+        wii = (b"RTSP01" + b"\0" * 18 + b"\x5d\x1c\x9e\xa3").ljust(300, b"\0")
+        with open(os.path.join(cache, "redump - Nintendo - Wii.dat"), "w") as f:
+            f.write('game (\n\tname "Test Wii (Europe)"\n\tserial "RVL-RTSP-EUR"\n)\n')
+        _, _, info = m.wrap_rom(wii, "wii.iso", log=lambda x: None)
+        self.assertEqual((info["platform"], info["rom"], info["name"]), ("wii", "wii.iso", "Test Wii"))
         for bad in (b"RVZ\x01" + os.urandom(300), b"", os.urandom(300)):
             with self.assertRaises(ValueError):
                 m.wrap_rom(bad, "test.rvz", log=lambda x: None)

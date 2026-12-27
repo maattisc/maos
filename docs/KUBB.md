@@ -47,7 +47,7 @@ sudo reboot
 `tools/dock/install-dock.sh` installs and sets up everything (it says what at
 its top): the packages, the login on the TV by itself and the kiosk on it,
 maOS's shell (`maos-dock`), Bluetooth with an address that changes. It can run
-again (after a `git pull`): what the console has stays. GameCube games need
+again (after a `git pull`): what the console has stays. GameCube and Wii games need
 Dolphin: `sudo apt install dolphin-emu`.
 
 After the restart, the TV (plugged in by HDMI) shows maOS. To link it to the
@@ -87,9 +87,9 @@ must be the default). Another resolution than 1920×1080: in `~/dock/mode` (e.g.
   written is put aside in `~/.local/share/maos-dock/kept`, never erased. One
   that cannot be read is not "no save": the game does not start.
 
-## GameCube
+## GameCube and Wii
 
-A GameCube game (`.rvz`, `.iso`) is played in Dolphin, by `dock/dolphin.py`. Only
+A GameCube or Wii game (`.rvz`, `.iso`) is played in Dolphin, by `dock/dolphin.py`. Only
 the Kubb is offered it: the portable console is too slow for it.
 
 - **Where it is**: on the Kubb's own disk only, sent there from the computer:
@@ -101,8 +101,11 @@ the Kubb is offered it: the portable console is too slow for it.
   when the game asks.
 - **The save**: the profile's memory card, as `<game>.srm`: a zip of its `.gci`
   files. In Dolphin only for the time of the game; saved within seconds of each
-  time the game writes on it. A shell stopped mid-game finds it at its next start.
-- **The controllers**: one named pipe each, up to four.
+  time the game writes on it. For a Wii game, its files in the Wii's memory
+  (`Wii/<kind>/<number>/<file>` in the zip). A shell stopped mid-game finds it at its next start.
+- **The controllers**: one named pipe each, up to four, as GameCube controllers.
+  So a Wii game must take those (Mario Kart Wii does): the Wii Remote is not
+  played yet.
 - **The pause menu**: Dolphin is stopped where it is and its window put away
   (`dock/xwindow.py`). No save states: the game's own saves only.
 

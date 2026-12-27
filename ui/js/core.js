@@ -560,6 +560,7 @@
     sms: { name: 'Master System', core: 'genesis_plus_gx', colors: ['#ff8a8a', '#d93a4a'] },
     gg: { name: 'Game Gear', core: 'genesis_plus_gx', colors: ['#7fd3a8', '#2e9e6e'] },
     nds: { name: 'Nintendo DS', core: 'melondsds', colors: ['#b8c2d4', '#6c7a94'] },
+    wii: { name: 'Wii', core: 'dolphin', dock: true, colors: ['#8fd3f0', '#3a9cc8'] },            // the platform in a package
     // dock: the Kubb plays it (dock/dolphin.py), the portable console is too slow for it.
     gc: { name: 'GameCube', core: 'dolphin', dock: true, colors: ['#8f86e0', '#5a4fb5'] },
     rvz: { name: 'GameCube', core: 'dolphin', dock: true, colors: ['#8f86e0', '#5a4fb5'] },
@@ -653,6 +654,7 @@
       // A game added as a package (.mgame, docs/PACKAGES.md) brings its
       // own info and images; the console's config can still rename it.
       var pkg = f.info && typeof f.info === 'object' ? f.info : {};
+      if (p.dock && pkg.platform === 'wii') p = PLATFORMS.wii;          // a disc file says nothing of its console
       var info = names[base] || {};
       var id = taken[slug(base)] ? 'rom-' + slug(base) : slug(base);
       var shots = (f.images || []).filter(function (k) { return k === 'title' || k === 'snap'; })

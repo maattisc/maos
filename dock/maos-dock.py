@@ -41,7 +41,7 @@ import saves
 import updates
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.7"          # this shell, shown next to the interface's version
+VERSION = "0.7.8"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
@@ -237,7 +237,7 @@ class Dock:
             if self.game and not self.game.done:
                 return "ok"                      # one game at a time: that one goes on
             name = name or rom.rsplit(".", 1)[0]
-            if core == "dolphin":                # a GameCube disc
+            if core == "dolphin":                # a GameCube or Wii disc
                 self.game = dolphin.Dolphin(self, self.local, rom, profile, name)
             else:
                 self.game = Game(self, self.local, core, rom, profile, name)

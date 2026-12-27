@@ -506,14 +506,16 @@ DISC_REGIONS = {"E": "USA", "J": "Japan", "P": "Europe", "F": "France", "D": "Ge
 
 
 def disc_id(head, ext):
-    """A GameCube disc's own number ("GM4P"), from the start of its file; None: not one."""
+    """A disc's console and own number (("gc", "GM4P")), from the start of its file; None: not one."""
     if ext == ".rvz":
         if head[:4] != b"RVZ\x01":
             return None
         head = head[0x58:]                               # the disc's first 128 bytes, kept as they are
-    if head[0x1C:0x20] != b"\xc2\x33\x9f\x3d" or not re.match(rb"[A-Z0-9]{4}", head[:4]):
+    console = ("gc" if head[0x1C:0x20] == b"\xc2\x33\x9f\x3d" else
+               "wii" if head[0x18:0x1C] == b"\x5d\x1c\x9e\xa3" else None)
+    if not console or not re.match(rb"[A-Z0-9]{4}", head[:4]):
         return None
-    return head[:4].decode("ascii")
+    return console, head[:4].decode("ascii")
 
 
 def disc_title(text, number):
@@ -591,7 +593,10 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
 
     disc = disc_id(head, ext) if platform == "gc" else None
     if platform == "gc" and not disc:
-        raise ValueError("%s: not a GameCube disc" % filename)
+        raise ValueError("%s: not a GameCube or Wii disc" % filename)
+    if disc:
+        platform, disc = disc
+        system = "Nintendo - Wii" if platform == "wii" else system
     crcs = [] if disc else [crc32_of(src)]
     if ext == ".nes" and size > 16 and head[:3] == b"NES":       # the 16-byte header the database may leave out
         crcs.append(crc32_of(src, 16))
@@ -621,7 +626,7 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
         return v
 
     info = {"format": 1, "id": pid, "name": None, "platform": platform, "rom": pid + ext}
-    if db_title and not disc:                                    # these lists have no GameCube
+    if db_title and not disc:                                    # these lists have no discs
         year, users = info_field("releaseyear", "releaseyear"), info_field("maxusers", "users")
         if year:
             info["year"] = year
