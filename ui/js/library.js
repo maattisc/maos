@@ -488,8 +488,9 @@
   }
 
   // A floppy disk: the saves.
-  var SAVES_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">' +
-    '<path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>';
+  var SAVES_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd">' +
+    '<path d="M5.5 3h10.6a2 2 0 0 1 1.4.6l2.9 2.9a2 2 0 0 1 .6 1.4v10.6a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-13A2.5 2.5 0 0 1 5.5 3z' +
+    'M8 5.5v3a1 1 0 0 0 1 1h5.5a1 1 0 0 0 1-1v-3zM12 12.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>';
 
   var REMOVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
     '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5"/></svg>';
