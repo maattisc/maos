@@ -133,13 +133,12 @@ async function screens(label, device, first) {
   await step(p, label + ', server: a save', () => p.click('.row:has-text("Zelda")'));
   if (await p.locator('text=Garder').count() !== 2) { failed++; console.log('FAIL ' + label + ', the two versions to choose from'); }
   await step(p, label + ', server: Jeux', tab(4));
-  await step(p, label + ', server: a pack', () => p.click('.row:has-text("Noël")'));
   await step(p, label + ', server: Réglages', tab(5));
   await step(p, label + ', server: État again', tab(1));
   await step(p, label + ', server: reload', () => p.reload());
   // What an older version kept, in another shape: every tab opens all the same.
   await p.evaluate(() => localStorage.setItem('maos-admin-screens', JSON.stringify(Object.fromEntries(
-    Object.keys(JSON.parse(localStorage.getItem('maos-admin-screens'))).map((k) => [k, k === 'library' ? [{ items: [] }, []] : {}])))));
+    Object.keys(JSON.parse(localStorage.getItem('maos-admin-screens'))).map((k) => [k, k === 'library' ? [{ items: [] }] : {}])))));
   await p.reload();
   for (const [n, sign] of [[4, '#add'], [2, '#add-console'], [3, '.row:has-text("Léa")'], [5, '#logout'], [1, '#again']]) {
     await tab(n)();
@@ -164,7 +163,6 @@ async function screens(label, device, first) {
   await step(q, label + ', cable: open', () => q.goto('http://127.0.0.1:' + CABLE_PORT + '/admin/'));
   await step(q, label + ', cable: Connecter', () => q.click('#plug'));
   await step(q, label + ', cable: Actualiser', () => q.click('#again'));
-  await step(q, label + ', cable: Créer un pack', () => q.click('#pack'));
   await c2.close();
 }
 try {

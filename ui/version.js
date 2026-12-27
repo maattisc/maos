@@ -1,2 +1,2 @@
-﻿// Version of the maOS UI. Written by release.ps1, do not edit by hand.
-window.MAOS_VERSION = '0.9.125';
+﻿// Version of the maOS UI. The same as version.json (the CI checks it).
+window.MAOS_VERSION = '0.9.126';

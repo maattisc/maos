@@ -37,7 +37,7 @@ import java.util.zip.ZipInputStream;
  * and without anything of it online. That address is its own origin, apart
  * from maOS's page (file://): the app cannot reach maOS's key.
  *
- * A package copied into maOS's apps folder (files/apps, by cable, a pack or
+ * A package copied into maOS's apps folder (files/apps, by cable or from
  * the family's server) is opened the next time maOS lists its apps: it
  * becomes the folder apps/<id>/ (the same files), then the package file is
  * deleted. A newer package of the same app replaces it whole.
@@ -65,7 +65,6 @@ final class AppPackages {
     /** Every packaged app, as JSON: [{...app.json, "files": ["icon.png", ...]}].
      *  Packages waiting are opened first. */
     static synchronized String list() {
-        Packs.unpackAll();                 // a pack's apps first
         unpackAll();
         JSONArray out = new JSONArray();
         File[] dirs = dir().listFiles();

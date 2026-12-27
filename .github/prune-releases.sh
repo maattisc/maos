@@ -1,7 +1,7 @@
 #!/bin/sh
 # prune-releases.sh <prefix>: keeps the 5 newest releases whose tag is
 # <prefix>X.Y.Z (v or shell-v) and deletes the older ones; their git tags
-# stay. As tools/prune-releases.ps1, for .github/workflows/release.yml.
+# stay. Run by .github/workflows/release.yml.
 set -eu
 prefix="$1"
 keep="${KEEP:-5}"

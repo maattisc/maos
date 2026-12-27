@@ -12,11 +12,6 @@
           "sha256": "93f862e888beac8a56ce220d90e9f90b07d8551e505a4720dc565743747c7416",
           "size": 454973
         },
-        "armeabi-v7a": {
-          "file": "armeabi-v7a-fceumm_libretro_android.so.zip",
-          "sha256": "ce13c8870bb247d26491a111a02c7f2db442b4e1adebf83fd5b40280456c6724",
-          "size": 355009
-        },
         "x86_64-linux": {
           "file": "x86_64-linux-fceumm_libretro.so.zip",
           "sha256": "d5726a7c1afbce8739f48e3f997e2dc94a9c06d964c3d1e3930ff43b2d501a82",
@@ -33,11 +28,6 @@
           "file": "arm64-v8a-gambatte_libretro_android.so.zip",
           "sha256": "5048d0fc43a07b31a04a97e6edaedd143ed013faee1c951fd5f5cdcf55d77239",
           "size": 444863
-        },
-        "armeabi-v7a": {
-          "file": "armeabi-v7a-gambatte_libretro_android.so.zip",
-          "sha256": "01da4a4e699538a1f9d37ff21a8e8085cc55f7f5eea12abef3e078af55c35faf",
-          "size": 377285
         },
         "x86_64-linux": {
           "file": "x86_64-linux-gambatte_libretro.so.zip",
@@ -56,11 +46,6 @@
           "sha256": "a3aec679a6a5c762d25a8a87e7fc9b8e6368605ecfe51952f10442f178bc0a74",
           "size": 419523
         },
-        "armeabi-v7a": {
-          "file": "armeabi-v7a-mgba_libretro_android.so.zip",
-          "sha256": "6934c5a9f358da2914d6f2d156bcab18c23f77691f6e20bdde1fad029a831089",
-          "size": 383126
-        },
         "x86_64-linux": {
           "file": "x86_64-linux-mgba_libretro.so.zip",
           "sha256": "a17e88585754966e434f0182ca8b74116a894aa28f7fddfbe0041d34de0eda69",
@@ -77,11 +62,6 @@
           "file": "arm64-v8a-snes9x_libretro_android.so.zip",
           "sha256": "55458e0da77e0356cecccdc4337af14f2ddee987badc75f30440af01a071dab7",
           "size": 915926
-        },
-        "armeabi-v7a": {
-          "file": "armeabi-v7a-snes9x_libretro_android.so.zip",
-          "sha256": "a011ecfaa752e1e480363988b253d20c6931b367c87d047beac3f2d088e69506",
-          "size": 843492
         },
         "x86_64-linux": {
           "file": "x86_64-linux-snes9x_libretro.so.zip",
@@ -100,11 +80,6 @@
           "sha256": "a58e11fa7cc16a6021f340c142961cffae82d685a9ec15e8b275a26aebee6437",
           "size": 1134059
         },
-        "armeabi-v7a": {
-          "file": "armeabi-v7a-genesis_plus_gx_libretro_android.so.zip",
-          "sha256": "a84e5ed2dd8e39e1dff5140e3de70cba71e6c0dd8d2c8944bbc798e82c0a114c",
-          "size": 1078117
-        },
         "x86_64-linux": {
           "file": "x86_64-linux-genesis_plus_gx_libretro.so.zip",
           "sha256": "836f2d5588031dec2c40184c34ebabdd01435f949a3463426db0378b57024d68",
@@ -122,11 +97,6 @@
           "sha256": "6510c9dd2376608951e868d8e91572a1b145293913fcdb7af6c4bc14f7a42b13",
           "size": 2003724
         },
-        "armeabi-v7a": {
-          "file": "armeabi-v7a-melondsds_libretro_android.so.zip",
-          "sha256": "f86177a73f102e6b958f3357b9474e02d0c1d56fe8c217249874f02878811b34",
-          "size": 1689542
-        },
         "x86_64-linux": {
           "file": "x86_64-linux-melondsds_libretro.so.zip",
           "sha256": "456a2308221a8c36d1c901e6bdfc175dce72ad30d6a53c0fc02a7fe0fc0622f3",
@@ -143,11 +113,6 @@
           "file": "arm64-v8a-mupen64plus_next_gles3_libretro_android.so.zip",
           "sha256": "e0956eed0559e194bfca4267413ceb3076565f4ee6afa85dd44457143f1ae7d5",
           "size": 2201469
-        },
-        "armeabi-v7a": {
-          "file": "armeabi-v7a-mupen64plus_next_gles3_libretro_android.so.zip",
-          "sha256": "b0b3460e3a97952b20c37b697949f92141ef71cfa6a4578e3fb3ac2ae69e5773",
-          "size": 2307715
         },
         "x86_64-linux": {
           "file": "x86_64-linux-mupen64plus_next_libretro.so.zip",

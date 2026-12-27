@@ -15,8 +15,8 @@ import java.io.OutputStream;
 
 /**
  * What maOS can do as the device owner (kiosk mode), with no root: install
- * an app without asking (RetroArch, maOS's own updates), turn the screen off,
- * restart the phone.
+ * an app without asking (maOS's own updates), turn the screen off, restart
+ * the phone.
  */
 final class Owner {
 
@@ -62,8 +62,8 @@ final class Owner {
     }
 
     /**
-     * What the installer grants over USB, given by maOS itself as the device
-     * owner (set up by Android's QR code, no computer): its own permissions
+     * What the installer grants over USB, kept by maOS itself as the device
+     * owner: its own permissions
      * (games in /sdcard/maOS, Wi-Fi names need location) and location on.
      * Safe to call at every start.
      */
@@ -71,7 +71,7 @@ final class Owner {
         if (!is(ctx)) return;
         DevicePolicyManager dpm = dpm(ctx);
         ComponentName admin = admin(ctx);
-        // Any permission maOS (or RetroArch) asks for is granted at once,
+        // Any permission maOS asks for is granted at once,
         // without a question: MainActivity asks for the missing ones.
         try {
             dpm.setPermissionPolicy(admin, DevicePolicyManager.PERMISSION_POLICY_AUTO_GRANT);

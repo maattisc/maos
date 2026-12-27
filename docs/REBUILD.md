@@ -11,7 +11,6 @@ how to check it worked. The detailed, tested commands are in
 | Folder / file                       | Why it matters |
 |-------------------------------------|----------------|
 | `android/keystore/maos.jks` + `password.txt` | Signing key: every maOS shell must be signed with it. Lost = uninstall maOS (and its data) to install a new one. |
-| `android/keystore/github-token.txt` | Read-only GitHub key: the repository is private, the console needs it to download updates. |
 | `root/crdroid/`                     | crDroid zip, OrangeFox recovery, firmware (checksums in docs/CRDROID.md). |
 | `root/magisk/`                      | Magisk APK, crDroid's stock and Magisk-patched boot images. |
 | `root/splash/`                      | The phone's original splash partition (`splash-stock.img`) and the maOS one. |
@@ -26,8 +25,7 @@ plugged in to keep the saves).
 ## 1. PC tools
 
 See README > Requirements: JDK 17+, Android SDK (platform 34, build-tools
-34.0.0, cmdline-tools), platform-tools (`adb`, `fastboot`), GitHub CLI (`gh`,
-logged in). Libraries: `tools/fetch-libs.ps1` (build.ps1 runs it if needed).
+34.0.0, cmdline-tools), platform-tools (`adb`, `fastboot`). Libraries: `tools/fetch-libs.ps1` (build.ps1 runs it if needed).
 
 ## 2. Unlock the bootloader
 
@@ -50,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Install -Kiosk
 ```
 
 Builds the shell, installs it, makes it the home screen and the device owner
-(kiosk lock), grants its settings rights, sends the GitHub key. Check: maOS
+(kiosk lock), grants its settings rights. Check: maOS
 starts, the phone cannot leave it, Paramètres > Système shows no update error.
 
 ## 5. Root
@@ -78,15 +76,9 @@ landscape.
 
 ## 7. Games
 
-Free games: the Bibliothèque. Your own games:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools/push.ps1
-```
-
-copies `roms/` and `art/` into maOS's folder on the console (or copy them by
-hand, phone plugged in, to `Android/data/com.maos.launcher/files/roms` and
-`art`). The emulators (libretro cores) download themselves the first time a
+Link the console to the family's server (Paramètres › Serveur › Scanner): its
+games are in the Bibliothèque. Without it, by cable: maOS Admin
+(https://maattisc.github.io/maos/admin/), "Envoyer sur la console". The emulators (libretro cores) download themselves the first time a
 game of that console starts. Check: a game starts from the home, the pause
 menu saves and resumes.
 

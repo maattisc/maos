@@ -43,6 +43,58 @@ class Games {
         return home != null ? home : maosDir();
     }
 
+    // ---------------------------------------------------------------- Games ----
+
+    private static final String[] GAME_EXTENSIONS = { ".nes", ".gb", ".gbc", ".gba", ".sfc", ".smc", ".md", ".bin", ".gen", ".sms", ".gg", ".nds", ".rvz", ".iso" };
+
+    private static File romsDir() {
+        return new File(gamesDir(), "roms");
+    }
+
+    /** The old shared folder (/sdcard/maOS/roms), still read. */
+    private static File oldRomsDir() {
+        return new File(maosDir(), "roms");
+    }
+
+    static boolean isGameFile(String file) {
+        if (!safeName(file)) return false;
+        String f = file.toLowerCase();
+        for (String ext : GAME_EXTENSIONS) if (f.endsWith(ext)) return true;
+        return false;
+    }
+
+    /** Every game file on the console, as JSON: [{"file": "zelda.nes", "size": bytes,
+     *  "info": {...}, "images": ["cover", "title", "snap"]}] (info and images
+     *  from its game package, see GamePackages). Packages waiting are opened first. */
+    String list() {
+        GamePackages.unpackAll();
+        JSONArray out = new JSONArray();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (File dir : new File[] { romsDir(), oldRomsDir() }) {
+            File[] files = dir.listFiles();
+            if (files == null) continue;
+            for (File f : files) {
+                if (!f.isFile() || !isGameFile(f.getName()) || !seen.add(f.getName())) continue;
+                try {
+                    JSONObject entry = new JSONObject().put("file", f.getName()).put("size", f.length());
+                    GamePackages.describe(entry, f.getName().substring(0, f.getName().lastIndexOf('.')));
+                    out.put(entry);
+                } catch (Exception ignored) { /* skip it */ }
+            }
+        }
+        return out.toString();
+    }
+
+    /** Remove a game, with the pictures and info its package brought (its
+     *  saves stay, in each profile's folder). */
+    boolean delete(String file) {
+        if (!isGameFile(file)) return false;
+        boolean a = new File(romsDir(), file).delete();
+        boolean b = new File(oldRomsDir(), file).delete();
+        GamePackages.forget(file.substring(0, file.lastIndexOf('.')));
+        return a || b;
+    }
+
     static boolean safeName(String s) {
         return s != null && s.matches("[A-Za-z0-9_.()\\[\\] -]+") && !s.contains("..") && !s.startsWith(".");   // not ".", not hidden
     }

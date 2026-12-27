@@ -186,64 +186,79 @@ class FamilyTest(ServerCase):
         self.assertEqual(self.owner("DELETE", "members/" + a["id"])[0], 200)
         self.assertEqual(self.owner("DELETE", "members/" + a["id"])[0], 404)
 
-    def test_avatars_in_the_vault(self):
+    def test_photos(self):
         a = self.member()
         self.assertEqual(self.owner("PUT", "avatars/" + a["id"], b"<svg/>")[0], 400)     # not a picture
         self.assertEqual(self.owner("PUT", "avatars/" + a["id"], PNG)[0], 200)
         self.assertEqual(self.owner("PUT", "avatars/" + a["id"], JPEG)[0], 200)        # replaces it
         self.assertEqual(sorted(os.listdir(os.path.join(self.data, "avatars"))), [a["id"] + ".jpg"])
-        self.assertEqual(self.owner("POST", "members/" + a["id"], {"avatar": "missing"})[0], 400)
-        self.assertEqual(self.owner("POST", "members/" + a["id"], {"avatar": a["id"]})[0], 200)
+        self.assertEqual(self.owner("PUT", "avatars/hero", PNG)[0], 404)                # a member's only
+        self.assertEqual(self.owner("PUT", "avatars/../x", PNG)[0], 404)
         status, headers, body = self.owner("GET", "avatars/" + a["id"], change=False)
         self.assertEqual((status, headers["Content-Type"], body), (200, "image/jpeg", JPEG))
+        fam = json.loads(self.owner("GET", "members", change=False)[2])
+        self.assertEqual((fam["members"][0]["avatar"], [x["id"] for x in fam["avatars"]]), (a["id"], [a["id"]]))
         self.assertEqual(self.owner("DELETE", "avatars/" + a["id"])[0], 200)
+        self.assertEqual(self.owner("DELETE", "avatars/" + a["id"])[0], 404)
         fam = json.loads(self.owner("GET", "members", change=False)[2])
-        self.assertIsNone(fam["members"][0]["avatar"])                                  # worn no more
-        self.assertEqual(self.owner("PUT", "avatars/../x", PNG)[0], 404)
-
-    def test_unlocks(self):
-        a = self.member()
-        u = {"member": a["id"], "kind": "avatar", "item": "hero"}
-        self.assertEqual(self.owner("POST", "unlocks", dict(u, member="m-nobody"))[0], 404)
-        self.assertEqual(self.owner("POST", "unlocks", dict(u, kind="Bad Kind"))[0], 400)
-        status, _, body = self.owner("POST", "unlocks", u)
-        self.assertEqual((status, json.loads(body)["from"]), (200, "admin"))
-        self.owner("POST", "unlocks", u)                                                # once only
-        fam = json.loads(self.owner("GET", "members", change=False)[2])
-        self.assertEqual(len(fam["unlocks"]), 1)
-        self.assertEqual(self.owner("POST", "unlocks/remove", u)[0], 200)
-        self.assertEqual(self.owner("POST", "unlocks/remove", u)[0], 404)
-        self.owner("POST", "unlocks", u)
+        self.assertEqual((fam["members"][0]["avatar"], fam["avatars"]), (None, []))
         self.owner("PUT", "avatars/" + a["id"], PNG)
-        self.owner("DELETE", "members/" + a["id"])                                      # their unlocks and own avatar go
-        fam = json.loads(self.owner("GET", "members", change=False)[2])
-        self.assertEqual((fam["members"], fam["unlocks"], fam["avatars"]), ([], [], []))
+        self.owner("DELETE", "members/" + a["id"])                                      # their photo goes with them
+        self.assertEqual(os.listdir(os.path.join(self.data, "avatars")), [])
 
     def test_console_sees_the_family_with_its_key(self):
         key = self.console()
         a, b = self.member(), self.member("Léa", "pink")
         self.owner("PUT", "avatars/" + a["id"], PNG)
-        self.owner("PUT", "avatars/hero", JPEG)
-        self.owner("PUT", "avatars/secret", PNG)                                        # nobody's: not for consoles
         self.assertEqual(self.v1("GET", "members", "wrong")[0], 401)
         self.assertEqual(call("GET", self.pub + "/v1/avatars/" + a["id"])[0], 401)
         fam = json.loads(self.v1("GET", "members", key)[2])
-        self.assertEqual([x["name"] for x in fam["members"]], ["Mattis", "Léa"])
+        self.assertEqual([(x["name"], x["avatar"]) for x in fam["members"]], [("Mattis", a["id"]), ("Léa", None)])
         self.assertEqual([x["id"] for x in fam["avatars"]], [a["id"]])
         self.assertNotIn("profiles", fam)
         self.assertEqual(self.v1("GET", "avatars/" + a["id"], key)[2], PNG)
-        self.assertEqual(self.v1("GET", "avatars/secret", key)[0], 404)
-        # A console gives an unlock (from a brick); the member may then wear it.
-        self.assertEqual(self.v1("POST", "members/%s/avatar" % b["id"], key, {"avatar": "hero"})[0], 403)
-        status, _, body = self.v1("POST", "unlocks", key, {"member": b["id"], "kind": "avatar", "item": "hero", "from": "mcu"})
-        self.assertEqual((status, json.loads(body)["from"]), (200, "mcu"))
-        self.assertEqual(self.v1("GET", "avatars/hero", key)[2], JPEG)
-        self.assertEqual(self.v1("POST", "members/%s/avatar" % b["id"], key, {"avatar": "hero"})[0], 200)
-        self.assertEqual(self.v1("POST", "members/%s/avatar" % b["id"], key, {"avatar": "secret"})[0], 403)
-        self.assertEqual(self.v1("POST", "members/%s/avatar" % b["id"], key, {"avatar": None})[0], 200)
-        self.assertEqual(self.v1("POST", "members/%s/avatar" % a["id"], key, {"avatar": a["id"]})[0], 200)   # their own
-        self.assertEqual(self.v1("POST", "unlocks", key, {"member": "m-nobody", "kind": "badge", "item": "x"})[0], 404)
-        self.assertEqual(self.v1("POST", "nothing", key, {})[0], 404)
+        self.assertEqual(self.v1("GET", "avatars/" + b["id"], key)[0], 404)
+
+    def test_consoles_not_updated_yet(self):
+        """Dock 0.7.13, shell 0.4.100 and older: what they still ask is refused, never broken."""
+        key = self.console()
+        a = self.member()
+        self.assertEqual(json.loads(self.v1("GET", "members", key)[2])["unlocks"], [])
+        for path, body in (("redeem", {"code": "7KQ2-X9PF-3M8T"}), ("unlocks", {"member": a["id"]}),
+                           ("members/%s/avatar" % a["id"], {"avatar": "hero"}), ("nothing", {})):
+            self.assertEqual(self.v1("POST", path, key, body)[0], 404, path)
+
+    def test_an_older_server_data(self):
+        """Packs and avatars to unlock (version 36): nothing the family had is lost."""
+        ids = [self.member(n)["id"] for n in ("Mattis", "Léa", "Tom", "Zoé")]
+        def write(path, data):
+            m.write_atomic(os.path.join(self.data, path), data)
+        write("packs/noel/pack.json", b"{}")
+        write("packs/noel/tetris.mgame", package())
+        write("packs/noel/zelda.mgame", b"the pack's")
+        write("library/zelda.mgame", b"the library's")
+        for f, data in ((ids[0] + ".png", PNG + b"0"), (ids[1] + ".png", PNG + b"1"), (ids[2] + ".jpg", JPEG), ("hero.jpg", JPEG + b"h")):
+            write("avatars/" + f, data)
+        write("unlocks.json", b'{"unlocks": []}')
+        with open(m.members_file(), encoding="utf-8") as f:
+            members = json.load(f)["members"]
+        for x, worn in zip(members, (ids[0], "hero", None, None), strict=True):         # own photo, a vault avatar, photo not worn, none
+            x["avatar"] = worn
+        m.write_private(m.members_file(), {"members": members})
+        for _ in range(2):                                                              # started again: nothing more to do
+            m.leave_packs_and_unlocks()
+            lib = os.path.join(self.data, "library")
+            self.assertEqual(sorted(os.listdir(lib)), ["tetris.mgame", "zelda.mgame"])
+            with open(os.path.join(lib, "zelda.mgame"), "rb") as f:
+                self.assertEqual(f.read(), b"the library's")
+            self.assertEqual(sorted(os.listdir(os.path.join(self.data, "avatars"))), sorted([ids[0] + ".png", ids[1] + ".jpg"]))
+            with open(os.path.join(self.data, "avatars", ids[1] + ".jpg"), "rb") as f:
+                self.assertEqual(f.read(), JPEG + b"h")
+            [aside] = glob.glob(os.path.join(self.data, "avatars-removed", "*"))
+            self.assertEqual(sorted(os.listdir(aside)), sorted([ids[1] + ".png", ids[2] + ".jpg", "hero.jpg", "unlocks.json"]))
+            self.assertEqual(len(glob.glob(os.path.join(self.data, "packs-removed", "*", "noel", "zelda.mgame"))), 1)
+            self.assertFalse(os.path.exists(os.path.join(self.data, "packs")))
+            self.assertNotIn("avatar", json.dumps(m.read_members()))
 
     def test_linked_profiles_shown_to_the_owner(self):
         key = self.console()
@@ -946,9 +961,9 @@ class WebPageTest(ServerCase):
 
     def test_admin_scripts(self):
         m.new_admin_link(self.pub)
-        status, headers, body = call("GET", self.pub + "/admin/js/codes.js")
+        status, headers, body = call("GET", self.pub + "/admin/js/cable.js")
         self.assertEqual((status, headers["Content-Type"]), (200, "text/javascript; charset=utf-8"))
-        self.assertIn(b"export function normalizeCode", body)
+        self.assertIn(b"export function start", body)
         for bad in ("/admin/js/../maos-server.py", "/admin/js/nope.js", "/admin/js/Codes.js", "/admin/js/x.py"):
             self.assertEqual(call("GET", self.pub + bad)[0], 404, bad)
 
@@ -1045,218 +1060,6 @@ class WebPageTest(ServerCase):
         self.assertTrue(all(len(r["fr"]) == 2 for r in results))
         self.assertIn("Les consoles peuvent joindre le service", [r["fr"][0] for r in results])
 
-
-# ---------------------------------------------------------- Packs and codes ----
-
-def code_vectors():
-    with open(os.path.join(HERE, "codes.tsv"), encoding="utf-8") as f:
-        return [line.rstrip("\n").split("\t") for line in f if line.strip() and not line.startswith("#")]
-
-
-class CodesTest(unittest.TestCase):
-    def test_vectors(self):
-        rows = code_vectors()
-        self.assertGreaterEqual(len(rows), 8)
-        for typed, norm, pack, stored in rows:
-            self.assertEqual(m.normalize_code(typed) or "-", norm, typed)
-            if norm != "-":
-                self.assertEqual(m.code_hash(typed, pack, 1000), stored, typed)
-                self.assertTrue(m.code_matches(typed, pack, stored))
-                self.assertFalse(m.code_matches(typed, pack + "x", stored))      # another pack: another hash
-
-    def test_made_codes(self):
-        seen = set()
-        for _ in range(200):
-            c = m.make_code()
-            self.assertRegex(c, r"^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$")
-            self.assertEqual(m.normalize_code(c), c.replace("-", ""))
-            seen.add(c)
-        self.assertEqual(len(seen), 200)
-
-    def test_code_as_written(self):
-        self.assertEqual(m.code_text("7kq2 x9pf z3ro"), "7KQ2-X9PF-Z3RO")            # as typed: the O stays
-        self.assertEqual(m.code_text("SUPERMARIOU8"), "SUPE-RMAR-IOU8")
-        for bad in ("Z3RO", "7KQ2-X9PF-3M8T-0", "MAOS-7KQ2-X9PF-3M8T", ""):
-            self.assertIsNone(m.code_text(bad), bad)
-
-    def test_letters_are_not_digits(self):
-        stored = m.code_hash("7KQ2-X9PF-EL0N", "noel", 1000)
-        self.assertTrue(m.code_matches("7kq2 x9pf el0n", "noel", stored))
-        for other in ("7KQ2-X9PF-ELON", "7KQ2-X9PF-E10N", "7KQ2-X9PF-EI0N"):
-            self.assertFalse(m.code_matches(other, "noel", stored), other)
-
-    def test_bad_hashes_never_match(self):
-        for stored in ("", "pbkdf2$1000$zz", "sha256$abc", "pbkdf2$1000$" + "0" * 64):
-            self.assertFalse(m.code_matches("7KQ2-X9PF-3M8T", "p", stored))
-
-
-class MakePackTest(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="maos-pack-")
-        spec2 = importlib.util.spec_from_file_location("make_pack", os.path.join(os.path.dirname(os.path.dirname(HERE)), "tools", "make-pack.py"))
-        self.mp = importlib.util.module_from_spec(spec2)
-        spec2.loader.exec_module(self.mp)
-        self.game = os.path.join(self.dir, "tetris.mgame")
-        with open(self.game, "wb") as f:
-            f.write(package())
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
-
-    def test_locked_pack(self):
-        path, code = self.mp.make_pack("cadeau", "Un cadeau", [self.game], ["game:zelda:" + "a" * 64],
-                                       code="7kq2 x9pf z3ro", uses=3, expires="2027-01-31", show="locked", out_dir=self.dir)
-        self.assertEqual(code, "7KQ2-X9PF-Z3RO")
-        with zipfile.ZipFile(path) as z:
-            info = json.loads(z.read("pack.json"))
-            self.assertEqual(sorted(z.namelist()), ["pack.json", "tetris.mgame"])
-        self.assertEqual(info["items"], [{"file": "tetris.mgame"}, {"id": "zelda", "kind": "game", "sha256": "a" * 64}])
-        self.assertEqual((info["lock"]["expires"], info["lock"]["show"]), ("2027-01-31", "locked"))
-        [entry] = info["lock"]["codes"]
-        self.assertEqual(entry["uses"], 3)
-        self.assertTrue(m.code_matches(code, "cadeau", entry["hash"]))
-        with open(path, "rb") as f:
-            self.assertNotIn(m.normalize_code(code).encode(), f.read())     # never the code itself
-
-    def test_plain_bundle_and_refusals(self):
-        path, code = self.mp.make_pack("jeux-gb", "Jeux Game Boy", [self.game], out_dir=self.dir)
-        with zipfile.ZipFile(path) as z:
-            self.assertNotIn("lock", json.loads(z.read("pack.json")))
-        self.assertIsNone(code)
-        bad = os.path.join(self.dir, "broken.mgame")
-        with open(bad, "wb") as f:
-            f.write(b"junk")
-        for kwargs in ({"pack_id": "Bad Id"}, {"files": [bad]}, {"files": []}, {"show": "maybe"}, {"expires": "demain"}, {"code": "Z3RO"}):
-            args = dict(pack_id="p", name="P", files=[self.game], out_dir=self.dir)
-            args.update(kwargs)
-            with self.assertRaises(ValueError, msg=kwargs):
-                self.mp.make_pack(**args)
-
-
-# --------------------------------------------------------- Packs on the server ----
-
-class ServerPacksTest(ServerCase):
-    def redeem(self, key, code):
-        status, _, body = self.v1("POST", "redeem", key, {"code": code})
-        return status, json.loads(body)
-
-    def files_seen(self, key):
-        return sorted(i["file"] for i in json.loads(self.v1("GET", "library", key)[2])["items"])
-
-    def setUp(self):
-        super().setUp()
-        self.owner("PUT", "library/tetris.mgame", package())
-        self.owner("PUT", "library/zelda.mgame", package("zelda", "Zelda"))
-
-    def test_locked_pack_held_back_until_its_code(self):
-        a, b = self.console("a"), self.console("b")
-        code = m.create_pack("cadeau", "Un cadeau", ["tetris.mgame"], code=m.make_code(), uses=1)
-        self.assertEqual(self.files_seen(a), ["zelda.mgame"])                      # tetris left the library
-        self.assertEqual(self.v1("GET", "library/tetris.mgame", a)[0], 404)       # really held back
-        status, got = self.redeem(a, code.lower().replace("-", " "))
-        self.assertEqual((status, got["state"], got["id"]), (200, "unlocked", "cadeau"))
-        self.assertEqual([i["file"] for i in got["items"]], ["tetris.mgame"])
-        self.assertEqual(self.files_seen(a), ["tetris.mgame", "zelda.mgame"])
-        self.assertEqual(self.v1("GET", "library/tetris.mgame", a)[2], package())
-        self.assertEqual(self.files_seen(b), ["zelda.mgame"])                      # only the console that gave it
-        self.assertEqual(self.redeem(a, code)[0], 200)                             # the same console again: fine
-        self.assertEqual(self.redeem(b, code), (409, {"error": "used"}))          # the limit is across consoles
-
-    def test_code_typed(self):
-        a = self.console("a")
-        status, _, body = self.owner("POST", "packs", {"id": "noel", "name": "Noël", "files": ["tetris.mgame"], "code": "7kq2 x9pf z3ro"})
-        self.assertEqual((status, json.loads(body)["code"]), (200, "7KQ2-X9PF-Z3RO"))
-        self.assertEqual(self.redeem(a, "7KQ2-X9PF-Z3R0")[0], 404)                 # typed with a 0: another code
-        self.assertRaisesRegex(ValueError, "taken", m.add_code, "noel", "7KQ2 X9PF Z3RO")
-        self.assertRaisesRegex(ValueError, "taken", m.create_pack, "autre", "Autre", ["zelda.mgame"], "7kq2-x9pf-z3ro")
-        self.assertEqual(m.pack_ids(), ["noel"])                                   # refused before it was made
-        for bad in ({"code": "Z3RO"}, {"code": "MAOS-7KQ2-X9PF-3M8T"}, {}, {"code": "SUPE-RMAR-IOU8", "uses": 5000}):
-            self.assertEqual(self.owner("POST", "packs/noel/codes", bad)[0], 400, bad)
-        self.assertEqual(m.add_code("noel", "supe rmar iou8"), "SUPE-RMAR-IOU8")
-
-    def test_uses_expiry_revoke_unknown(self):
-        a, b, c = self.console("a"), self.console("b"), self.console("c")
-        codes = [m.create_pack("deux", "Deux fois", ["tetris.mgame"], m.make_code(), uses=2, expires="2099-12-31")]
-        codes.append(m.add_code("deux", m.make_code(), uses=2))
-        self.assertEqual(self.redeem(a, codes[0])[0], 200)
-        self.assertEqual(self.redeem(b, codes[0])[0], 200)
-        self.assertEqual(self.redeem(c, codes[0])[0], 409)
-        m.revoke_code("deux", 1)
-        self.assertEqual(self.redeem(c, codes[1]), (404, {"error": "unknown"}))
-        self.assertEqual(self.redeem(c, "0000-0000-0000"), (404, {"error": "unknown"}))
-        self.assertEqual(self.redeem(c, "hello"), (400, {"error": "format"}))
-        late = m.create_pack("vieux", "Vieux", ["zelda.mgame"], m.make_code(), expires="2020-01-01")
-        self.assertEqual(self.redeem(c, late), (410, {"error": "expired"}))
-        summary = m.pack_summary("deux")
-        self.assertEqual(summary["codes"][0]["used_by"], ["a", "b"])
-        self.assertTrue(summary["codes"][1]["revoked"])
-        self.assertEqual(summary["consoles"], ["a", "b"])
-
-    def test_wrong_codes_limited_and_key_needed(self):
-        key = self.console()
-        self.assertEqual(call("POST", self.pub + "/v1/redeem", {"code": "0000-0000-0000"})[0], 401)
-        for _ in range(10):
-            self.redeem(key, "0000-0000-0000")
-        self.assertEqual(self.redeem(key, "0000-0000-0000")[0], 429)
-
-    def test_plain_pack_open_to_all_and_remove(self):
-        key = self.console()
-        m.create_pack("bundle", "Pack libre", ["tetris.mgame"])                  # no codes: no lock
-        self.assertEqual(self.files_seen(key), ["tetris.mgame", "zelda.mgame"])
-        m.remove_pack("bundle")
-        self.assertEqual(sorted(os.listdir(m.library_dir())), ["tetris.mgame", "zelda.mgame"])
-        self.assertEqual(m.pack_ids(), [])
-
-    def test_owner_api_and_web_page(self):
-        status, _, body = self.owner("POST", "packs", {"id": "noel", "name": "Noël", "files": ["zelda.mgame"], "code": "4H8N-QW2C-3M8T"})
-        made = json.loads(body)
-        self.assertEqual((status, made["code"], made["pack"]["locked"]), (200, "4H8N-QW2C-3M8T", True))
-        self.assertNotIn("qr", made)
-        listed = json.loads(self.owner("GET", "packs", change=False)[2])
-        self.assertEqual([p["id"] for p in listed], ["noel"])
-        self.assertNotIn("hash", json.dumps(listed))                              # never the hashes either
-        self.assertEqual(json.loads(self.owner("POST", "packs/noel/codes", {"code": "7KQ2-X9PF-3M8T"})[2])["pack"]["codes"][1]["index"], 1)
-        self.assertEqual(self.owner("POST", "packs/noel/revoke", {"index": 0})[0], 200)
-        self.assertEqual(self.owner("POST", "packs", {"id": "x", "name": "X", "files": ["absent.mgame"], "code": "7KQ2-X9PF-0000"})[0], 400)
-        c = self.sign_in()
-        self.assertEqual(self.web("GET", "packs", cookie=c, change=False)[0], 200)
-        self.assertEqual(self.web("DELETE", "packs/noel", cookie=c)[0], 200)
-        self.assertIn("zelda.mgame", os.listdir(m.library_dir()))
-        self.assertEqual(self.owner("GET", "library/tetris.mgame", change=False)[0], 200)   # the owner sees everything
-
-    def test_whole_mpack_from_make_pack(self):
-        spec2 = importlib.util.spec_from_file_location("make_pack", os.path.join(os.path.dirname(os.path.dirname(HERE)), "tools", "make-pack.py"))
-        mp = importlib.util.module_from_spec(spec2)
-        spec2.loader.exec_module(mp)
-        d = tempfile.mkdtemp(dir=self.data)
-        game = os.path.join(d, "mario.mgame")
-        with open(game, "wb") as f:
-            f.write(package("mario", "Mario"))
-        path, code = mp.make_pack("mario-pack", "Mario", [game], code=m.make_code(), out_dir=d)
-        with open(path, "rb") as f:
-            status, _, body = self.owner("PUT", "library/mario-pack.mpack", f.read())
-        self.assertEqual(status, 200, body)
-        key = self.console()
-        self.assertNotIn("mario.mgame", self.files_seen(key))
-        self.assertEqual(self.redeem(key, code)[0], 200)
-        self.assertIn("mario.mgame", self.files_seen(key))
-        self.assertEqual(self.owner("PUT", "library/bad.mpack", b"junk")[0], 400)
-
-    def test_cli(self):
-        env = dict(os.environ, MAOS_DATA=self.data)
-        run = lambda *a: subprocess.run([sys.executable, SERVER] + list(a), env=env, capture_output=True, text=True)
-        r = run("pack", "create", "cli", "tetris.mgame", "--name", "En ligne de commande", "--code")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        code = [l.strip() for l in r.stdout.splitlines() if re.match(r"^\s*[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$", l)][0]
-        self.assertTrue(m.code_matches(code, "cli", m.pack_info("cli")["lock"]["codes"][0]["hash"]))
-        self.assertIn("code 0: 0/1", run("pack", "list").stdout)
-        r = run("pack", "code", "cli", "supe rmar iou8", "--uses", "3")
-        self.assertIn("SUPE-RMAR-IOU8", r.stdout, r.stderr)
-        self.assertIn("code 1: 0/3", run("pack", "list").stdout)
-        self.assertEqual(run("pack", "remove", "cli").returncode, 0)
-
-
-# ----------------------------------------------------------------- Update ----
 
 class UpdateTest(ServerCase):
     def test_state_and_request(self):
@@ -1590,11 +1393,6 @@ class AlertsTest(ServerCase):
         bad = [self.result("https", "FAIL", "https down")]
         m.notify_changes(bad)                                              # receiver gone: kept for later
         self.assertFalse(os.path.exists(os.path.join(self.data, "check-state.json")))
-
-    def test_an_old_ntfy_topic_is_said(self):
-        m.write_atomic(m.notify_file(), json.dumps({"url": "https://ntfy.sh/maos-0123"}).encode("utf-8"))
-        self.assertIsNone(m.notify_url())
-        self.assertIn("alerts", {r["key"] for r in m.run_checks() if r["level"] == "WARN"})
 
     def test_real_webhook_addresses(self):
         for ok in ("https://discord.com/api/webhooks/123/abc-DEF_9", "https://discordapp.com/api/webhooks/1/x",

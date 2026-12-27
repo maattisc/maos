@@ -20,11 +20,11 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Downloads new versions of the maOS UI from the GitHub Releases of the
- * private repository, and installs them into the app's private storage.
+ * Downloads new versions of the maOS UI from the repository's GitHub
+ * Releases, and installs them into the app's private storage.
  *
  * A release is a tag "vX.Y.Z" with an asset "maos-ui-X.Y.Z.zip" whose
- * root contains index.html and version.json (made by release.ps1).
+ * root contains index.html and version.json (made by .github/workflows/release.yml).
  * The UI is installed in files/ui (swapped in through files/ui_new; files/ui_old
  * only exists during the swap, to put the old version back if it fails).
  */
@@ -51,6 +51,7 @@ final class Updater {
         this.ctx = ctx.getApplicationContext();
         this.listener = listener;
         this.busy = busy;
+        prefs().edit().remove("githubToken").apply();   // the key older consoles were given: the repository is public
     }
 
     /** A newer shell is downloaded and waits for nothing to be in use. */
@@ -62,10 +63,6 @@ final class Updater {
 
     private SharedPreferences prefs() {
         return ctx.getSharedPreferences("maos", Context.MODE_PRIVATE);
-    }
-
-    void setToken(String token) {
-        prefs().edit().putString("githubToken", token.trim()).apply();
     }
 
     String lastStatus() {
@@ -97,9 +94,6 @@ final class Updater {
     }
 
     private void check() {
-        // No key: anonymous (a public repository needs none). A private one
-        // answers 404 then: "unavailable", in plain words on the console.
-        String token = prefs().getString("githubToken", "");
         status("checking", null, null);
         try {
             // Every release: GitHub lists them by tag name, so all the interface
@@ -107,7 +101,7 @@ final class Updater {
             JSONArray releases = new JSONArray();
             for (int page = 1; page <= 10; page++) {
                 HttpURLConnection c = open("https://api.github.com/repos/" + REPO + "/releases?per_page=100&page=" + page,
-                        token, "application/vnd.github+json");
+                        "application/vnd.github+json");
                 JSONArray part = new JSONArray(readAll(c.getInputStream()));
                 for (int i = 0; i < part.length(); i++) releases.put(part.get(i));
                 if (part.length() < 100) break;
@@ -144,7 +138,7 @@ final class Updater {
                     }
                     if (assetUrl == null) throw new IOException("la version " + bestVersion + " n'a pas de fichier maos-ui-*.zip");
                     status("downloading", bestVersion, null);
-                    File zip = download(assetUrl, token, "maos-update.zip");
+                    File zip = download(assetUrl, "maos-update.zip");
                     install(zip);
                     zip.delete();
                     uiNew = true;
@@ -153,7 +147,7 @@ final class Updater {
                 }
             }
 
-            updateShell(releases, token);   // installing: maOS restarts here, on the new interface
+            updateShell(releases);   // installing: maOS restarts here, on the new interface
             // A new shell waits for nothing to be in use ("waiting", said): its
             // restart will start the new interface too, no "Redémarrer" before.
             if (pendingShell) return;
@@ -167,7 +161,7 @@ final class Updater {
 
     // ------------------------------------------------------------- Shell ----
     // The Android shell (this app) has its own releases: tag "shell-vX.Y.Z"
-    // with an asset "maos-shell-X.Y.Z.apk" (build.ps1 -Publish). On a rooted
+    // with an asset "maos-shell-X.Y.Z.apk" (release.yml). On a rooted
     // console maOS installs it itself, no USB needed; Android checks it is
     // signed with the same key. Without root, it waits for build.ps1 -Install.
 
@@ -194,7 +188,7 @@ final class Updater {
      * and waits (pendingShell). A failed install is remembered, so it is not
      * downloaded again and again.
      */
-    private void updateShell(JSONArray releases, String token) {
+    private void updateShell(JSONArray releases) {
         pendingShell = false;
         try {
             JSONObject best = null;
@@ -225,7 +219,7 @@ final class Updater {
             if (!(apk.exists() && have.equals(bestVersion))) {
                 prefs().edit().remove("shellDownloaded").apply();   // set again only once whole
                 status("downloading", bestVersion, "système");
-                apk = download(assetUrl, token, "maos-shell.apk");
+                apk = download(assetUrl, "maos-shell.apk");
                 prefs().edit().putString("shellDownloaded", bestVersion).apply();
             }
             // Installing restarts maOS: never while a game or an app is open.
@@ -258,31 +252,26 @@ final class Updater {
 
     // ----------------------------------------------------------- Network ----
 
-    private static HttpURLConnection open(String url, String token, String accept) throws IOException {
+    private static HttpURLConnection open(String url, String accept) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
-        if (!token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
         c.setRequestProperty("Accept", accept);
         c.setRequestProperty("User-Agent", "maOS");
         c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
         int code = c.getResponseCode();
-        if (code == 401 || code == 403) throw new IOException("GitHub refuse la clé (HTTP " + code + ")");
-        if (code == 404) throw new IOException(UNAVAILABLE);   // private repository, no key
+        if (code == 401 || code == 403) throw new IOException("GitHub refuse pour le moment (HTTP " + code + ")");
+        if (code == 404) throw new IOException(UNAVAILABLE);   // no such repository
         if (code >= 400) throw new IOException("GitHub a répondu HTTP " + code);
         return c;
     }
 
-    /**
-     * GitHub answers an asset download with a redirect to its storage. The
-     * redirect is followed by hand so the GitHub key is not sent there.
-     */
-    private File download(String assetUrl, String token, String fileName) throws IOException {
+    /** GitHub answers an asset download with a redirect to its storage. */
+    private File download(String assetUrl, String fileName) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(assetUrl).openConnection();
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(15000);
         c.setReadTimeout(60000);
-        if (!token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
         c.setRequestProperty("Accept", "application/octet-stream");
         c.setRequestProperty("User-Agent", "maOS");
         int code = c.getResponseCode();

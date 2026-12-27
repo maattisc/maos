@@ -77,7 +77,7 @@ jobs:
           node-version: '22'
       - name: JavaScript syntax
         run: sh tools/check-js.sh
-      - name: maOS Admin's browser bricks (codes, zip, packs), checked against the server's rules
+      - name: maOS Admin's browser bricks (packages, removing maOS)
         run: node tools/ci/js-test.mjs
 
   admin-page:
@@ -165,10 +165,6 @@ jobs:
           key: android-libs-${{ hashFiles('tools/libs.sha256') }}
       - name: Compile and package (not signed)
         run: sh tools/ci-android.sh --apk
-      - name: The console's code rules against the server's test vectors
-        run: |
-          javac -d build-ci/codes android/src/com/maos/launcher/Codes.java tools/ci/CodesAccess.java tools/ci/CodesTest.java
-          java -cp build-ci/codes CodesTest server/tests/codes.tsv
       - name: An update that waits is never put away, a save never taken for none
         run: |
           javac -d build-ci/console android/src/com/maos/launcher/Trial.java android/src/com/maos/launcher/SaveFile.java tools/ci/java/com/maos/launcher/TrialTest.java tools/ci/java/com/maos/launcher/SaveFileTest.java

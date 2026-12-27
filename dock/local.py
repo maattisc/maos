@@ -65,7 +65,6 @@ class Local:
         self.server = server.Server(self.home, self.tell, self.installed)
         self.server.first_family = self.players
         self.wifi = wifi.Wifi(self.tell)
-        self.fetching = set()
         self.storage = self.stored()
         self.tidy()
 
@@ -233,48 +232,8 @@ class Local:
         return json.dumps({"games": sum(f.stat().st_size for f in files),
                            "free": disk.free, "total": disk.total})
 
-    def do_hasGame(self, file):
-        return packages.is_game(file) and (self.home / "roms" / file).is_file()
-
     def do_deleteGame(self, _key, file):
         return packages.delete_game(self.home, file)
-
-    def do_downloadGame(self, _key, id_, url, file, sha256):
-        """A free game (ui/js/apps.js): only over https, and the very file listed."""
-        if not isinstance(url, str) or not url.startswith("https://") or not packages.is_game(file) or not sha256:
-            return False
-        with self.lock:
-            if id_ in self.fetching:
-                return False
-            self.fetching.add(id_)
-        threading.Thread(target=self._download, args=(id_, url, file, sha256), daemon=True).start()
-        return True
-
-    def _download(self, id_, url, file, sha256):
-        part = self.home / "roms" / f".{file}.part"
-        try:
-            part.parent.mkdir(parents=True, exist_ok=True)
-            with server.ask(url) as r:
-                server.fetch(r, part, 64 << 20, 1, lambda p: self.server.progress(id_, p))
-            if zipfile.is_zipfile(part):
-                with zipfile.ZipFile(part) as z:
-                    name = next((n for n in z.namelist() if n.lower().endswith(packages.GAMES)), None)
-                    data = name and packages.read(z, name)
-                if not data:
-                    raise server.Told("aucun jeu dans l'archive")
-            else:
-                data = part.read_bytes()
-            if hashlib.sha256(data).hexdigest() != sha256.lower():
-                raise server.Told("le fichier téléchargé ne correspond pas")
-            write(self.home / "roms" / file, data)
-            self.tell("maosDownloadEvent", {"id": id_, "state": "done"})
-        except (OSError, ValueError, zipfile.BadZipFile) as e:
-            print(f"download: {file}: {e}", flush=True)
-            said = str(e) if isinstance(e, server.Told) else "le téléchargement a échoué"
-            self.tell("maosDownloadEvent", {"id": id_, "state": "error", "message": said})
-        finally:
-            part.unlink(missing_ok=True)
-            self.fetching.discard(id_)
 
     def do_listSaves(self, profile):
         out = []
@@ -331,20 +290,11 @@ class Local:
     def do_installFromServer(self, _key, id_, file):
         return self.server.install(id_, file)
 
-    def do_listLockedPacks(self):
-        return "[]"                                  # packs stay on the server
-
-    def do_activateCode(self, _key, code):
-        threading.Thread(target=lambda: self.tell("maosCodeEvent", self.server.redeem(code)), daemon=True).start()
-
     def do_getFamily(self, _key):
         return self.server.family_json()
 
     def do_refreshFamily(self, _key):
         self.server.refresh_family()
-
-    def do_setMemberAvatar(self, _key, member, avatar):
-        self.server.set_avatar(member, avatar)
 
     # -------------------------------------------------------------- Itself ----
     def do_getBattery(self):

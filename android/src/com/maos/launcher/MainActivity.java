@@ -59,7 +59,6 @@ public class MainActivity extends Activity {
     private Kiosk kiosk;
     private Wifi wifi;
     private Games games;
-    private GameDownloads downloads;
     private Controllers controllers;
     private RemotePad remotePad;           // this console as a controller of the other one (the Manette app)
     private Bridge bridge;
@@ -114,8 +113,8 @@ public class MainActivity extends Activity {
     };
 
     // The media volume changed (the phone's buttons, or a game): the Volume
-    // slider in Paramètres follows. Two ways in, as MIUI may not send the
-    // broadcast: Android's own (hidden) broadcast, and the volume keys seen
+    // slider in Paramètres follows. Two ways in, as some Androids do not send
+    // the broadcast: Android's own (hidden) broadcast, and the volume keys seen
     // by maOS itself (dispatchKeyEvent).
     private static final String VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
     private final BroadcastReceiver volumeReceiver = new BroadcastReceiver() {
@@ -276,16 +275,14 @@ public class MainActivity extends Activity {
         backup = new Backup(this, json -> emit("maosServerEvent", json));
         handler.postDelayed(() -> backup.backupAsync(), 30000);   // at start, once Wi-Fi is up
         if (!fromGame) SystemSetup.gameProfile(false);   // a game profile left on (maOS restarted meanwhile)
-        readToken(getIntent());
+        readServer(getIntent());
         kiosk = new Kiosk(this);
         // Wi-Fi events are forwarded to the UI as window.maosWifiEvent(json).
         wifi = new Wifi(this, json -> emit("maosWifiEvent", json));
         wifi.prepare();
         games = new Games(this);
-        // Bibliothèque downloads: progress goes to the UI as window.maosDownloadEvent(json).
-        downloads = new GameDownloads(json -> emit("maosDownloadEvent", json));
         // The server's games and apps: the list as window.maosLibraryEvent(json),
-        // installs as the Bibliothèque's downloads.
+        // an install's progress as window.maosDownloadEvent(json).
         serverLibrary = new ServerLibrary(backup,
                 json -> emit("maosLibraryEvent", json),
                 json -> emit("maosDownloadEvent", json));
@@ -326,25 +323,7 @@ public class MainActivity extends Activity {
         }
     };
 
-    /**
-     * The read-only GitHub key is sent once from the PC by build.ps1:
-     *   adb shell am start -n com.maos.launcher/.MainActivity --es maos_github_token <key>
-     */
     private static final int SCAN_SERVER = 7;   // ScanActivity: the server's QR code
-
-    /** A pack's code checked off the UI thread (PBKDF2 takes a moment); the
-     *  answer goes to the interface as window.maosCodeEvent(json). */
-    private void redeemCode(String code) {
-        new Thread(() -> {
-            String json = Packs.redeem(code);
-            if (json.contains("\"unknown\"")) {              // no pack here: the server's packs, if linked
-                String server = backup.redeem(code);
-                if (server != null) json = server;
-            }
-            final String answer = json;
-            emit("maosCodeEvent", answer);
-        }, "maos-code").start();
-    }
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
@@ -354,14 +333,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void readToken(Intent intent) {
-        String token = intent != null ? intent.getStringExtra("maos_github_token") : null;
-        if (token != null && !token.trim().isEmpty()) {
-            updater.setToken(token);
-            intent.removeExtra("maos_github_token");
-            updater.checkAsync();
-        }
-        // The household's maOS server, linked by cable (tools/link-server.ps1, see Backup).
+    /** The household's maOS server, linked by cable (maOS Admin, see Backup). */
+    private void readServer(Intent intent) {
         String server = intent != null ? intent.getStringExtra("maos_server_url") : null;
         String serverKey = intent != null ? intent.getStringExtra("maos_server_key") : null;
         if (server != null && serverKey != null) {
@@ -378,7 +351,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        readToken(intent);
+        readServer(intent);
         // Check the update safety net (Updater, "Trial"): put the interface in
         // use back on trial and reload it. An interface that never says it
         // started (older than 0.9.54) is then replaced by the previous one.
@@ -602,23 +575,14 @@ public class MainActivity extends Activity {
         /**
          * 0.0 to 1.0, or a negative value to go back to the system brightness.
          * A chosen level (0.05 and up) becomes the phone's own brightness, so
-         * games (RetroArch) and casting use it too; below that (the dark sleep
-         * screen) only maOS's window is dimmed, the phone's level stays.
+         * games use it too; below that (the dark sleep screen) only maOS's
+         * window is dimmed, the phone's level stays.
          */
         @JavascriptInterface
         public void setBrightness(String key, final float value) {
-            applyBrightness(allowed(key), value);
-        }
-
-        /** Older UIs (no key): maOS's window only, never the phone's setting. */
-        @JavascriptInterface
-        public void setBrightness(final float value) {
-            applyBrightness(false, value);
-        }
-
-        private void applyBrightness(boolean mayChangePhone, final float value) {
+            if (!allowed(key)) return;
             runOnUiThread(() -> {
-                boolean system = mayChangePhone && value >= 0.05f && Brightness.set(MainActivity.this, value);
+                boolean system = value >= 0.05f && Brightness.set(MainActivity.this, value);
                 WindowManager.LayoutParams lp = getWindow().getAttributes();
                 lp.screenBrightness = value < 0 || system
                         ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -634,8 +598,7 @@ public class MainActivity extends Activity {
         }
 
         // ------------------------------------------------------- Volume ----
-        // The phone's media volume: maOS sounds, RetroArch games and casting
-        // all play on it.
+        // The phone's media volume: maOS's sounds and the games all play on it.
 
         /** Media volume, 0 to 100. */
         @JavascriptInterface
@@ -764,14 +727,8 @@ public class MainActivity extends Activity {
 
         /** Start a retro game inside maOS (GameActivity, its emulators built in),
          *  with the profile's own saves: "ok", "no-rom" (bad name) or "denied"
-         *  (wrong key). RetroArch is no longer used (docs/EMULATORS.md). */
-        @JavascriptInterface
-        public String launchGame(String key, String core, String rom, String profile) {
-            return playGame(key, core, rom, profile, null);
-        }
-
-        /** The same, with the game's name for the pause menu (shell 0.4.47+;
-         *  without it, the file name stands in). */
+         *  (wrong key). The name is for the pause menu; without it, the file
+         *  name stands in. */
         @JavascriptInterface
         public String playGame(String key, String core, String rom, String profile, String name) {
             if (!allowed(key)) return "denied";
@@ -836,18 +793,6 @@ public class MainActivity extends Activity {
             if (allowed(key)) runOnUiThread(() -> startActivityForResult(new Intent(MainActivity.this, ScanActivity.class), SCAN_SERVER));
         }
 
-        /** The locked packs shown with a padlock (Packs.locked). Shell 0.4.60+. */
-        @JavascriptInterface
-        public String listLockedPacks() {
-            return Packs.locked();
-        }
-
-        /** A pack's code typed in the Boutique: the answer comes as maosCodeEvent. */
-        @JavascriptInterface
-        public void activateCode(String key, String code) {
-            if (allowed(key)) redeemCode(code);
-        }
-
         /** Send the saves now. */
         @JavascriptInterface
         public void backupNow(String key) {
@@ -882,7 +827,7 @@ public class MainActivity extends Activity {
         /** The games on the console (the home's automatic library), as JSON. */
         @JavascriptInterface
         public String listGames() {
-            return downloads.list();
+            return games.list();
         }
 
         /** What the games take on the console, and what is left, in bytes. Shell 0.4.97+. */
@@ -933,7 +878,7 @@ public class MainActivity extends Activity {
         }
 
         /** The family (docs/MEMBERS.md) as this console has it from its server:
-         *  members, unlocks, avatars (Backup.family). "{}" without a server. */
+         *  members and their photos (Backup.family). "{}" without a server. */
         @JavascriptInterface
         public String getFamily(String key) {
             return allowed(key) ? backup.family() : "{}";
@@ -943,12 +888,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void refreshFamily(String key) {
             if (allowed(key)) backup.familyAsync();
-        }
-
-        /** A member wears one of their avatars ("" for none): on the server, for every console. */
-        @JavascriptInterface
-        public void setMemberAvatar(String key, String member, String avatar) {
-            if (allowed(key)) backup.setMemberAvatarAsync(member == null ? "" : member, avatar == null ? "" : avatar);
         }
 
         /** This console's custom apps, from their packages (AppPackages), as JSON. */
@@ -963,33 +902,17 @@ public class MainActivity extends Activity {
             return allowed(key) && AppPackages.delete(id);
         }
 
-        /**
-         * This console's configuration, written by hand and sent by
-         * tools/push.ps1: config.json in maOS's folder, as text ("" when there
-         * is none). Modules, game names (see README).
-         */
+        /** This console's configuration, written by hand: config.json in maOS's
+         *  folder, as text ("" when there is none; see Config). */
         @JavascriptInterface
         public String getConfig() {
             return Config.text();
         }
 
-        /** True when a downloadable game's file is on the console. */
-        @JavascriptInterface
-        public boolean hasGame(String file) {
-            return downloads.has(file);
-        }
-
-        /** Download a free game from the Bibliothèque (see GameDownloads): progress
-         *  comes as maosDownloadEvent; false when refused. */
-        @JavascriptInterface
-        public boolean downloadGame(String key, String id, String url, String file, String sha256) {
-            return allowed(key) && downloads.start(id, url, file, sha256);
-        }
-
-        /** Remove a downloaded game's file (on uninstall). */
+        /** Remove a game's file (on uninstall). */
         @JavascriptInterface
         public boolean deleteGame(String key, String file) {
-            return allowed(key) && downloads.delete(file);
+            return allowed(key) && games.delete(file);
         }
 
         // ---------------------------------------------------- Root only ----

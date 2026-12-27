@@ -5,8 +5,8 @@
 // pictures, its saves for the profile playing now, uninstall it. Games are
 // played from the home only; one turned off is not on it.
 //
-// Installing a free game downloads it (the shell, maosDownloadEvent below);
-// apps that ship with maOS play a short progress animation.
+// The server's are installed by the shell (maosDownloadEvent below); an app of
+// the console's own config plays a short progress animation.
 // Saves are in maOS's folder, saves/<profile>/ (android Games.java and
 // GameActivity): "<rom>.srm" (the game's own save) and "<rom>.state" (the
 // pause menu's save; older consoles' RetroArch slots ".state<n>" too).
@@ -86,19 +86,6 @@
       render(true);
       return;
     }
-    if (app.download) {
-      if (M.needsWifi()) return;       // downloads need the network
-      if (!bridge || !bridge.downloadGame) { M.showToast('<span>Les jeux se téléchargent sur la <b>console</b></span>'); return; }
-      if (!bridge.downloadGame(window.maosKey, app.id, app.download.url, app.game.rom, app.download.sha256 || '')) {
-        M.showToast('<span>Impossible de télécharger <b>' + M.esc(app.name) + '</b></span>');
-        return;
-      }
-      M.sfx.select();
-      M.haptic(10);
-      installing[app.id] = 0;
-      render(true);
-      return;
-    }
     M.sfx.select();
     M.haptic(10);
     var start = Date.now();
@@ -124,7 +111,7 @@
     M.showToast('<span><b>' + M.esc(app.name) + '</b> est installé</span>');
   }
 
-  // The shell's download progress for a free game.
+  // The shell's progress for a game or app of the server.
   window.maosDownloadEvent = function (json) {
     var e;
     try { e = JSON.parse(json); } catch (err) { return; }
@@ -133,11 +120,8 @@
     if (e.state === 'progress') {
       if (e.percent >= 0) { installing[app.id] = e.percent; progress(app); }
     } else if (e.state === 'done') {
-      if (app.server) {                // its package is on the console: read the games and apps again
-        M.refreshCatalog();
-        app = M.appById(app.id) || app;
-      }
-      installed(app);
+      M.refreshCatalog();              // its package is on the console: read the games and apps again
+      installed(M.appById(app.id) || app);
     } else {
       delete installing[app.id];
       render(true);
@@ -150,82 +134,6 @@
     M.uninstallApp(app);               // redraws the home shelf
     render(true);
   }
-
-  // ---------------------------------------------------------- Activer un code ----
-  // A pack's code (docs/MPACK.md), typed (shell 0.4.60+):
-  // the shell checks it against the packs on the console (Packs.redeem) and
-  // answers with maosCodeEvent. The console never makes codes.
-
-  var codePage = $('code'), codeContent = $('code-content'), codeBusy = false;
-  var CODE_ERRORS = {
-    format: 'Code incorrect',
-    unknown: 'Code incorrect',
-    used: 'Code déjà utilisé',
-    expired: 'Code expiré',
-    wait: 'Trop d\'essais : réessayer dans 10 minutes',
-    network: 'Serveur injoignable'
-  };
-  function renderCode(error) {
-    var locked = [];
-    try { locked = JSON.parse(bridge.listLockedPacks()); } catch (e) { /* none */ }
-    codeContent.innerHTML = '<div class="code-page">' +
-      '<input class="text-field" id="code-input" type="text" aria-label="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
-      '<div class="code-actions"><button class="pill-btn" id="code-go"' + (codeBusy ? ' disabled' : '') + '>' + (codeBusy ? 'Vérification…' : 'Activer') + '</button></div>' +
-      (error ? '<p class="code-result">' + error + '</p>' : '') +
-      (locked.length ? '<h2 class="section-title">À débloquer</h2>' + locked.map(function (p) {
-        return '<div class="locked-pack">' + M.ICONS.lock + '<span>' + M.esc(p.name) + '</span></div>';
-      }).join('') : '') +
-      '</div>';
-  }
-  function activate(code) {
-    if (codeBusy) return;
-    codeBusy = true;
-    M.sfx.select();
-    M.haptic(10);
-    renderCode();
-    bridge.activateCode(window.maosKey, code);
-  }
-  window.maosCodeEvent = function (json) {
-    var e;
-    try { e = JSON.parse(json); } catch (err) { return; }
-    codeBusy = false;
-    if (e.state === 'unlocked') {
-      M.refreshCatalog();
-      M.renderShelf();
-      M.sfx.installed();
-      M.haptic(25);
-      M.showToast('<span><b>' + M.esc(e.name) + '</b> est débloqué</span>');
-      // From the server: its games now show under "Disponible", to install.
-      if (e.server && bridge.serverLibrary) bridge.serverLibrary(window.maosKey);
-      if (!codePage.hidden) renderCode();
-      render(true);
-    } else {
-      M.haptic(30);
-      if (!codePage.hidden) renderCode(CODE_ERRORS[e.error] || CODE_ERRORS.unknown);
-    }
-  };
-  M.isCodeOpen = function () { return M.isOpen(codePage); };
-  M.closeCode = function () { M.closePage(codePage); };
-  M.setupBackButton('code-back', M.closeCode);
-  var codeButton = $('library-code');
-  codeButton.hidden = !(bridge && bridge.activateCode);
-  codeButton.addEventListener('click', function () {
-    M.sfx.select();
-    M.haptic(10);
-    renderCode();
-    M.origin = codeButton;
-    M.openPage(codePage);
-  });
-  codeContent.addEventListener('click', function (e) {
-    if (e.target.closest('#code-go')) {
-      var v = $('code-input').value;
-      if (!v.trim()) { $('code-input').focus(); return; }
-      activate(v);
-    }
-  });
-  codeContent.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && e.target.id === 'code-input' && e.target.value.trim()) activate(e.target.value);
-  });
 
   // --------------------------------------------------------------- Saves ----
 
@@ -520,24 +428,16 @@
   }
 
   // Groups of the list: what is on the console (last played first, like the
-  // home), then what can be installed, by console, in catalog order; the apps
-  // last, those on the console first.
+  // home), then the server's to install; the apps last, those on the console
+  // first.
   function isGame(a) { return a.open === 'game'; }
   function groups() {
     var mine = M.installedApps().filter(function (a) { return !a.system; });
-    var others = [];
-    M.CATALOG.forEach(function (a) {
-      if (a.system || M.isInstalled(a.id) || !isGame(a)) return;
-      var name = a.category || 'Jeux';
-      var g = others.filter(function (x) { return x.name === name; })[0];
-      if (!g) others.push(g = { name: name, apps: [] });
-      g.apps.push(a);
-    });
     var fromServer = serverApps.filter(function (a) { return M.canRun(a) && (!M.isInstalled(a.id) || installing[a.id] != null); });
     var apps = mine.concat(fromServer, M.CATALOG.filter(function (a) { return !a.system && !M.isInstalled(a.id); }))
       .filter(function (a) { return !isGame(a); });
-    return [{ name: 'Sur la console', apps: mine.filter(isGame) }, { name: 'Disponible', apps: fromServer.filter(isGame) }]
-      .concat(others, [{ name: 'Applications', apps: apps }])
+    return [{ name: 'Sur la console', apps: mine.filter(isGame) }, { name: 'Disponible', apps: fromServer.filter(isGame) },
+      { name: 'Applications', apps: apps }]
       .filter(function (g) { return g.apps.length; });
   }
 

@@ -69,7 +69,6 @@
 
   var appView = $('app-view');
   var appFrame = $('app-frame');
-  var placeholder = $('app-placeholder');
 
   M.openApp = function (app, fromEl) {
     M.origin = fromEl;                  // its page or view grows from this tile (M.morph)
@@ -77,19 +76,11 @@
     if (app.open === 'remote') { M.haptic(18); M.openRemote(); return; }
     if (app.open === 'controllers') { M.haptic(18); M.openControllers(); return; }
     if (app.open === 'game') { launchGame(app); return; }
-    if (app.open === 'url' && !app.carried && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi; not one carried in its package
+    if (!app.carried && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi; not one carried in its package
     var r = fromEl.getBoundingClientRect();
     appView.style.setProperty('--ox', (r.left + r.width / 2) + 'px');
     appView.style.setProperty('--oy', (r.top + r.height / 2) + 'px');
-    if (app.open === 'url' && app.url) {
-      placeholder.hidden = true;
-      appFrame.hidden = false;
-      appFrame.src = app.url;
-    } else {
-      appFrame.hidden = true;
-      placeholder.hidden = false;
-      placeholder.innerHTML = '<strong>' + M.esc(app.name) + '</strong>Bientôt disponible';
-    }
+    appFrame.src = app.url;
     clearTimeout(closeTimer);           // reopened while closing: keep it open
     openedApp = app;
     setAppOpen(true);
@@ -121,14 +112,12 @@
   };
   function launchGame(app) {
     var b = M.bridge;
-    if (!b || !b.launchGame) {
+    if (!b || !b.playGame) {
       M.showToast('<span>Les jeux se lancent sur la <b>console</b></span>');
       return;
     }
     // Saves per profile; the game's name for the pause menu (shell 0.4.47+).
-    var res = b.playGame
-      ? b.playGame(window.maosKey, app.game.core, app.game.rom, M.currentProfile().id, app.name)
-      : b.launchGame(window.maosKey, app.game.core, app.game.rom, M.currentProfile().id);
+    var res = b.playGame(window.maosKey, app.game.core, app.game.rom, M.currentProfile().id, app.name);
     if (res === 'ok') { M.sfx.open(); M.haptic(18); M.markPlayed(app.id); setTimeout(function () { M.renderShelf(true); }, 600); return; }   // reordered behind the game
     M.haptic(30);
     M.showToast('<span>' + (GAME_ERRORS[res] || 'Impossible de lancer <b>' + M.esc(app.name) + '</b>') + '</span>');

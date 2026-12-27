@@ -77,17 +77,14 @@ the Kubb does not answer.
 |---|---|---|---|
 | `listGames` | → JSON | both | The games on the console |
 | `getSpace` | → JSON | both | `{"games", "free", "total"}`: what the games take on its disk, what is left, in bytes (shell 0.4.97+, Dock 0.7.1+) |
-| `launchGame` | `key, core, rom, profile` → `ok`, `no-rom`, `denied` | both | Starts a game with the profile's saves |
-| `playGame` | `key, core, rom, profile, name` → as above | both | The same, with the name for the pause menu |
+| `playGame` | `key, core, rom, profile, name` → `ok`, `no-rom`, `denied` | both | Starts a game with the profile's saves; its name is for the pause menu |
 | `getStorage` | `key` → JSON `{name: value}` | dock | The interface's own storage (`localStorage` on the portable console): profiles, settings |
 | `setStorage` | `key, name, value` (`null`: removes it) → bool | dock | Writes one entry of it |
 | `gameMenu` | `key, action` → bool | dock | The TV's pause menu: `resume`, `save`, `load` (the pause menu's save), `quit` |
 | `listSaves` | `profile` → JSON | both | A profile's saves |
 | `deleteSave` | `key, profile, path` → bool | both | Deletes one |
 | `chooseSave` | `key, profile, rom, version, from` | both | The save to go on with, of those of `maosSaveChoice` (shell 0.4.93+) |
-| `hasGame` | `file` → bool | both | A downloadable game's file is there |
-| `downloadGame` | `key, id, url, file, sha256` → bool | both | Downloads a free game; progress as `maosDownloadEvent` |
-| `deleteGame` | `key, file` → bool | both | Removes a downloaded game |
+| `deleteGame` | `key, file` → bool | both | Removes one |
 
 ### Apps
 
@@ -109,11 +106,8 @@ the Kubb does not answer.
 | `setServerProfiles` | `key, json` | both | The profiles, kept on the server |
 | `serverLibrary` | `key` → bool | both | The server's games and apps, as `maosLibraryEvent` |
 | `installFromServer` | `key, id, file` → bool | both | Installs one; progress as `maosDownloadEvent` |
-| `listLockedPacks` | → JSON | both | Packs shown with a padlock |
-| `activateCode` | `key, code` | both | A pack's code; the answer as `maosCodeEvent` |
-| `getFamily` | `key` → JSON (`{}` without a server) | both | Members, unlocks, avatars (`docs/MEMBERS.md`) |
+| `getFamily` | `key` → JSON (`{}` without a server) | both | Members and their photos (`docs/MEMBERS.md`) |
 | `refreshFamily` | `key` | both | Asks the server now; `maosServerEvent {"family": true}` if it changed |
-| `setMemberAvatar` | `key, member, avatar` | both | A member wears an avatar (`""`: none) |
 
 ### Controllers
 
@@ -156,11 +150,10 @@ the Kubb does not answer.
 | `maosServerEvent` | JSON | both | The server: linked, backup done, profiles, family. A backup's end: `"sent"`, how many saves made here the server now has; after a game, `"waiting"`: one is not there yet |
 | `maosSaveChoice` | JSON | both | A game's save moved on on two consoles: `{"rom", "from", "versions"}`; then the choice's answer, `{"rom", "chosen"}` or `{"rom", "error"}` |
 | `maosWifiEvent` | JSON | both | Wi-Fi changes and scan results |
-| `maosDownloadEvent` | JSON | both | A download's progress |
+| `maosDownloadEvent` | JSON | both | An install's progress |
 | `maosLibraryEvent` | JSON | both | The server's games and apps, and its disk (`"space"`, as `getSpace`; server 32+) |
 | `maosControllerEvent` | JSON | both | Controllers connected, paired, found |
 | `maosRemotePad` | `state` (`pairing`, `connecting`, `connected`, `error`, `off`) | hand | The Manette app: how the link is; `off`: left with Home held |
-| `maosCodeEvent` | JSON | both | A pack code's answer |
 | `maosRootState` | `state` | both | Root's state, checked at start |
 | `maosMaintenanceEnded` | | hand | Maintenance ended |
 | `maosDockGame` | `json` | dock | A game on the TV: `{"state": "loading"}`, `playing`, `paused` (with `"name"`, `"state_saved"`, `"save_failed"`), `ended` (with `"error"` when it could not start) |

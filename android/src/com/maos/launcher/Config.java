@@ -8,11 +8,11 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * This console's configuration, written by the maOS installer (or by hand):
+ * This console's configuration, written by maOS Admin by cable (or by hand):
  * config.json in maOS's own folder (Android/data/com.maos.launcher/files),
  * or the old /sdcard/maOS/config.json. Modules, personal apps, game names
  * (see README, "The console's configuration"). The UI reads it too (bridge
- * getConfig). A console set up by QR code has none: every module on.
+ * getConfig). None: every module on.
  */
 final class Config {
 

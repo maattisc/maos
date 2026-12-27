@@ -4,6 +4,27 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — What the family does not use is gone
+
+**Decided** (UI 0.9.126, Dock 0.7.14, shell 0.4.101, server 37). Removed:
+- Avatars and badges to unlock. A member keeps their photo, and it is all they wear: on
+  the server's first start, an avatar they wore becomes their photo.
+- Packs and codes ("Activer un code"). The games still in a pack go back to the library.
+- The free games the console downloaded by itself, and installing a phone by QR code
+  (`installer/`, the shell's provisioning).
+- The Windows tools that did what maOS Admin or GitHub do: `release.ps1`,
+  `build.ps1 -Publish`, `pack-game.ps1`, `push.ps1`, `link-server.ps1`, `make-pack.py`.
+- The GitHub key (the repository is public), the phones that are not ours (MIUI, 32-bit
+  processors), RetroArch's and ntfy's leftovers, the Wi-Fi held on 2.4 GHz.
+
+Kept: DS games on the Kubb; members, since they carry the shared saves; the old
+`/sdcard/maOS` folder, still read; `pack-app.ps1`, the only way to make a `.mapp`.
+What the server put aside (`packs-removed/` 30 days, `avatars-removed/` a year) is erased
+later. A console not updated yet still works with this server: a code or an avatar is
+refused, nothing else. Supersedes "Family members, unlocks and protected apps" for the
+unlocks, and all that is said of packs below.
+**Why:** the owner wants fewer things, each of the highest quality.
+
 ## 2026-12-27 — maOS Admin opens whatever it kept
 
 **Decided** (server 36): a screen kept on the device by an older version of maOS Admin and
