@@ -803,6 +803,19 @@ class LibraryTest(ServerCase):
         item = json.loads(body)
         self.assertEqual((item["id"], item["name"], item["platform"]), ("super-jeu", "Super Jeu", "gb"))
 
+    def test_the_same_name_on_two_consoles(self):
+        """Tetris.gb beside Tetris.nes: neither takes the other's place."""
+        ids = []
+        for name in ("Tetris.nes", "Tetris.gb", "Tetris.gb"):       # the last one: the same game again, replaced
+            status, _, body = self.owner("PUT", "library/rom/" + name, name.encode() * 200)
+            self.assertEqual(status, 200, body)
+            ids.append(json.loads(body)["id"])
+        self.assertEqual(ids, ["tetris", "tetris-gb", "tetris-gb"])
+        self.assertEqual([(i["id"], i["platform"]) for i in m.library_items()], [("tetris-gb", "gb"), ("tetris", "nes")])
+        status, _, body = self.owner("PUT", "library/tetris.mgame", package("tetris", rom="tetris.gb", extra={"platform": "gb"}))
+        self.assertEqual(status, 400, body)                          # a package made elsewhere: refused, nothing lost
+        self.assertEqual({i["id"]: i["platform"] for i in m.library_items()}["tetris"], "nes")
+
     def test_wrap_from_files_and_zip(self):
         d = tempfile.mkdtemp(dir=self.data)
         rom = os.path.join(d, "Mon Jeu.sfc")
@@ -1273,11 +1286,25 @@ class UpdateTest(ServerCase):
             c = self.sign_in()
             u = json.loads(self.web("GET", "update?fresh=1", cookie=c, change=False)[2])
             self.assertEqual(u["latest"], m.VERSION + 1)                       # asked again
-            self.assertEqual(len(asked), 1)
+            n = len(asked)
             self.assertEqual(m.latest_version(fresh=True), m.VERSION + 1)      # not again within 30 s
-            self.assertEqual(len(asked), 1)
+            self.assertEqual(len(asked), n)
         finally:
             m.urllib.request.urlopen = real
+
+    def test_only_a_version_whose_tests_passed(self):
+        tagged = set()
+
+        def fake(req, timeout):
+            ref = req.full_url.split("/")[5]
+            if ref != "main" and int(ref.removeprefix("server-v")) not in tagged:
+                raise urllib.error.HTTPError(req.full_url, 404, "no", {}, None)
+            return io.BytesIO(b"VERSION = %d\n" % (m.VERSION + 2 if ref == "main" else int(ref.removeprefix("server-v"))))
+        with mock.patch.object(m.urllib.request, "urlopen", fake):
+            for more, want in ((set(), m.VERSION), ({m.VERSION + 1}, m.VERSION + 1), ({m.VERSION + 2}, m.VERSION + 2)):
+                tagged |= more
+                m.latest_cache.clear()
+                self.assertEqual(m.latest_version(), want)
 
     def test_last_update_and_its_log(self):
         with open(os.path.join(self.data, "update.json"), "w") as f:
@@ -1660,6 +1687,97 @@ class CliTest(unittest.TestCase):
         self.assertIn("on", self.run_cli("admin-web").stdout)
         self.run_cli("admin-web", "off")
         self.assertIn("off", self.run_cli("admin-web").stdout)
+
+
+@unittest.skipIf(os.name == "nt", "sh")
+class UpdateCommandTest(unittest.TestCase):
+    """"maos-server update", as install.sh writes it, on a machine made up here."""
+
+    def setUp(self):
+        self.at = tempfile.mkdtemp(prefix="maos-update-")
+        self.addCleanup(shutil.rmtree, self.at, True)
+        for d in ("opt/maos-server", "etc/maos-server", "etc/systemd/system", "bin", "new/repo/server"):
+            os.makedirs(os.path.join(self.at, d))
+        with open(os.path.join(os.path.dirname(SERVER), "install.sh"), encoding="utf-8") as f:
+            text = f.read().split("cat > /usr/local/bin/maos-server.new <<'EOF'\n")[1].split("\nEOF\n")[0]
+        for d in ("/opt/", "/etc/", "/usr/local/bin/"):
+            text = text.replace(d, self.at + {"/usr/local/bin/": "/bin/"}.get(d, d))
+        self.write("bin/maos-server", text, True)
+        self.write("etc/maos-server/source", "REPO=a/b\nREF=main\n")
+        self.write("etc/systemd/system/maos-server.service", "the unit before")
+        self.server(35, "opt/maos-server")
+        self.write("bin/id", "#!/bin/sh\necho 0\n", True)
+        self.write("bin/sleep", "#!/bin/sh\n", True)
+        self.write("bin/sudo", '#!/bin/sh\n[ "$1" = -u ] && shift 2\nexec env "$@"\n', True)
+        # The service answers with the version installed, unless it is broken.
+        self.write("bin/systemctl", "#!/bin/sh\necho $* >> %s/systemctl\n" % self.at, True)
+        self.write("bin/curl", """#!/bin/sh
+at=%s
+while [ $# -gt 1 ]; do [ "$1" = -o ] && out="$2"; shift; done
+case "$1" in
+  */api/version) f=$at/opt/maos-server/maos-server.py; grep -q broken $f && exit 7; sed -n 's/^VERSION = \\(.*\\)/{"version": \\1}/p' $f;;
+  *) echo "$1" >> $at/asked; tar -czf "$out" -C $at/new repo;;
+esac
+""" % self.at, True)
+
+    def write(self, file, text, run=False):
+        file = os.path.join(self.at, file)
+        with open(file, "w", encoding="utf-8") as f:
+            f.write(text)
+        if run:
+            os.chmod(file, 0o755)
+
+    def server(self, version, where, more=""):
+        self.write(where + "/maos-server.py", "import sys\nVERSION = %d\n%s\nprint(open(%r).read() if 'latest' in sys.argv else 'checked')\nsys.exit('check' in sys.argv)\n"
+                   % (version, more, os.path.join(self.at, "latest")))
+
+    def update(self, latest, *args):
+        self.write("latest", latest)
+        self.write("new/repo/server/install.sh", "cp %s/new/repo/server/maos-server.py %s/opt/maos-server/\necho new > %s/etc/systemd/system/maos-server.service\n" % ((self.at,) * 3))
+        r = subprocess.run([os.path.join(self.at, "bin/maos-server"), "update", *args], capture_output=True, text=True, timeout=30,
+                           env=dict(os.environ, PATH=os.path.join(self.at, "bin") + ":" + os.environ["PATH"]))
+        with open(os.path.join(self.at, "opt/maos-server/maos-server.py")) as f:
+            return r.returncode, int(re.search(r"VERSION = (\d+)", f.read()).group(1)), r.stdout + r.stderr
+
+    def test_the_version_tested_and_a_check_that_warns(self):
+        self.server(36, "new/repo/server")
+        code, version, said = self.update("36 server-v36")
+        self.assertEqual((code, version), (0, 36), said)                 # the check's own answer (1) is not the update's
+        with open(os.path.join(self.at, "asked")) as f:
+            self.assertIn("/tarball/server-v36", f.read())
+
+    def test_up_to_date(self):
+        code, version, said = self.update("35 server-v35")
+        self.assertEqual((code, version), (0, 35))
+        self.assertIn("Up to date", said)
+        self.assertFalse(os.path.exists(os.path.join(self.at, "asked")))
+
+    def test_back_when_it_does_not_start(self):
+        self.server(36, "new/repo/server", "# broken")
+        code, version, said = self.update("36 server-v36")
+        self.assertEqual((code, version), (1, 35), said)
+        self.assertIn("back to version 35", said)
+        with open(os.path.join(self.at, "etc/systemd/system/maos-server.service")) as f:
+            self.assertEqual(f.read(), "the unit before")
+        with open(os.path.join(self.at, "systemctl")) as f:
+            self.assertIn("restart maos-server", f.read())
+
+
+class PurgeTest(unittest.TestCase):
+    def test_what_was_removed_long_ago(self):
+        with tempfile.TemporaryDirectory() as data, mock.patch.object(m, "DATA", data):
+            now = time.time()
+
+            def day(n):
+                return datetime.datetime.fromtimestamp(now - n * 86400).strftime("%Y%m%d-%H%M%S")
+            old = ["library-removed/" + day(31), "consoles-removed/" + day(400), "consoles/salon/deleted/" + day(400)]
+            kept = ["library-removed/" + day(5), "library-removed/notes", "consoles-removed/" + day(200), "family-saves-removed/" + day(200),
+                    "consoles/salon/deleted/" + day(200), "consoles/salon/saves/" + day(900), "library", "family-saves/" + day(900)]
+            for d in old + kept:
+                os.makedirs(os.path.join(data, d, "x"))
+            self.assertEqual(sorted(m.purge(now)), sorted(old))
+            self.assertTrue(all(os.path.isdir(os.path.join(data, d, "x")) for d in kept))
+            self.assertFalse(any(os.path.exists(os.path.join(data, d)) for d in old))
 
 
 if __name__ == "__main__":

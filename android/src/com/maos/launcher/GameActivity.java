@@ -97,7 +97,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
         title = getIntent().getStringExtra("title");
         if (title == null) title = game;
         if (!Games.safeName(core) || !Games.safeName(game) || (profile != null && !Games.safeName(profile))) {
-            message.setText("Ce jeu ne peut pas être lancé");
+            cannot("Ce jeu ne peut pas être lancé");
             return;
         }
         File saves = dir("saves/" + (profile == null ? "default" : profile));
@@ -108,8 +108,10 @@ public class GameActivity extends Activity implements LifecycleOwner {
         // has the same format, so it carries over the first time.
         File old = new File(Games.maosDir(), "saves/" + (profile == null ? "default" : profile) + "/" + base + ".srm");
         if (!srm.isFile() && old.canRead()) {
-            byte[] b = read(old);
-            if (b != null) try { write(srm, b); } catch (IOException e) { /* plays without it */ }
+            try {
+                byte[] b = SaveFile.read(old);
+                if (b != null) SaveFile.write(srm, b);
+            } catch (IOException e) { /* plays without it */ }
         }
 
         new Thread(() -> {
@@ -121,13 +123,29 @@ public class GameActivity extends Activity implements LifecycleOwner {
                     download(url, gameFile);
                 }
                 final File g = gameFile;
-                runOnUiThread(() -> start(core, coreFile, g));
+                byte[] own = SaveFile.read(srm);
+                // A DS game saved with the old melonds core, which kept its own "<game>.sav"
+                // (same bytes): melonDS DS gets it through maOS, as .srm from now on.
+                if (own == null && core.startsWith("melonds")) own = SaveFile.read(new File(srm.getParentFile(), srm.getName().replaceAll("\\.srm$", ".sav")));
+                final byte[] ram = own;
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) start(core, coreFile, g, ram);   // left meanwhile
+                });
+            } catch (SaveFile.Unreadable e) {
+                Log.w("maOS", "game: its save: " + e);
+                runOnUiThread(() -> cannot("La sauvegarde de ce jeu ne peut pas être lue.\nPour ne pas la perdre, le jeu n'est pas lancé."));
             } catch (Exception e) {
                 Log.w("maOS", "game: " + e);
-                runOnUiThread(() -> message.setText(e instanceof IOException && e.getMessage() != null && e.getMessage().startsWith("adresse")
+                runOnUiThread(() -> cannot(e instanceof IOException && e.getMessage() != null && e.getMessage().startsWith("adresse")
                         ? "Ce jeu n'est pas sur la console" : "Ce jeu ne peut pas démarrer. La console a-t-elle internet ?"));
             }
         }, "maos-game").start();
+    }
+
+    /** The game does not start: why, and the way back to maOS. */
+    private void cannot(String why) {
+        message.setText(why + "\n\nTouchez l'écran pour revenir à maOS");
+        message.setOnClickListener(v -> finish());
     }
 
     /** maOS's games folder first, then the old shared one (consoles set up by cable). */
@@ -186,7 +204,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
         return so;
     }
 
-    private void start(String core, File coreFile, File gameFile) {
+    private void start(String core, File coreFile, File gameFile, byte[] ram) {
         GLRetroViewData data = new GLRetroViewData(this);
         data.setCoreFilePath(coreFile.getAbsolutePath());
         data.setGameFilePath(gameFile.getAbsolutePath());
@@ -209,10 +227,6 @@ public class GameActivity extends Activity implements LifecycleOwner {
                 new com.swordfish.libretrodroid.Variable("melonds_language", "French", ""),   // games in several languages: French
             });
         }
-        byte[] ram = read(srm);
-        // A DS game saved with the old melonds core, which kept its own "<game>.sav"
-        // (same bytes): melonDS DS gets it through maOS, as .srm from now on.
-        if (ram == null && core.startsWith("melonds")) ram = read(new File(srm.getParentFile(), srm.getName().replaceAll("\\.srm$", ".sav")));
         if (ram != null) data.setSaveRAMState(ram);       // the game's own save, this profile's
         retro = new GLRetroView(this, data);
         lifecycle.addObserver(retro);
@@ -261,7 +275,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
             if (!due && (!fresh || failed)) return;     // after a failure: tried again every 30 s only
             if (!java.util.Arrays.equals(ram, lastRam)) {
                 failed = true;
-                write(srm, ram);
+                SaveFile.write(srm, ram);
                 lastRam = ram;
                 failed = false;
             }
@@ -364,28 +378,6 @@ public class GameActivity extends Activity implements LifecycleOwner {
         }
     };
 
-    private static byte[] read(File f) {
-        if (!f.isFile()) return null;
-        try (InputStream in = new FileInputStream(f)) {
-            byte[] b = new byte[(int) f.length()];
-            int n = 0;
-            while (n < b.length) { int r = in.read(b, n, b.length - n); if (r < 0) break; n += r; }
-            return b;
-        } catch (IOException e) { return null; }
-    }
-
-    private static void write(File f, byte[] b) throws IOException {
-        File tmp = new File(f.getPath() + ".part");
-        try (FileOutputStream out = new FileOutputStream(tmp)) {
-            out.write(b);
-            out.getFD().sync();                     // on the disk before it takes the last one's place
-        } catch (IOException e) {
-            tmp.delete();
-            throw e;
-        }
-        if (!tmp.renameTo(f)) throw new IOException("rename");
-    }
-
     // ---------------------------------------------------------- Pause menu --
     // In maOS's look: a white rounded card over the frozen game.
 
@@ -412,13 +404,20 @@ public class GameActivity extends Activity implements LifecycleOwner {
         menuItems.clear();
         card.addView(menuButton("Reprendre", true, v -> closePause(null)));
         card.addView(menuButton("Sauvegarder la partie", false, v -> saveState()));
-        if (state.isFile()) card.addView(menuButton("Reprendre la sauvegarde", false, v -> closePause(read(state))));
+        if (state.isFile()) card.addView(menuButton("Reprendre la sauvegarde", false, v -> loadState()));
         card.addView(menuButton("Quitter le jeu", false, v -> quit()));
         dim.addView(card, new FrameLayout.LayoutParams(dp(360), -2, Gravity.CENTER));
         pauseMenu = dim;
         root.addView(dim, new FrameLayout.LayoutParams(-1, -1));
         menuIndex = 0;
         if (pad == null || pad.getVisibility() != View.VISIBLE) selectMenu(0);   // played with a controller: show where it is
+    }
+
+    private void loadState() {
+        byte[] s = null;
+        try { s = SaveFile.read(state); } catch (IOException e) { Log.w("maOS", "load state: " + e); }
+        if (s == null) android.widget.Toast.makeText(this, "Sauvegarde illisible", android.widget.Toast.LENGTH_LONG).show();
+        else closePause(s);
     }
 
     private void closePause(final byte[] load) {
@@ -444,7 +443,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
             try {
                 byte[] s = retro.serializeState(true);
                 if (s == null) throw new IOException("no state");
-                write(state, s);
+                SaveFile.write(state, s);
                 runOnUiThread(() -> {
                     lifecycle.setCurrentState(Lifecycle.State.STARTED);
                     showSaved();
@@ -500,7 +499,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
 
     @Override
     public void onBackPressed() {
-        if (pauseMenu != null) closePause(null);
+        if (retro == null) finish();                    // getting ready, or it cannot start
+        else if (pauseMenu != null) closePause(null);
         else openPause();
     }
 
@@ -532,6 +532,11 @@ public class GameActivity extends Activity implements LifecycleOwner {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (retro == null && Pads.isPad(e.getSource()) && e.getKeyCode() != KeyEvent.KEYCODE_BACK) {
+            String w = e.getAction() == KeyEvent.ACTION_DOWN ? Pads.menuWord(e.getKeyCode()) : null;
+            if ("back".equals(w) || "home".equals(w)) finish();
+            return true;
+        }
         if (retro == null || !Pads.isPad(e.getSource()) || e.getKeyCode() == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e);
         int key = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;

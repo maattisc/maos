@@ -38,7 +38,7 @@ install.sh [domain]` uses the `maos-server.py` beside it and needs no token.
 ## Update
 
 ```sh
-sudo maos-server update           # if GitHub has a newer version: installs it, restarts, then "check"
+sudo maos-server update           # the newest version whose tests passed (tag server-v<version>): installed, or the one before put back if it does not start
 sudo maos-server update --force   # even if not newer
 ```
 
@@ -76,13 +76,13 @@ On the server (over SSH from Linux, macOS, or any computer):
 ```sh
 sudo maos-server add salon        # a console: prints its key, once
 sudo maos-server list
-sudo maos-server remove salon     # it leaves; its saves kept aside in consoles-removed/
+sudo maos-server remove salon     # it leaves; its saves kept aside in consoles-removed/ for a year
 
 sudo maos-server library add ~/Zelda.nes           # a game file (or a zip holding one): made into a .mgame
 sudo maos-server library add ~/Zelda.nes --name "Zelda" --cover ~/zelda.png
 sudo maos-server library add ~/elon.mapp           # a package, as it is
 sudo maos-server library list
-sudo maos-server library remove zelda.mgame        # kept aside in library-removed/
+sudo maos-server library remove zelda.mgame        # kept aside in library-removed/ for 30 days
 
 sudo maos-server saves salon                       # its saves, and those deleted on the console
 sudo maos-server undelete salon 20261130-201500/leo/zelda.srm

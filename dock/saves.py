@@ -27,16 +27,29 @@ def write(path, data):
     os.replace(tmp, path)
 
 
-def give(local, kind, core, rom, profile, data):
-    """A game's save to the console's own (local.py), else put aside."""
+def put(local, kind, core, rom, profile, data):
+    """A game's save to the console's own (local.py): whether it is there."""
     try:
-        if local.put(kind, core, rom, profile, data):
-            return True
+        return bool(local.put(kind, core, rom, profile, data))
     except OSError as e:
         print(f"save: {core}: {e}", flush=True)
+        return False
+
+
+def aside(kind, core, rom, profile, data):
+    """One that cannot be in its place, kept: whether it is."""
     try:
         write(KEPT / f"{time.strftime('%Y%m%d-%H%M%S')}-{profile}-{rom}.{kind}", data)
         print(f"save: {core}: not written in its place, put aside", flush=True)
     except OSError as e:                                 # a full disk: the game goes on, tried again at its next save
         print(f"save: {core}: not put aside either: {e}", flush=True)
+        return False
+    return True
+
+
+def give(local, kind, core, rom, profile, data):
+    """In its place (True), else put aside."""
+    if put(local, kind, core, rom, profile, data):
+        return True
+    aside(kind, core, rom, profile, data)
     return False

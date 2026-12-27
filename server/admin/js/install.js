@@ -164,8 +164,10 @@ export function removeSteps(env, keep) {
     ['Retrait de maOS', async () => {
       await sh(`pm uninstall ${RETROARCH} >/dev/null 2>&1; true`);
       if (keep) {
-        await sh(`mkdir -p ${MAOS_DIR}; for d in roms art saves; do [ -d ${FILES}/$d ] && mkdir -p ${MAOS_DIR}/$d && cp -r ${FILES}/$d/. ${MAOS_DIR}/$d/; done; ` +
-          `[ -f ${FILES}/config.json ] && cp ${FILES}/config.json ${MAOS_DIR}/; true`);
+        // What maOS holds goes with it: not removed unless every file was copied.
+        const kept = await sh(`k=1; mkdir -p ${MAOS_DIR} || k=0; for d in roms art saves; do if [ -d ${FILES}/$d ]; then mkdir -p ${MAOS_DIR}/$d && cp -r ${FILES}/$d/. ${MAOS_DIR}/$d/ || k=0; fi; done; ` +
+          `if [ -f ${FILES}/config.json ]; then cp ${FILES}/config.json ${MAOS_DIR}/ || k=0; fi; echo maos-kept=$k`);
+        if (!kept.includes('maos-kept=1')) throw new Error('les jeux et les sauvegardes n\'ont pas pu être mis de côté (plus assez de place ?) : maOS n\'a pas été retiré');
       }
       const out = await sh(`pm uninstall ${PKG}`);
       if (!out.includes('Success') && (await sh(`pm list packages ${PKG}`)).includes(PKG)) throw new Error('le téléphone a refusé : réessayer');

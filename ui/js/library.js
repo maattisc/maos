@@ -135,7 +135,6 @@
     } else if (e.state === 'done') {
       if (app.server) {                // its package is on the console: read the games and apps again
         M.refreshCatalog();
-        serverApps = serverApps.filter(function (a) { return a.id !== app.id; });
         app = M.appById(app.id) || app;
       }
       installed(app);
@@ -143,7 +142,7 @@
       delete installing[app.id];
       render(true);
       M.haptic(30);
-      M.showToast('<span>Échec du téléchargement de <b>' + M.esc(app.name) + '</b></span>');
+      M.showToast('<span>Échec du téléchargement de <b>' + M.esc(app.name) + '</b>' + (e.message ? ' : ' + M.esc(e.message) : '') + '</span>');
     }
   };
 
@@ -205,7 +204,7 @@
       if (!codePage.hidden) renderCode(CODE_ERRORS[e.error] || CODE_ERRORS.unknown);
     }
   };
-  M.isCodeOpen = function () { return !codePage.hidden; };
+  M.isCodeOpen = function () { return M.isOpen(codePage); };
   M.closeCode = function () { M.closePage(codePage); };
   M.setupBackButton('code-back', M.closeCode);
   var codeButton = $('library-code');
@@ -246,7 +245,7 @@
     });
   }
   function saveLabel(s) {
-    return s.kind === 'save' ? 'Sauvegarde du jeu' : 'Sauvegarde rapide ' + (s.slot < 0 ? 'auto' : 'n° ' + s.slot);
+    return s.kind === 'save' ? 'Sauvegarde du jeu' : 'Sauvegarde rapide' + (s.slot < 0 ? ' auto' : s.slot ? ' n° ' + s.slot : '');
   }
   function when(t) {
     var d = new Date(t);
@@ -342,7 +341,7 @@
     M.origin = from;                   // grows from the round button
     M.openPage(savesPage);
   }
-  M.isSavesOpen = function () { return !savesPage.hidden; };
+  M.isSavesOpen = function () { return M.isOpen(savesPage); };
   M.closeSaves = function () { choice = null; M.closePage(savesPage); };
   M.setupBackButton('saves-back', M.closeSaves);
 
@@ -650,7 +649,7 @@
     render();
     M.openPage(page);
   };
-  M.isLibraryOpen = function () { return !page.hidden; };
+  M.isLibraryOpen = function () { return M.isOpen(page); };
   M.libraryBack = function () { M.closePage(page); };
   M.setupBackButton('library-back', M.libraryBack);
 })();

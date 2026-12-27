@@ -25,6 +25,7 @@ ACTIONS = {"screen": "Suspend", "reboot": "Reboot", "off": "PowerOff"}
 PAGE_GONE_S = 90
 PICTURE_S = 5
 WAKE_S = 2
+SEND_S = 7                 # a save on its way to the server, waited for before sleep and off (logind waits 20)
 KIOSK = re.compile(rb"/chromium\0.*--kiosk\0")
 
 
@@ -135,6 +136,11 @@ class Power:
             if hasattr(game, "send"):
                 game.send("save")                # what the player had not written yet
                 time.sleep(0.3)
+            elif game.state == "paused":
+                try:
+                    game.save()                  # Dolphin's card, not looked at since
+                except OSError as e:
+                    print(f"game: save: {e}", flush=True)
         self.sent()
 
     def finish(self):
@@ -147,10 +153,9 @@ class Power:
         self.sent()
 
     def sent(self):
-        server = self.dock.local.server
-        server.backup()
-        time.sleep(0.1)
-        until(lambda: not server.running, 5)
+        t = self.dock.local.server.backup()      # after the one that may be going on
+        if t:
+            t.join(SEND_S)
 
     # ------------------------------------------------------------ By itself ----
     def picture(self, again=False):

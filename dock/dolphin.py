@@ -19,6 +19,7 @@ import subprocess
 import threading
 import time
 import zipfile
+import zlib
 
 import packages
 import saves
@@ -206,7 +207,9 @@ def recover(local):
         if card and look(card) != out["look"] and not whole(card):
             aside(card, out["rom"], out["profile"])
         elif card and look(card) != out["look"]:
-            saves.give(local, "srm", "dolphin", out["rom"], out["profile"], pack(card))
+            what = ("srm", "dolphin", out["rom"], out["profile"], pack(card))
+            if not saves.put(local, *what) and not saves.aside(*what):
+                raise OSError("no room for the last game's save")      # it stays here: no other game over it
             print("game: dolphin: the save of a game cut short is found again", flush=True)
         OUT.unlink()
     except FileNotFoundError:
@@ -222,6 +225,7 @@ class Dolphin:
         self.wiimote = packages.info(local.home, rom).get("controller") == "wiimote" if local else False
         self.buttons = WII_BUTTONS if self.wiimote else BUTTONS
         self.card = {}                           # the memory card as last saved
+        self.failed = None                       # the one that could not be
         self.user = USER
         self.fds = {}
         self.down = {}                           # per player: the buttons held, by maOS's names
@@ -282,9 +286,13 @@ class Dolphin:
                 if self.proc.poll() is not None:     # else it is still being written
                     aside(card, self.rom, self.profile)
                 return
-            saves.give(self.local, "srm", "dolphin", self.rom, self.profile, pack(card))
-            self.card = card
-            self.note()
+            what = (self.local, "srm", "dolphin", self.rom, self.profile, pack(card))
+            # Put aside once, then tried again as long as the game goes on.
+            if (saves.put if card == self.failed else saves.give)(*what):
+                self.card, self.failed = card, None
+                self.note()
+            else:
+                self.failed = card
 
     def watch(self):
         """Its memory card, looked at every few seconds: sent once it stays the same."""
@@ -330,12 +338,15 @@ class Dolphin:
             threading.Thread(target=self.watch, daemon=True).start()
             self.proc.wait()
             self.save()                          # the last of it
-            OUT.unlink(missing_ok=True)
-            self.tell("ended")
+            if self.failed is None:
+                OUT.unlink(missing_ok=True)
+                self.tell("ended")
+            else:                                # found again at the next start (recover)
+                self.tell("ended", error="Sauvegarde impossible")
         except FileNotFoundError as e:
             print(f"game: dolphin: not there: {e}", flush=True)
             self.tell("ended", error="Ce jeu n'est pas sur la console")
-        except (OSError, zipfile.BadZipFile) as e:
+        except (OSError, zipfile.BadZipFile, zlib.error) as e:
             print(f"game: dolphin: {e}", flush=True)
             self.tell("ended", error="Ce jeu ne peut pas démarrer sur la télé")
         finally:
@@ -414,7 +425,7 @@ class Dolphin:
                 self.proc.send_signal(signal.SIGCONT)
                 return
             self.frames += 1
-            self.tell("paused", has_state=False, frame=f"/dock/game-frame?{self.frames}" if self.frame else "")
+            self.tell("paused", has_state=False, save_failed=self.failed is not None, frame=f"/dock/game-frame?{self.frames}" if self.frame else "")
 
     def resume(self):
         with self.turn:

@@ -169,6 +169,11 @@ jobs:
         run: |
           javac -d build-ci/codes android/src/com/maos/launcher/Codes.java tools/ci/CodesAccess.java tools/ci/CodesTest.java
           java -cp build-ci/codes CodesTest server/tests/codes.tsv
+      - name: An update that waits is never put away, a save never taken for none
+        run: |
+          javac -d build-ci/console android/src/com/maos/launcher/Trial.java android/src/com/maos/launcher/SaveFile.java tools/ci/java/com/maos/launcher/TrialTest.java tools/ci/java/com/maos/launcher/SaveFileTest.java
+          java -cp build-ci/console com.maos.launcher.TrialTest
+          java -cp build-ci/console com.maos.launcher.SaveFileTest
       - name: Who is which player, the same rule as the Kubb's
         run: |
           javac -d build-ci/seats android/src/com/maos/launcher/Seats.java tools/ci/java/com/maos/launcher/SeatsTest.java

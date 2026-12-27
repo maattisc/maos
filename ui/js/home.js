@@ -16,6 +16,7 @@
   M.renderShelf = function (fromStart) {
     var apps = M.installedApps().filter(function (a) { return M.canRun(a) && !M.isOff(a.id); });
     var scroll = fromStart ? 0 : tilesEl.scrollLeft;   // a redraw (uninstall, profile) keeps the place
+    var was = !fromStart && selected && selected.dataset.id;
     tilesEl.innerHTML = '';
     selected = null;
     apps.forEach(function (app, i) {
@@ -30,7 +31,7 @@
         if (selected === tile) M.openApp(app, tile); else select(tile, app.name);
       });
       tilesEl.appendChild(tile);
-      if (i === 0) select(tile, app.name, true);
+      if (i === 0 || app.id === was) select(tile, app.name, true);
     });
     // Empty slots: room for MAOS_EMPTY_SLOTS more apps, and always enough
     // columns to reach the right edge of the screen (two rows, full columns).

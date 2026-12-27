@@ -669,7 +669,7 @@
     showSection(sectionId || SECTIONS[0].id);
     M.openPage(page);
   };
-  M.isSettingsOpen = function () { return !page.hidden; };
+  M.isSettingsOpen = function () { return M.isOpen(page); };
   M.closeSettings = function () { M.closePage(page); };
   M.setupBackButton('settings-back', M.closeSettings);
 })();

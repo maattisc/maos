@@ -27,6 +27,8 @@ API = "https://api.github.com/repos/" + REPO + "/releases?per_page=100&page="
 HERE = pathlib.Path(__file__).resolve().parent
 TRIAL_S = 40
 EVERY_S = 6 * 3600
+LOOK_S = 60
+RETRY_S = 1800                # without an answer: awake again before the network, often
 KINDS = {"ui": ("v", "maos-ui-"), "dock": ("dock-v", "maos-dock-")}
 VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,5}")
 
@@ -130,10 +132,18 @@ class Updates:
 
     def start(self):
         def loop():
-            time.sleep(60)
+            last = 0
             while True:
-                self._check()
-                time.sleep(EVERY_S)
+                time.sleep(LOOK_S)               # the time asleep is not in it: the clock tells it
+                if abs(time.time() - last) < EVERY_S:
+                    continue
+                last = time.time()
+                try:
+                    self._check()
+                except Exception as e:           # whatever it was, the next one takes place
+                    print(f"update: {e!r}", flush=True)
+                if self.status.get("state") == "error":
+                    last -= EVERY_S - RETRY_S
         threading.Thread(target=loop, daemon=True).start()
 
     def check(self):

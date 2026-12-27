@@ -59,6 +59,12 @@ class Server:
         self.running, self.sent = set(), 0
 
     def backup(self):
+        t = threading.Thread(target=self.work, daemon=True)
+        t.start()
+        return t
+
+    def work(self):
+        time.sleep(0.6)                                  # the network takes its time
         self.sent += 1
 
 

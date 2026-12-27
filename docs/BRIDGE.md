@@ -66,7 +66,7 @@ the Kubb does not answer.
 |---|---|---|---|
 | `getWifiLevel` | → 0 (none) to 3 | both | Signal, for the status bar |
 | `isWifiAvailable` | → bool | both | maOS can scan and join networks itself |
-| `getWifiStatus` | → JSON `{"enabled", "connected", "ssid", "level", "connecting"}` | both | The Wi-Fi now |
+| `getWifiStatus` | → JSON `{"enabled", "connected", "ssid", "level", "connecting"}` (Kubb: `wired`, on by its cable) | both | The Wi-Fi now |
 | `scanWifi` | → JSON list | both | Last results; fresh ones as `maosWifiEvent` |
 | `connectWifi` | `key, ssid, password` → bool | both | Joins a network (empty password: open, or kept: `known` in the Kubb's list) |
 | `disconnectWifi` | `key` → bool | both | Leaves it |

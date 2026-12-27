@@ -3,6 +3,7 @@
 TV, its players, games installed, played (a made-up Dolphin) and saved for the
 family; its updates, on trial, and back when they fail. Run: python3 tools/ci/dock-local-test.py"""
 import hashlib
+import http.server
 import importlib.util
 import io
 import json
@@ -163,6 +164,7 @@ class WifiTest(unittest.TestCase):
     def setUp(self):
         self.kept = {"u1": ["Maison", "right-one", "home"]}               # id: network, password, name
         self.on, self.near, self.told = None, {"Maison", "Voisin"}, []
+        self.cable = False
         self.right = {"Maison": "right-one", "Voisin": "theirs-12"}
         old = wifi.run
         self.addCleanup(lambda: setattr(wifi, "run", old))
@@ -171,6 +173,8 @@ class WifiTest(unittest.TestCase):
 
     def nmcli(self, *a, timeout=10):
         a = [x for i, x in enumerate(a) if x != "--wait" and (not i or a[i - 1] != "--wait")]
+        if "TYPE,STATE" in a:
+            return True, "wifi:disconnected\n" + "ethernet:connected\n" * self.cable, ""
         if "device" in a and "DEVICE,TYPE" in a:
             return True, "wlan0:wifi\n", ""
         if "list" in a:
@@ -206,6 +210,13 @@ class WifiTest(unittest.TestCase):
         self.assertTrue(until(lambda: not self.wifi.joining and len(self.told) > 1))
         said, self.told[:] = self.told[-1], []
         return said.get("error"), self.on
+
+    def test_a_cable_is_the_network_too(self):
+        self.assertEqual((self.wifi.status().get("wired"), self.wifi.level()), (False, 0))
+        self.cable = True
+        self.assertEqual((self.wifi.status()["wired"], self.wifi.level()), (True, 3))
+        self.on = "Maison"                                                # seen at the next question, no event
+        self.assertTrue(self.wifi.status()["connected"])
 
     def test_a_network_kept_needs_no_password(self):
         self.assertEqual({n["ssid"]: n["known"] for n in self.wifi.networks()["networks"]}, {"Maison": True, "Voisin": False})
@@ -518,6 +529,39 @@ class UpdatesTest(Case):
         os.replace(self.place, self.place.parent / "dock-before")
         self.keep()
         self.assertTrue((self.place / "maos-dock.py").is_file())
+
+    def test_a_connection_cut_is_only_a_time_without_network(self):
+        cut = http.server.BaseHTTPRequestHandler
+
+        class Cut(cut):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "1000")
+                self.end_headers()
+                self.wfile.write(b"only this")
+
+            def log_message(self, *a):
+                pass
+        web = ThreadingHTTPServer(("127.0.0.1", 0), Cut)
+        self.addCleanup(web.server_close)
+        self.addCleanup(web.shutdown)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        with self.ask_was("http://127.0.0.1:%d/" % web.server_address[1]) as r, self.assertRaises(OSError):
+            r.read()
+
+    def test_the_updates_go_on_whatever_happens(self):
+        was = updates.LOOK_S, updates.EVERY_S
+        updates.LOOK_S, updates.EVERY_S = 0.02, 0.05
+        tries = []
+
+        def bad():
+            tries.append(1)
+            if len(tries) < 3:
+                raise RuntimeError("never seen before")
+        self.up._check = bad
+        self.up.start()
+        self.assertTrue(until(lambda: len(tries) > 3, 3))
+        updates.LOOK_S, updates.EVERY_S = was[0], 1e9
 
     def test_shell_waits_for_the_game(self):
         (self.place.parent / "keep-shell").touch()
