@@ -54,7 +54,7 @@ final class FamilySaves {
     static final Map<String, String> SYSTEMS = new HashMap<>();
     static {
         for (String s : ("nes=nes gb=gb gbc=gbc gba=gba sfc=snes smc=snes md=md gen=md bin=md sms=sms gg=gg nds=nds "
-                + "rvz=gc iso=gc").split(" ")) SYSTEMS.put(s.substring(0, s.indexOf('=')), s.substring(s.indexOf('=') + 1));
+                + "z64=n64 n64=n64 v64=n64 rvz=gc iso=gc").split(" ")) SYSTEMS.put(s.substring(0, s.indexOf('=')), s.substring(s.indexOf('=') + 1));
     }
 
     /** "<profile>/<game>" being played on the console: its save is the game's. */

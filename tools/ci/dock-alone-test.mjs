@@ -64,13 +64,17 @@ try {
   check(await page.evaluate(() => JSON.parse(window.MaOS.installFromServer(window.maosKey, 'essai', 'essai.mgame'))), 'a game of the server is asked for');
   check(await until(() => page.evaluate(() => JSON.parse(window.MaOS.listGames()).length === 1)), 'and installed');
   await page.reload();
-  await until(() => page.evaluate(() => !!window.maos.appById('disque')));
-  // A disc is turned off, never uninstalled from the TV: only the computer can bring it back.
+  await until(() => page.evaluate(() => !!window.maos.appById('essai')));
+  // What the server has is deleted; a disc it has not is turned off: only the computer can bring it back.
   await page.evaluate(() => window.MaOS.installFromServer(window.maosKey, 'disque', 'disque.mgame'));
   await until(() => page.evaluate(() => JSON.parse(window.MaOS.listGames()).length === 2));
   await page.evaluate(() => { window.maos.refreshCatalog(); window.maos.openLibrary(); });
   const buttons = async (id) => { await page.click(`[data-select="${id}"]`); return page.evaluate(() => [!!document.querySelector('[data-off]'), !!document.querySelector('[data-uninstall]')].join()); };
-  check(await buttons('disque') === 'true,false' && await buttons('essai') === 'false,true', 'a disc is turned on and off, a small game deleted');
+  check(await until(async () => await buttons('disque') === 'false,true') && await buttons('essai') === 'false,true', "the server's games are deleted, a disc too");
+  harness.stdin.write('drop disque\n');
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { window.maos.libraryBack(); window.maos.openLibrary(); });
+  check(await until(async () => await buttons('disque') === 'true,false') && await buttons('essai') === 'false,true', 'a disc the server has not is turned on and off');
   await page.reload();
   await until(() => page.evaluate(() => !!window.maos.appById('disque')));
   // Turned off in the Bibliothèque: still on the console, not on the home, even after a restart.

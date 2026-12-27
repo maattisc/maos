@@ -6,8 +6,8 @@ direction; never rewrite an old one (mark it superseded instead).
 
 ## 2026-12-27 — On/off for the discs only, Supprimer for the rest
 
-**Decided** (UI 0.9.123): Désactiver / Activer is for what no server has: the discs, on
-the Kubb alone. All the rest (small games, N64, apps) has Supprimer, confirmed: it is
+**Decided** (UI 0.9.123): Désactiver / Activer is for what the server has not: the discs, on
+the Kubb alone (one the server has is deleted, as the rest). All the rest (small games, N64, apps) has Supprimer, confirmed: it is
 installed again from the server. One of them turned off before is on the home again.
 Takes back part of "A game may be turned off without leaving the console".
 **Why:** said by the owner, who turned the app Cadeau off when they meant to delete it.

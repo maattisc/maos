@@ -735,9 +735,17 @@
     return app;
   };
   // Turned off in the Bibliothèque: on the console still, not on the home. Only a
-  // disc: it is on no server, the rest is deleted there and installed again.
+  // disc the server does not have: the rest is deleted there and installed again.
+  var onServer = load('maos.server', []);              // its last list
+  M.setServerList = function (ids) {
+    if (ids.join() === onServer.join()) return;
+    onServer = ids;
+    store('maos.server', ids);
+    M.renderShelf();
+  };
+  M.canTurnOff = function (app) { return !!app && !!app.disc && onServer.indexOf(app.id) === -1; };
   var off = load('maos.off', []);
-  M.isOff = function (id) { var a = M.appById(id); return !!a && !!a.disc && off.indexOf(id) !== -1; };
+  M.isOff = function (id) { return off.indexOf(id) !== -1 && M.canTurnOff(M.appById(id)); };
   M.setOff = function (id, yes) {
     off = off.filter(function (x) { return x !== id && installed.indexOf(x) !== -1; });   // forget uninstalled apps
     if (yes) off.push(id);

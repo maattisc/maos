@@ -32,6 +32,7 @@
     M.serverSpaceChanged(e.items ? e.space : null);
     if (!e.items) return;              // unreachable: the last list stays
     serverApps = e.items.map(M.serverApp);
+    M.setServerList(serverApps.map(function (a) { return a.id; }));
     if (!page.hidden) render(true);
   };
   // An app of the catalog, or one of the server's.
@@ -494,7 +495,7 @@
 
   // The panel: the game in focus, whole on the screen (it never scrolls).
   // Its cover, console, name, year and players; one button that installs it;
-  // once installed, one that deletes it (a disc, on no server: that
+  // once installed, one that deletes it (a disc the server has not: that
   // takes it off the home or puts it back); and a round one, a game's saves
   // (their own page).
   function panel(app) {
@@ -510,7 +511,7 @@
       (details ? '<div class="panel-meta">' + details + '</div>' : '') +
       '<div class="panel-actions">' +
         (!on || busy ? getButton(app, 'wide')
-          : app.disc
+          : M.canTurnOff(app)
           ? '<button class="get-btn wide toggle" data-off="' + app.id + '">' + (M.isOff(app.id) ? 'Activer' : 'Désactiver') + '</button>'
           : '<button class="get-btn wide uninstall" data-uninstall="' + app.id + '">Supprimer</button>') +
         (on && app.open === 'game' && bridge && bridge.listSaves

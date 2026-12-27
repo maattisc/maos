@@ -98,6 +98,9 @@ try:
             dock.wait(20)
             dock = start()
             continue
+        if line.startswith("drop "):                 # a game the server no longer has
+            (library / f"{line.split()[1]}.mgame").unlink()
+            continue
         if line.strip() == "login":
             print(m.new_admin_link(f"http://127.0.0.1:{port}"), flush=True)
             continue
