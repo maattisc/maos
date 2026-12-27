@@ -10,15 +10,13 @@
 # every future version of the shell must be signed with the same key).
 #
 # -Kiosk makes maOS the device owner, which Android only accepts on a phone
-# with no account (Google, Xiaomi...). Undo from the PC:
+# with no account (Google...). Undo from the PC:
 #   adb shell dpm remove-active-admin com.maos.launcher/.AdminReceiver
-
 #
-# -Publish puts the APK on GitHub as release "shell-v<versionName>" (asset
-# maos-shell-<versionName>.apk): rooted consoles install it by themselves,
-# no USB needed. Commit android/ first (the tag points at HEAD).
+# To publish a version: merge it on main, GitHub does the rest
+# (.github/workflows/release.yml).
 
-param([switch]$Install, [switch]$Kiosk, [switch]$Publish)
+param([switch]$Install, [switch]$Kiosk)
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -61,7 +59,6 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $libJars = @()
 $libRes = @()
 $libPackages = @()
-$abis = @('arm64-v8a', 'armeabi-v7a')                 # phones; old ones may be 32-bit
 foreach ($lib in Get-ChildItem "$root\android\libs") {
   if ($lib.Extension -eq '.jar') { $libJars += $lib.FullName; continue }
   if ($lib.Extension -ne '.aar') { continue }
@@ -119,10 +116,8 @@ Get-ChildItem "$out\dex" -Filter *.dex | ForEach-Object {
   [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $_.Name) | Out-Null
 }
 # Native libraries from the AARs (LibretroDroid's emulation engine).
-foreach ($abi in $abis) {
-  Get-ChildItem "$out\aar\*\jni\$abi\*.so" -ErrorAction SilentlyContinue | ForEach-Object {
-    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, "lib/$abi/$($_.Name)") | Out-Null
-  }
+Get-ChildItem "$out\aar\*\jni\arm64-v8a\*.so" | ForEach-Object {
+  [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, "lib/arm64-v8a/$($_.Name)") | Out-Null
 }
 # Assets are added here rather than with "aapt2 link -A": on Windows aapt2 stores
 # them with backslashes ("assets/ui\css\maos.css"), which Android cannot find.
@@ -154,21 +149,6 @@ Run "$bt\apksigner.bat" @('verify', "$out\maos.apk")
 $size = [math]::Round((Get-Item "$out\maos.apk").Length / 1KB)
 Write-Host "Built $out\maos.apk ($size KB)" -ForegroundColor Green
 
-if ($Publish) {
-  $version = ([xml](Get-Content "$root\android\AndroidManifest.xml")).manifest.versionName
-  $tag = "shell-v$version"
-  if (git -C $root status --porcelain -- android) { throw 'android/ has uncommitted changes: commit them first.' }
-  if (git -C $root tag --list $tag) { throw "$tag already exists: raise versionName in AndroidManifest.xml." }
-  Step "Publishing $tag on GitHub"
-  $asset = "$out\maos-shell-$version.apk"
-  Copy-Item "$out\maos.apk" $asset
-  Run 'git' @('-C', $root, 'tag', '-a', $tag, '-m', "maOS shell $version")
-  Run 'git' @('-C', $root, 'push', 'origin', $tag)
-  Run 'gh' @('release', 'create', $tag, $asset, '--repo', 'maattisc/maos', '--title', "maOS shell $version",
-    '--notes', 'Android shell: rooted consoles install it by themselves.', '--latest=false')
-  & "$root\tools\prune-releases.ps1"                  # only the newest releases stay
-}
-
 if ($Install) {
   Step 'Installing on the phone'
   Run 'adb' @('install', '-r', '-t', "$out\maos.apk")
@@ -176,11 +156,11 @@ if ($Install) {
   Run 'adb' @('shell', 'cmd', 'package', 'set-home-activity', "$pkg/.MainActivity")
   # Wi-Fi in maOS: seeing network names needs the location permission and location on.
   Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.ACCESS_FINE_LOCATION')
-  # Games: each profile's RetroArch settings and saves live in /sdcard/maOS.
+  # Games and saves an older maOS kept in /sdcard/maOS.
   Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.READ_EXTERNAL_STORAGE')
   Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.WRITE_EXTERNAL_STORAGE')
   Run 'adb' @('shell', 'settings', 'put', 'secure', 'location_mode', '3')
-  # Games (RetroArch) follow the system rotation: landscape, like maOS.
+  # Landscape, like maOS.
   Run 'adb' @('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
   Run 'adb' @('shell', 'settings', 'put', 'system', 'user_rotation', '1')
   # Even screens that ask for portrait (Android's settings) stay landscape.
@@ -194,23 +174,10 @@ if ($Install) {
     if ($owners -and ($owners -join ' ') -match $pkg) {
       Write-Host '   maOS is already the device owner.'
     } else {
-      # Fails while the phone still has an account (Google, Xiaomi...).
+      # Fails while the phone still has an account (Google...).
       Run 'adb' @('shell', 'dpm', 'set-device-owner', "$pkg/.AdminReceiver")
     }
   }
-  # Read-only GitHub key used by the console to download maOS updates from the
-  # private repo. Kept next to the signing key, never committed.
-  $tokenFile = "$root\android\keystore\github-token.txt"
-  $startArgs = @('shell', 'am', 'start', '-n', "$pkg/.MainActivity")
-  if (Test-Path $tokenFile) {
-    $token = (Get-Content $tokenFile -Raw).Trim()
-    if ($token) {
-      $startArgs += @('--es', 'maos_github_token', $token)
-      Write-Host '   Sending the GitHub update key to the console.'
-    }
-  } else {
-    Write-Host "   No update key ($tokenFile): updates from GitHub stay off." -ForegroundColor Yellow
-  }
-  Run 'adb' $startArgs
+  Run 'adb' @('shell', 'am', 'start', '-n', "$pkg/.MainActivity")
   Write-Host 'maOS is installed and set as the home screen.' -ForegroundColor Green
 }

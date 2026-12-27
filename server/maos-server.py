@@ -2,9 +2,8 @@
 """maOS server: one household's consoles keep their game saves here,
 and find the family's games and apps (the Bibliothèque's "Sur le serveur").
 
-Optional (maOS works without it). Each console is linked by cable from a PC
-with its own key (tools/link-server.ps1); the server only answers the
-consoles it knows. Python 3 standard library only; it listens on localhost
+Optional (maOS works without it). Each console is linked with a QR code and
+has its own key; the server only answers the consoles it knows. Python 3 standard library only; it listens on localhost
 and a web server in front (Caddy, see server/README.md) gives it HTTPS.
 
     maos-server.py add <console>     new console: prints its key (shown once)
@@ -15,7 +14,6 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py notify [<webhook>|test|off]   where alerts go (a Discord channel's webhook)
     maos-server.py admin-link [--url https://...]   a one-time link (QR code) to the web page, for a phone
     maos-server.py pair <console> [--url ...]       a QR code the console scans to link itself (no cable)
-    maos-server.py pack list|create|code|revoke|remove    packs and their codes (docs/MPACK.md)
     maos-server.py admin-web [on|off|<id>]   the web page: on, off, sign a device out; none: show
     maos-server.py saves <console>   its saves, and those deleted on it
     maos-server.py undelete <console> <when>/<profile>/<file>   put a deleted save back
@@ -43,21 +41,17 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     notify.json, check-state.json    where alerts go; the problems the last alert told
     admin.json                       the web page: on/off, one-time links and sessions (hashed)
     pairing.json                     consoles' pairing codes (hashed, 10 minutes, once)
-    packs/<id>/                      a pack: pack.json (code hashes), its packages, uses.json
-    consoles/<console>/unlocked.json the packs this console opened with a code
     library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
-    members.json, unlocks.json       the family's members and what they unlocked (docs/MEMBERS.md)
+    members.json                     the family's members (docs/MEMBERS.md)
     family-saves/<member>/<system>/<file>/   a member's save: its versions and index.json
     family-saves-removed/...         those of members removed
     consoles/<console>/profiles-back.json   deleted profiles put back in maOS Admin, not taken yet
-    avatars/<id>.png|jpg|webp        the vault's pictures (members' faces): owner and consoles only
+    avatars/<member>.png|jpg|webp    the members' photos: for the owner and the consoles only
 
 API, every call with "Authorization: Bearer <key>":
     POST   /v1/pair  (no key)              body {"code"}: a pairing code (QR) -> {"console", "key"}
     POST   /v1/link  (no key)              a console with no camera asks: {"id", "secret", "code", "url", "svg", "seconds"}
     GET    /v1/link/<id>  (its secret)     {"state": "waiting"}, then once {"console", "key"}
-    POST   /v1/redeem                      body {"code"}: a pack's code -> {"state", "id", "name", "items"}
-                                           (404 unknown, 409 used, 410 expired, 400 not a code)
     GET    /v1/hello                       {"console": name}
     GET    /v1/saves                       {"files": [{"path", "size", "mtime"}], "gone": [the same]}
     GET    /v1/saves/<profile>/<file>      the file
@@ -70,8 +64,8 @@ API, every call with "Authorization: Bearer <key>":
                                            "space": {"games", "free", "total"}} (bytes on the server's disk)
     GET    /v1/library/<file>              the package
     GET    /v1/library/<file>/cover        its cover.png
-    GET    /v1/members                     the family: {"members", "unlocks", "avatars": [{"id", "size", "mtime"}]}
-    GET    /v1/avatars/<id>                a picture of the family (worn, a member's own, or unlocked)
+    GET    /v1/members                     the family: {"members", "avatars": [{"id", "size", "mtime"}]}
+    GET    /v1/avatars/<member>            a member's photo
     GET    /v1/family/saves                the members' saves, the same for every console: {"saves": [{"member",
                                            "system", "file", "head", "conflicts": [versions], "deleted"}]}
                                            (a version: {"id", "from", "console", "size", "mtime", "when", "sha"})
@@ -80,15 +74,12 @@ API, every call with "Authorization: Bearer <key>":
                                            -> {"state": "saved"|"same"|"conflict"|"behind", "version", "head"}
     POST   /v1/family/saves/<member>/<system>/<file>   body {"version", "from"}: that version is the current one
     DELETE /v1/family/saves/<member>/<system>/<file>   header X-Version (409: it moved on meanwhile)
-    POST   /v1/unlocks                     body {"member", "kind", "item", "from"}: an unlock given by a brick
-    POST   /v1/members/<id>/avatar         body {"avatar"}: one of the member's avatars, or null
 
 The owner's routes for the family (and maOS Admin's, under /admin/api/):
 GET members (with the consoles' linked profiles), POST members {name, color},
-POST members/<id> {name, color, avatar}, DELETE members/<id>; PUT, GET and
-DELETE avatars/<id> (a PNG, JPEG or WebP, 4 MB at most); POST unlocks
-{member, kind, item} and unlocks/remove; GET members/<id>/saves (with their
-versions) and members/<id>/saves/<system>/<file>/<version>, POST
+POST members/<id> {name, color}, DELETE members/<id>; PUT, GET and DELETE
+avatars/<member> (their photo: a PNG, JPEG or WebP, 4 MB at most); GET
+members/<id>/saves (with their versions) and members/<id>/saves/<system>/<file>/<version>, POST
 members/<id>/saves {system, file, version, from}.
 """
 
@@ -112,7 +103,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 36                       # maos-server update and the web page compare it with GitHub's
+VERSION = 37                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -253,6 +244,18 @@ def console_of_device(device):
     return max(names, key=lambda n: (n in linked, read_seen(n).get("seen", "")))
 
 
+def read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            v = json.load(f)
+        return v if isinstance(v, type(default)) else default
+    except ValueError:
+        shutil.copy2(path, path + ".damaged")      # the next write must not be the end of it
+        return default
+    except OSError:
+        return default
+
+
 def stamp():
     return datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
@@ -363,15 +366,14 @@ def library_items():
 
 
 def library_space():
-    """What the games take on the server's disk (the packs' too), and what is left."""
-    games = 0
-    for root in [library_dir()] + [os.path.join(packs_dir(), p) for p in pack_ids()]:
-        for f in os.listdir(root) if os.path.isdir(root) else []:
-            if f.endswith(".mgame"):
-                try:
-                    games += os.path.getsize(os.path.join(root, f))
-                except OSError:          # removed meanwhile
-                    pass
+    """What the games take on the server's disk, and what is left."""
+    games, root = 0, library_dir()
+    for f in os.listdir(root) if os.path.isdir(root) else []:
+        if f.endswith(".mgame"):
+            try:
+                games += os.path.getsize(os.path.join(root, f))
+            except OSError:              # removed meanwhile
+                pass
     disk = shutil.disk_usage(DATA)
     return {"games": games, "free": disk.free, "total": disk.total}
 
@@ -418,8 +420,8 @@ def library_remove(file):
 # What was removed is kept aside, dated, then erased: a game takes room and
 # can be added again; a save is small, and nobody can make it again.
 
-REMOVED = (("library-removed", 30), ("packs-removed", 30),
-           ("consoles-removed", 365), ("family-saves-removed", 365))    # days
+REMOVED = (("library-removed", 30), ("packs-removed", 30), ("consoles-removed", 365),
+           ("family-saves-removed", 365), ("avatars-removed", 365))     # days
 REMOVED_SAVES = 365
 
 
@@ -449,8 +451,8 @@ def purge_daily():
 
 
 # --------------------------------------------------------------- Packing ----
-# A bare game file becomes a game package (.mgame, docs/PACKAGES.md), the
-# same way as tools/pack-game.ps1: recognised by its CRC32 in the libretro
+# A bare game file becomes a game package (.mgame, docs/PACKAGES.md):
+# recognised by its CRC32 in the libretro
 # database's No-Intro list (its exact title), year and players from the same
 # database, box art, title screen and screenshot from libretro-thumbnails.
 # The database lists are cached in DATA/cache. Without network, the game
@@ -769,16 +771,13 @@ class Handler(BaseHTTPRequestHandler):
         with open(path, "rb") as fh:
             shutil.copyfileobj(fh, self.wfile, 1024 * 1024)
 
-    def library_get(self, parts, console=None):
-        """GET library, library/<file>, library/<file>/cover; False when not one of them.
-        A console sees the packs open to it too; the owner (console None), every package."""
+    def library_get(self, parts):
+        """GET library, library/<file>, library/<file>/cover; False when not one of them."""
         if parts == ["library"]:
-            self.reply(200, {"items": console_library(console) if console else library_items(), "space": library_space()})
+            self.reply(200, {"items": library_items(), "space": library_space()})
             return True
         if len(parts) in (2, 3) and parts[0] == "library":
-            path = console_package(console, parts[1]) if console else (library_file(parts[1]) or next(
-                (os.path.join(packs_dir(), p, parts[1]) for p in pack_ids()
-                 if PACKAGE.match(parts[1]) and os.path.isfile(os.path.join(packs_dir(), p, parts[1]))), None))
+            path = library_file(parts[1])
             if not path or (len(parts) == 3 and parts[2] != "cover"):
                 self.fail(404, "no such package")
             elif len(parts) == 2:
@@ -791,6 +790,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.fail(404, "no cover")
             return True
         return False
+
+    def photo(self, mid):
+        path, kind = avatar_path(mid) if is_member(mid) else (None, None)
+        return self.send_file(path, kind) if path else self.fail(404, "no such photo")
 
     def body(self, limit):
         try:
@@ -881,11 +884,11 @@ class Handler(BaseHTTPRequestHandler):
         if parts == ["hello"]:
             return self.reply(200, {"console": console})
         if parts == ["members"]:                # the family (docs/MEMBERS.md)
-            return self.reply(200, family(False))
+            # "unlocks" is gone: a page before 0.9.126 still reads it.
+            return self.reply(200, dict(family(), unlocks=[]))
         if len(parts) == 2 and parts[0] == "avatars":
-            path, kind = avatar_path(parts[1]) if parts[1] in family_avatar_ids() else (None, None)
-            return self.send_file(path, kind) if path else self.fail(404, "no such avatar")
-        if self.library_get(parts, console):
+            return self.photo(parts[1])
+        if self.library_get(parts):
             return
         if parts == ["saves"]:
             root = os.path.join(console_dir(console), "saves")
@@ -1028,18 +1031,14 @@ class Handler(BaseHTTPRequestHandler):
 # ------------------------------------------------------- Family members ----
 # docs/MEMBERS.md. A member is one person of the family, the same on every
 # console: made by the owner in maOS Admin (Famille), to which a console's
-# profiles may be linked. Avatars are the vault's pictures (faces: private),
-# given only to the owner and to the family's consoles (their key is their
-# pass). An unlock: a member, a kind (avatar...), an item, the brick that gave
-# it, when; each brick ignores the kinds it does not know.
+# profiles may be linked. A member may have a photo (a face: private), given
+# only to the owner and to the family's consoles (their key is their pass).
 #
-#   members.json   {"members": [{"id", "name", "color", "avatar": <avatar id> or null, "created"}]}
-#   avatars/<id>.png|jpg|webp
-#   unlocks.json   {"unlocks": [{"member", "kind", "item", "from", "when"}]}
+#   members.json   {"members": [{"id", "name", "color", "created"}]}
+#   avatars/<member>.png|jpg|webp   their photo
 
 MEMBER_COLORS = ("blue", "pink", "orange", "green", "purple", "red", "teal", "black")   # maOS's profile colours
-ITEM = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")        # a member's or avatar's id, an unlock's kind and item
-BRICK = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")       # which brick gave an unlock: maos, admin, mcu-visions...
+MEMBER = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")      # a member's id
 MAX_AVATAR = 4 * 1024 * 1024
 AVATAR_TYPES = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 
@@ -1048,16 +1047,12 @@ def members_file():
     return os.path.join(DATA, "members.json")
 
 
-def unlocks_file():
-    return os.path.join(DATA, "unlocks.json")
-
-
 def avatars_dir():
     return os.path.join(DATA, "avatars")
 
 
 def read_members():
-    return [x for x in read_json(members_file(), {}).get("members", []) if isinstance(x, dict) and ITEM.match(str(x.get("id", "")))]
+    return [x for x in read_json(members_file(), {}).get("members", []) if isinstance(x, dict) and MEMBER.match(str(x.get("id", "")))]
 
 
 def write_private(path, value):
@@ -1065,17 +1060,9 @@ def write_private(path, value):
     os.chmod(path, 0o600)
 
 
-def read_unlocks():
-    return [u for u in read_json(unlocks_file(), {}).get("unlocks", []) if isinstance(u, dict)]
-
-
-def member_by_id(mid):
-    return next((x for x in read_members() if x["id"] == mid), None)
-
-
 def avatar_path(aid):
-    """(path, type) of an avatar, or (None, None)."""
-    if not ITEM.match(aid or ""):
+    """(path, type) of a member's photo, or (None, None)."""
+    if not MEMBER.match(aid or ""):
         return None, None
     for ext, kind in AVATAR_TYPES.items():
         path = os.path.join(avatars_dir(), "%s.%s" % (aid, ext))
@@ -1093,18 +1080,6 @@ def avatar_ext(data):
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "webp"
     return None
-
-
-def avatar_list(ids=None):
-    """[{"id", "size", "mtime"}]: the avatars (only those in ids, if given)."""
-    out = []
-    root = avatars_dir()
-    for f in sorted(os.listdir(root)) if os.path.isdir(root) else []:
-        aid, _, ext = f.rpartition(".")
-        if ext in AVATAR_TYPES and ITEM.match(aid) and (ids is None or aid in ids):
-            st = os.stat(os.path.join(root, f))
-            out.append({"id": aid, "size": st.st_size, "mtime": st.st_mtime_ns // 1_000_000})
-    return out
 
 
 def clean_name(name):
@@ -1125,14 +1100,14 @@ def add_member(name, color):
         mid = None
         while not mid or any(x["id"] == mid for x in members) or avatar_path(mid)[0]:
             mid = "m-" + secrets.token_hex(3)
-        member = {"id": mid, "name": name, "color": color, "avatar": None,
+        member = {"id": mid, "name": name, "color": color,
                   "created": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
         write_private(members_file(), {"members": members + [member]})
     return member
 
 
 def update_member(mid, args):
-    """Changes what args gives: name, color, avatar (an avatar's id, or null)."""
+    """Changes what args gives: name, color."""
     with lock:
         members = read_members()
         member = next((x for x in members if x["id"] == mid), None)
@@ -1147,23 +1122,17 @@ def update_member(mid, args):
             if args["color"] not in MEMBER_COLORS:
                 raise ValueError("a colour: " + ", ".join(MEMBER_COLORS))
             member["color"] = args["color"]
-        if "avatar" in args:
-            if args["avatar"] is not None and not avatar_path(str(args["avatar"]))[0]:
-                raise ValueError("no such avatar")
-            member["avatar"] = args["avatar"]
         write_private(members_file(), {"members": members})
     return member
 
 
 def remove_member(mid):
-    """The member, their unlocks and their own avatar (the one named after them) go;
-    their saves are kept aside in family-saves-removed/."""
+    """The member and their photo go; their saves are kept aside in family-saves-removed/."""
     with lock:
         members = read_members()
         if not any(x["id"] == mid for x in members):
             raise KeyError("no such member")
         write_private(members_file(), {"members": [x for x in members if x["id"] != mid]})
-        write_private(unlocks_file(), {"unlocks": [u for u in read_unlocks() if u.get("member") != mid]})
         folder = os.path.join(DATA, "family-saves", mid)
         if os.path.isdir(folder):
             gone = os.path.join(DATA, "family-saves-removed", stamp(), mid)
@@ -1173,8 +1142,8 @@ def remove_member(mid):
 
 
 def save_avatar(aid, data):
-    if not ITEM.match(aid or ""):
-        raise ValueError("an avatar's id: lowercase letters, digits and -")
+    if not is_member(aid):
+        raise KeyError("no such member")
     ext = avatar_ext(data or b"")
     if not ext:
         raise ValueError("a picture: PNG, JPEG or WebP")
@@ -1190,66 +1159,13 @@ def save_avatar(aid, data):
 
 
 def remove_avatar(aid):
-    """False when there was none. Members wearing it wear none."""
+    """False when there was none."""
     path, _ = avatar_path(aid)
     if not path:
         return False
     with lock:
         os.remove(path)
-        members = read_members()
-        if any(x.get("avatar") == aid for x in members):
-            for x in members:
-                if x.get("avatar") == aid:
-                    x["avatar"] = None
-            write_private(members_file(), {"members": members})
     return True
-
-
-def add_unlock(member, kind, item, brick):
-    """The unlock (the earlier one when it was there already)."""
-    if not member_by_id(member):
-        raise KeyError("no such member")
-    if not ITEM.match(kind or "") or not ITEM.match(item or ""):
-        raise ValueError("kind and item: lowercase letters, digits and -")
-    if not BRICK.match(brick or ""):
-        raise ValueError("from: lowercase letters, digits and -")
-    with lock:
-        unlocks = read_unlocks()
-        for u in unlocks:
-            if (u.get("member"), u.get("kind"), u.get("item")) == (member, kind, item):
-                return u
-        u = {"member": member, "kind": kind, "item": item, "from": brick,
-             "when": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
-        write_private(unlocks_file(), {"unlocks": unlocks + [u]})
-    return u
-
-
-def remove_unlock(member, kind, item):
-    with lock:
-        unlocks = read_unlocks()
-        left = [u for u in unlocks if (u.get("member"), u.get("kind"), u.get("item")) != (member, kind, item)]
-        if len(left) == len(unlocks):
-            return False
-        write_private(unlocks_file(), {"unlocks": left})
-    return True
-
-
-def may_wear(mid, aid):
-    """A member may wear their own avatar (named after them), the one they
-    wear now, and the avatars unlocked for them."""
-    member = member_by_id(mid)
-    if not member or not avatar_path(aid)[0]:
-        return False
-    return aid in (mid, member.get("avatar")) or any(
-        (u.get("member"), u.get("kind"), u.get("item")) == (mid, "avatar", aid) for u in read_unlocks())
-
-
-def family_avatar_ids():
-    """The avatars a console may have: worn, a member's own, or unlocked."""
-    members = read_members()
-    ids = {x["avatar"] for x in members if x.get("avatar")} | {x["id"] for x in members}
-    ids |= {u.get("item") for u in read_unlocks() if u.get("kind") == "avatar"}
-    return ids
 
 
 def member_profiles():
@@ -1265,15 +1181,16 @@ def member_profiles():
     return out
 
 
-def family(owner):
-    """What maOS Admin's Famille shows (owner), or what a console gets."""
-    members = read_members()
-    known = {x["id"] for x in members}
-    unlocks = [u for u in read_unlocks() if u.get("member") in known]
-    if owner:
-        return {"members": members, "unlocks": unlocks, "avatars": avatar_list(), "profiles": member_profiles(),
-                "colors": list(MEMBER_COLORS)}
-    return {"members": members, "unlocks": unlocks, "avatars": avatar_list(family_avatar_ids())}
+def family():
+    """The members ("avatar": their own id when they have a photo) and their photos."""
+    members, photos = [], []
+    for m in read_members():
+        path, _ = avatar_path(m["id"])
+        if path:
+            st = os.stat(path)
+            photos.append({"id": m["id"], "size": st.st_size, "mtime": st.st_mtime_ns // 1_000_000})
+        members.append(dict(m, avatar=m["id"] if path else None))
+    return {"members": members, "avatars": photos}
 
 
 # --------------------------------------------------------- Family saves ----
@@ -1294,7 +1211,7 @@ class Moved(Exception):
 
 
 def family_save_dir(member, system, file):
-    if not (ITEM.match(member) and SYSTEM.match(system) and safe(file) and re.search(r"[^.]\.(srm|sav)$", file)):
+    if not (MEMBER.match(member) and SYSTEM.match(system) and safe(file) and re.search(r"[^.]\.(srm|sav)$", file)):
         return None
     return os.path.join(DATA, "family-saves", member, system, file)
 
@@ -1648,7 +1565,7 @@ class AdminHandler(Handler):
         if p == ["api", "consoles"]:
             return self.reply(200, consoles_summary())
         if p == ["api", "members"]:
-            return self.reply(200, family(True))
+            return self.reply(200, dict(family(), profiles=member_profiles(), colors=list(MEMBER_COLORS)))
         if len(p) >= 4 and p[:2] == ["api", "members"] and p[3] == "saves":
             if len(p) > 4:
                 return self.family_version([p[2]] + p[4:])
@@ -1658,10 +1575,7 @@ class AdminHandler(Handler):
                 found = family_saves(p[2], history=True)
             return self.reply(200, {"saves": found})
         if len(p) == 3 and p[:2] == ["api", "avatars"]:
-            path, kind = avatar_path(p[2])
-            return self.send_file(path, kind) if path else self.fail(404, "no such avatar")
-        if p == ["api", "packs"]:
-            return self.reply(200, [pack_summary(pid) for pid in pack_ids()])
+            return self.photo(p[2])
         if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "files":
             if self.console(p[2]):
                 lost = [{k: x[k] for k in ("id", "name", "last", "back")} for x in lost_profiles(p[2])]
@@ -1698,7 +1612,7 @@ class AdminHandler(Handler):
                 return self.reply(200, {"name": args.get("name"), "key": add_console(args.get("name"))})
             except ValueError as e:
                 return self.fail(400, str(e))
-        # The family (docs/MEMBERS.md): a new member; a member changed; unlocks given or taken back.
+        # The family (docs/MEMBERS.md): a new member; a member changed.
         if not isinstance(args, dict):
             return self.fail(400, "JSON body")
         if len(p) == 4 and p[:2] == ["api", "members"] and p[3] == "saves":
@@ -1707,36 +1621,11 @@ class AdminHandler(Handler):
             if p == ["api", "members"]:
                 return self.reply(200, add_member(args.get("name"), args.get("color")))
             if len(p) == 3 and p[:2] == ["api", "members"]:
-                return self.reply(200, update_member(p[2], {k: args[k] for k in ("name", "color", "avatar") if k in args}))
-            if p == ["api", "unlocks"]:
-                return self.reply(200, add_unlock(args.get("member"), args.get("kind"), args.get("item"), "admin"))
-            if p == ["api", "unlocks", "remove"]:
-                ok = remove_unlock(args.get("member"), args.get("kind"), args.get("item"))
-                return self.reply(200 if ok else 404, {"ok": ok})
+                return self.reply(200, update_member(p[2], {k: args[k] for k in ("name", "color") if k in args}))
         except KeyError as e:
             return self.fail(404, e.args[0])
         except (TypeError, ValueError) as e:
             return self.fail(400, str(e))
-        # Packs (docs/MPACK.md): made of library packages; new codes; a code revoked.
-        # The codes are answered once, and kept nowhere.
-        if p == ["api", "packs"]:
-            try:
-                code = create_pack(args.get("id"), args.get("name"), args.get("files") or [], args.get("code") or "",
-                                   int(args.get("uses") or 1), args.get("expires") or None, args.get("show") or "hidden")
-            except (TypeError, ValueError) as e:
-                return self.fail(400, str(e))
-            return self.reply(200, {"pack": pack_summary(args["id"]), "code": code})
-        if len(p) == 4 and p[:2] == ["api", "packs"] and p[3] in ("codes", "revoke"):
-            if not pack_info(p[2]):
-                return self.fail(404, "no such pack")
-            try:
-                if p[3] == "codes":
-                    code = add_code(p[2], args.get("code"), int(args.get("uses") or 1))
-                    return self.reply(200, {"pack": pack_summary(p[2]), "code": code})
-                revoke_code(p[2], int(args.get("index")))
-                return self.reply(200, {"pack": pack_summary(p[2])})
-            except (TypeError, ValueError) as e:
-                return self.fail(400, str(e))
         # Delete a save: kept aside here, deleted on the console at its next backup.
         if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "delete-save":
             if not self.console(p[2]):
@@ -1785,13 +1674,7 @@ class AdminHandler(Handler):
                 return self.fail(404, e.args[0])
             return self.reply(200, {"ok": True})
         if len(p) == 3 and p[:2] == ["api", "avatars"]:
-            return self.reply(200, {"ok": True}) if remove_avatar(p[2]) else self.fail(404, "no such avatar")
-        if len(p) == 3 and p[:2] == ["api", "packs"]:
-            try:
-                remove_pack(p[2])
-            except ValueError as e:
-                return self.fail(404, str(e))
-            return self.reply(200, {"ok": True})
+            return self.reply(200, {"ok": True}) if remove_avatar(p[2]) else self.fail(404, "no such photo")
         # A package leaves the library (kept aside in library-removed/).
         if len(p) == 3 and p[:2] == ["api", "library"]:
             path = library_file(p[2])
@@ -1809,19 +1692,21 @@ class AdminHandler(Handler):
         if not self.allowed(True):
             return
         p = self.parts()
-        if len(p) == 3 and p[:2] == ["api", "avatars"]:     # a picture into the vault (a member's face)
+        if len(p) == 3 and p[:2] == ["api", "avatars"]:     # a member's photo
             data = self.body(MAX_AVATAR)
             if data is None:
                 self.close_connection = True
                 return self.fail(413, "a picture of 4 MB at most")
             try:
                 return self.reply(200, save_avatar(p[2], data))
+            except KeyError as e:
+                return self.fail(404, e.args[0])
             except ValueError as e:
                 return self.fail(400, str(e))
         rom = len(p) == 4 and p[:3] == ["api", "library", "rom"] and os.path.splitext(p[3])[1].lower() in set(PLATFORMS) | {".zip"}
-        if not rom and (len(p) != 3 or p[:2] != ["api", "library"] or not (PACKAGE.match(p[2]) or PACK.match(p[2]))):
+        if not rom and (len(p) != 3 or p[:2] != ["api", "library"] or not PACKAGE.match(p[2])):
             self.close_connection = True
-            return self.fail(404, "a package: <id>.mgame, <id>.mapp or <id>.mpack, or rom/<game file>")
+            return self.fail(404, "a package: <id>.mgame or <id>.mapp, or rom/<game file>")
         try:
             n = int(self.headers.get("Content-Length", ""))
         except ValueError:
@@ -1851,341 +1736,12 @@ class AdminHandler(Handler):
                 finally:
                     if os.path.exists(wrapped):
                         os.remove(wrapped)
-            if PACK.match(p[2]):
-                return self.reply(200, add_pack_file(tmp, p[2]))
             return self.reply(200, library_add(tmp, p[2]))
         except ValueError as e:
             return self.fail(400, str(e))
         finally:
             if os.path.exists(tmp):
                 os.remove(tmp)
-
-
-# ------------------------------------------------------- Packs and codes ----
-# A pack (.mpack, docs/MPACK.md) gives games and apps, maybe behind a code:
-# XXXX-XXXX-XXXX, any 12 letters or digits, typed by whoever makes it or
-# drawn at random. Only a code's hash is kept anywhere: PBKDF2-SHA256 of the
-# normalised code, salt = the pack's id. The same rules in Java
-# (android/.../Codes.java) and in maOS Admin; the test vectors in
-# server/tests/codes.tsv hold them together.
-
-CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"    # drawn codes: no I, L, O, U, never misread
-CODE_ROUNDS = 100000
-PACK = re.compile(r"^([a-z0-9][a-z0-9-]{0,63})\.mpack$")
-
-
-def code_text(text):
-    """A code as it is written, XXXX-XXXX-XXXX in capitals (whatever the case,
-    dashes and spaces typed); None if it is not 12 letters or digits."""
-    s = re.sub(r"[^0-9A-Za-z]", "", str(text or "")).upper()
-    return "%s-%s-%s" % (s[:4], s[4:8], s[8:]) if len(s) == 12 else None
-
-
-def normalize_code(text):
-    """What a code's hash is made of: its 12 letters or digits, exactly as
-    written (only the case, dashes and spaces are free); None if not a code."""
-    s = code_text(text)
-    return s.replace("-", "") if s else None
-
-
-def make_code():
-    """A code drawn at random, as people see it."""
-    s = "".join(secrets.choice(CODE_ALPHABET) for _ in range(12))
-    return "%s-%s-%s" % (s[:4], s[4:8], s[8:])
-
-
-def code_taken(code):
-    """The pack this code already opens, or None."""
-    for pid in pack_ids():
-        if any(code_matches(code, pid, c.get("hash")) for c in (pack_info(pid).get("lock") or {}).get("codes", [])):
-            return pid
-    return None
-
-
-def check_code(code, uses):
-    """The code as written, ready to be added; ValueError if it cannot be."""
-    text = code_text(code)
-    if not text:
-        raise ValueError("a code: XXXX-XXXX-XXXX, 12 letters or digits")
-    if not 1 <= int(uses) <= 1000:
-        raise ValueError("a code is used 1 to 1000 times")
-    if code_taken(text):
-        raise ValueError("this code is taken")
-    return text
-
-
-def code_hash(code, pack_id, rounds=CODE_ROUNDS):
-    norm = normalize_code(code)
-    if not norm:
-        raise ValueError("not a maOS code: %s" % code)
-    digest = hashlib.pbkdf2_hmac("sha256", norm.encode("ascii"), pack_id.encode("utf-8"), rounds, 32)
-    return "pbkdf2$%d$%s" % (rounds, digest.hex())
-
-
-def code_matches(code, pack_id, stored):
-    """True when this code is the one stored (a "pbkdf2$<rounds>$<hex>" hash)."""
-    m = re.match(r"^pbkdf2\$(\d{1,7})\$([0-9a-f]{64})$", str(stored or ""))
-    norm = normalize_code(code)
-    if not m or not norm:
-        return False
-    return hmac.compare_digest(code_hash(norm, pack_id, int(m.group(1))), stored)
-
-
-# --------------------------------------------------------- Packs on the server ----
-# docs/MPACK.md, step 3. A pack lives in packs/<id>/: pack.json, the packages
-# it carries, cover.png; uses.json: which consoles used which code (the limit
-# is across every console here). Its packages are not in the library that
-# every console sees: a console lists and downloads them only once it has
-# the pack (no lock, or a code given: consoles/<name>/unlocked.json).
-# A pack is made here from library packages (they move into it, and back to
-# the library when the pack is removed), or comes whole as a .mpack.
-
-def packs_dir():
-    return os.path.join(DATA, "packs")
-
-
-def pack_info(pid):
-    """A pack's pack.json, or None."""
-    if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
-        return None
-    try:
-        with open(os.path.join(packs_dir(), pid, "pack.json"), encoding="utf-8") as f:
-            info = json.load(f)
-        return info if isinstance(info, dict) and info.get("id") == pid else None
-    except (OSError, ValueError):
-        return None
-
-
-def pack_ids():
-    root = packs_dir()
-    return sorted(d for d in os.listdir(root) if pack_info(d)) if os.path.isdir(root) else []
-
-
-def read_json(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            v = json.load(f)
-        return v if isinstance(v, type(default)) else default
-    except ValueError:
-        shutil.copy2(path, path + ".damaged")      # the next write must not be the end of it
-        return default
-    except OSError:
-        return default
-
-
-def unlocked_packs(console):
-    return read_json(os.path.join(console_dir(console), "unlocked.json"), {})
-
-
-def pack_open_to(pid, console):
-    """True when this console gets the pack's packages."""
-    info = pack_info(pid)
-    return bool(info) and (not info.get("lock") or pid in unlocked_packs(console))
-
-
-def pack_items(pid):
-    """The packages a pack carries, as library items."""
-    out = []
-    d = os.path.join(packs_dir(), pid)
-    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-        path = os.path.join(d, f)
-        if PACKAGE.match(f) and os.path.isfile(path):
-            st = os.stat(path)
-            key = "pack:%s/%s" % (pid, f)
-            cached = library_cache.get(key)
-            if not cached or cached[0] != (st.st_size, st.st_mtime_ns):
-                try:
-                    cached = ((st.st_size, st.st_mtime_ns), dict(read_package(path, f), pack=pid))
-                except ValueError:
-                    continue
-                library_cache[key] = cached
-            out.append(cached[1])
-    return out
-
-
-def console_library(console):
-    """What a console sees: the library and the packs open to it."""
-    items = library_items()
-    for pid in pack_ids():
-        if pack_open_to(pid, console):
-            items += pack_items(pid)
-    return items
-
-
-def console_package(console, file):
-    """A package this console may download (library, or a pack open to it), or None."""
-    path = library_file(file)
-    if path or not PACKAGE.match(file or ""):
-        return path
-    for pid in pack_ids():
-        f = os.path.join(packs_dir(), pid, file)
-        if os.path.isfile(f) and pack_open_to(pid, console):
-            return f
-    return None
-
-
-def pack_summary(pid):
-    info = pack_info(pid) or {}
-    lock = info.get("lock") or {}
-    uses = read_json(os.path.join(packs_dir(), pid, "uses.json"), {})
-    codes = [{"index": i, "uses": c.get("uses", 1), "used_by": uses.get(str(i), []), "revoked": bool(c.get("revoked"))}
-             for i, c in enumerate(lock.get("codes", []))]
-    return {"id": pid, "name": info.get("name"), "items": [i["file"] for i in pack_items(pid)],
-            "locked": bool(lock), "show": lock.get("show", "hidden"), "expires": lock.get("expires"), "codes": codes,
-            "consoles": sorted(n for n in os.listdir(os.path.join(DATA, "consoles"))
-                               if pid in unlocked_packs(n)) if os.path.isdir(os.path.join(DATA, "consoles")) else []}
-
-
-def add_code(pid, code, uses=1):
-    """A code for a pack (its lock made if needed): the code as written."""
-    text = check_code(code, uses)
-    with lock:
-        info = pack_info(pid)
-        if not info:
-            raise ValueError("no pack %s" % pid)
-        lk = info.setdefault("lock", {"codes": [], "show": "hidden"})
-        lk.setdefault("codes", []).append({"hash": code_hash(text, pid), "uses": int(uses)})
-        write_atomic(os.path.join(packs_dir(), pid, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
-    return text
-
-
-def create_pack(pid, name, files, code="", uses=1, expires=None, show="hidden"):
-    """A pack made of library packages (they move into it), behind its code if
-    one is given: the code as written, or None."""
-    if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
-        raise ValueError("a pack's id: lowercase letters, digits and dashes")
-    if not str(name or "").strip():
-        raise ValueError("a pack needs a name")
-    if not files:
-        raise ValueError("a pack gives at least one game or app")
-    if show not in ("hidden", "locked"):
-        raise ValueError("show: hidden or locked")
-    if expires:
-        datetime.date.fromisoformat(expires)
-    if code:
-        check_code(code, uses)                                # a wrong code: refused before the pack is made
-    paths = [library_file(f) for f in files]
-    if not all(paths):
-        raise ValueError("not in the library: " + ", ".join(f for f, p in zip(files, paths, strict=True) if not p))
-    with lock:
-        d = os.path.join(packs_dir(), pid)
-        if os.path.exists(d):
-            raise ValueError("a pack %s exists already" % pid)
-        os.makedirs(d)
-        for f, path in zip(files, paths, strict=True):
-            os.replace(path, os.path.join(d, f))
-        info = {"format": 1, "id": pid, "name": str(name).strip(), "items": [{"file": f} for f in files]}
-        if code:
-            info["lock"] = {"codes": [], "show": show}
-            if expires:
-                info["lock"]["expires"] = expires
-        write_atomic(os.path.join(d, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
-    return add_code(pid, code, uses) if code else None
-
-
-def add_pack_file(tmp, file):
-    """A whole .mpack (tools/make-pack.py, maOS Admin) joins the server, checked first."""
-    m = PACK.match(file or "")
-    if not m:
-        raise ValueError("a pack is named <id>.mpack (lowercase, digits, -)")
-    pid = m.group(1)
-    part = os.path.join(packs_dir(), "." + pid + ".part")
-    shutil.rmtree(part, ignore_errors=True)
-    os.makedirs(part)
-    try:
-        try:
-            with zipfile.ZipFile(tmp) as z:
-                info = json.loads(z.read("pack.json"))
-                for n in z.namelist():
-                    if n == "cover.png" or PACKAGE.match(n):
-                        with z.open(n) as src, open(os.path.join(part, n), "wb") as dst:
-                            shutil.copyfileobj(src, dst, 1024 * 1024)
-        except (zipfile.BadZipFile, KeyError, ValueError):
-            raise ValueError("not a maOS pack (zip with pack.json)") from None
-        if not isinstance(info, dict) or info.get("format") != 1 or info.get("id") != pid or not info.get("name") \
-                or not isinstance(info.get("items"), list):
-            raise ValueError("its pack.json needs format 1, the id %s, a name and items" % pid)
-        for it in info["items"]:
-            f = it.get("file") if isinstance(it, dict) else None
-            if f:
-                if not os.path.isfile(os.path.join(part, f)):
-                    raise ValueError("%s is missing" % f)
-                read_package(os.path.join(part, f), f)
-        write_atomic(os.path.join(part, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
-        with lock:
-            d = os.path.join(packs_dir(), pid)
-            if os.path.exists(d):               # a newer pack of the same id: its uses stay
-                if os.path.exists(os.path.join(d, "uses.json")):
-                    shutil.copy2(os.path.join(d, "uses.json"), os.path.join(part, "uses.json"))
-                gone = os.path.join(DATA, "packs-removed", stamp(), pid)
-                os.makedirs(os.path.dirname(gone), exist_ok=True)
-                os.replace(d, gone)
-            os.replace(part, d)
-    finally:
-        shutil.rmtree(part, ignore_errors=True)
-    return pack_summary(pid)
-
-
-def revoke_code(pid, index):
-    """A code that will open nothing any more (a lost card)."""
-    with lock:
-        info = pack_info(pid)
-        codes = (info or {}).get("lock", {}).get("codes", [])
-        if not 0 <= index < len(codes):
-            raise ValueError("no code %s in %s" % (index, pid))
-        codes[index]["revoked"] = True
-        write_atomic(os.path.join(packs_dir(), pid, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
-
-
-def remove_pack(pid):
-    """A pack goes (kept aside); the packages it carries go back to the library."""
-    if not pack_info(pid):
-        raise ValueError("no pack %s" % pid)
-    with lock:
-        d = os.path.join(packs_dir(), pid)
-        os.makedirs(library_dir(), exist_ok=True)
-        for f in os.listdir(d):
-            if PACKAGE.match(f) and not os.path.exists(os.path.join(library_dir(), f)):
-                os.replace(os.path.join(d, f), os.path.join(library_dir(), f))
-        gone = os.path.join(DATA, "packs-removed", stamp(), pid)
-        os.makedirs(os.path.dirname(gone), exist_ok=True)
-        os.replace(d, gone)
-
-
-def redeem_code(console, code):
-    """(HTTP status, answer) for a code a console gives: the pack it opens."""
-    if not normalize_code(code):
-        return 400, {"error": "format"}
-    expired = used = False
-    today = datetime.date.today().isoformat()
-    for pid in pack_ids():
-        info = pack_info(pid)
-        lk = info.get("lock") or {}
-        for i, c in enumerate(lk.get("codes", [])):
-            if c.get("revoked") or not code_matches(code, pid, c.get("hash")):
-                continue
-            if lk.get("expires") and today > lk["expires"]:
-                expired = True
-                continue
-            with lock:
-                uses_file = os.path.join(packs_dir(), pid, "uses.json")
-                uses = read_json(uses_file, {})
-                by = uses.get(str(i), [])
-                if console not in by and len(by) >= int(c.get("uses", 1)):
-                    used = True
-                    continue
-                if console not in by:                 # the same console again: no new use
-                    uses[str(i)] = by + [console]
-                    write_atomic(uses_file, json.dumps(uses).encode("utf-8"))
-                mine = unlocked_packs(console)
-                mine.setdefault(pid, {"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "code": i})
-                write_atomic(os.path.join(console_dir(console), "unlocked.json"), json.dumps(mine).encode("utf-8"))
-            return 200, {"state": "unlocked", "id": pid, "name": info.get("name"), "items": pack_items(pid)}
-    if expired:
-        return 410, {"error": "expired"}
-    if used:
-        return 409, {"error": "used"}
-    return 404, {"error": "unknown"}
 
 
 # ---------------------------------------------------------------- Update ----
@@ -2626,51 +2182,22 @@ class PublicHandler(AdminHandler):
             return self.pair()
         if self.path == "/v1/link":
             return self.link()
-        if self.path.split("?", 1)[0] == "/v1/redeem":
-            return self.redeem()
         if self.path.startswith("/v1/"):
             return self.console_post()
         return self.web("POST") if self.web_path() else self.fail(404, "not found")
 
     def console_post(self):
-        """A console gives an unlock, or changes the avatar a member wears
-        (one of theirs: docs/MEMBERS.md)."""
+        """A console says which version of a member's save goes on."""
         r = self.route()
         if not r:
             return
-        console, parts = r
+        parts = r[1]
         args = self.json_body()
         if args is None:
             return self.fail(400, "JSON body")
         if len(parts) == 5 and parts[:2] == ["family", "saves"]:
             return self.choose_version(*parts[2:], args)
-        try:
-            if parts == ["unlocks"]:
-                return self.reply(200, add_unlock(args.get("member"), args.get("kind"), args.get("item"),
-                                                  args.get("from") or "maos"))
-            if len(parts) == 3 and parts[0] == "members" and parts[2] == "avatar":
-                aid = args.get("avatar")
-                if aid is not None and not may_wear(parts[1], str(aid)):
-                    return self.fail(403, "not one of this member's avatars")
-                return self.reply(200, update_member(parts[1], {"avatar": aid}))
-        except KeyError as e:
-            return self.fail(404, e.args[0])
-        except (TypeError, ValueError) as e:
-            return self.fail(400, str(e))
         self.fail(404, "not found")
-
-    def redeem(self):
-        """A console gives a pack's code (Bibliothèque › Activer un code)."""
-        if self.blocked():
-            return self.fail(429, "too many tries: wait 10 minutes")
-        r = self.route()
-        if not r:
-            return
-        args = self.json_body() or {}
-        status, answer = redeem_code(r[0], str(args.get("code", "")))
-        if status in (400, 404):
-            self.refused()
-        return self.reply(status, answer)
 
     def link(self):
         """A console with no camera asks to be linked."""
@@ -2916,7 +2443,7 @@ def cmd_add(args):
         key = add_console(args.console)
     except ValueError as e:
         sys.exit(str(e))
-    print("Console %s added. Its key (shown once, for tools/link-server.ps1):" % args.console)
+    print("Console %s added. Its key (shown once):" % args.console)
     print(key)
 
 
@@ -3199,12 +2726,8 @@ def run_checks():
 
     # Alerts
     url = notify_url()
-    if not url and os.path.exists(notify_file()):     # an ntfy topic, from before version 20
-        say("WARN", "alerts: only to a Discord webhook now", "maos-server notify <a Discord channel's webhook>",
-            key="alerts", fr=("Les alertes ne partent plus : elles passent maintenant par Discord", "Réglages › Alertes : coller le webhook d'un salon"))
-    else:
-        say("OK", "alerts: %s" % ("Discord" if url else "off (maos-server notify <a Discord channel's webhook>)"),
-            fr=("Alertes : " + ("dans Discord" if url else "coupées (Réglages › Alertes)"), ""))
+    say("OK", "alerts: %s" % ("Discord" if url else "off (maos-server notify <a Discord channel's webhook>)"),
+        fr=("Alertes : " + ("dans Discord" if url else "coupées (Réglages › Alertes)"), ""))
     timer = systemd_state("maos-server-check.timer")
     if timer is not None and timer != "active":
         say("WARN", "hourly check timer: %s" % timer, "sudo systemctl enable --now maos-server-check.timer",
@@ -3267,8 +2790,7 @@ def is_discord(url):
 
 
 def notify_url():
-    """The Discord webhook alerts go to, or None (an older address, an ntfy
-    topic before version 20, counts as none: set a webhook again)."""
+    """The Discord webhook alerts go to, or None."""
     try:
         with open(notify_file(), encoding="utf-8") as f:
             url = json.load(f).get("url")
@@ -3404,10 +2926,6 @@ def cmd_library_add(args):
         if args.cover:
             with open(args.cover, "rb") as f:
                 cover = f.read()
-        if PACK.match(filename):                  # a pack (tools/make-pack.py): its own place
-            pack = add_pack_file(src, filename)
-            print("Pack %s added: %s (%s)." % (pack["id"], pack["name"], ", ".join(pack["items"]) or "references only"))
-            return
         if PACKAGE.match(filename) and not (args.id or args.name or args.title or cover):
             file, package = filename, src          # a package, as it is
         else:
@@ -3423,46 +2941,6 @@ def cmd_library_add(args):
             if os.path.exists(t):
                 os.remove(t)
     print("Added: %s (%s), %s. Every console sees it under \"Sur le serveur\"." % (item["name"], item["file"], size_label(item["size"])))
-
-
-def print_code(code):
-    if not code:
-        return
-    print()
-    print("  " + code)
-    print("\nThe code is shown only now: write it down (only its hash is kept).")
-
-
-def cmd_pack(args):
-    try:
-        if args.what == "list":
-            ids = pack_ids()
-            if not ids:
-                print("No pack. maos-server pack create <id> --name ... <library files> --code")
-            for pid in ids:
-                p = pack_summary(pid)
-                used = sum(len(c["used_by"]) for c in p["codes"])
-                print("%-24s %-32s %s, %s" % (pid, p["name"][:32], ", ".join(p["items"]) or "-",
-                      ("%d code(s), %d use(s)%s" % (len(p["codes"]), used, ", until " + p["expires"] if p["expires"] else ""))
-                      if p["locked"] else "no lock"))
-                for c in p["codes"]:
-                    print("    code %d: %d/%d%s%s" % (c["index"], len(c["used_by"]), c["uses"],
-                          " (" + ", ".join(c["used_by"]) + ")" if c["used_by"] else "", " revoked" if c["revoked"] else ""))
-        elif args.what == "create":
-            code = make_code() if args.code == "" else args.code
-            code = create_pack(args.id, args.name, args.files, code, args.uses, args.expires, args.show)
-            print("Pack %s made of %s." % (args.id, ", ".join(args.files)))
-            print_code(code)
-        elif args.what == "code":
-            print_code(add_code(args.id, args.code or make_code(), args.uses))
-        elif args.what == "revoke":
-            revoke_code(args.id, args.index)
-            print("Code %d of %s revoked." % (args.index, args.id))
-        elif args.what == "remove":
-            remove_pack(args.id)
-            print("Pack %s removed; its packages are back in the library." % args.id)
-    except (OSError, ValueError) as e:
-        sys.exit(str(e))
 
 
 def cmd_library_remove(args):
@@ -3554,8 +3032,58 @@ def cmd_admin_web(args):
         print("  %-10s %-24s signed in %-14s seen %s" % (s["id"], s["device"], ago(s["created"]), ago(s["last"])))
 
 
+def leave_packs_and_unlocks():
+    """Once, after an update from version 36 or older: packs and avatars to
+    unlock are gone. The packages still in a pack go back to the library; what
+    is left (the pack, the pictures that are nobody's photo) is kept aside."""
+    packs = os.path.join(DATA, "packs")
+    for pid in sorted(os.listdir(packs)) if os.path.isdir(packs) else []:
+        d = os.path.join(packs, pid)
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if PACKAGE.match(f) and not os.path.exists(os.path.join(library_dir(), f)):
+                os.makedirs(library_dir(), exist_ok=True)
+                os.replace(os.path.join(d, f), os.path.join(library_dir(), f))
+                print("Pack %s: %s is in the library again" % (pid, f), flush=True)
+    if os.path.isdir(packs):
+        gone = os.path.join(DATA, "packs-removed", stamp())
+        os.makedirs(os.path.dirname(gone), exist_ok=True)
+        os.replace(packs, gone)
+    unlocks = os.path.join(DATA, "unlocks.json")
+    if not os.path.exists(unlocks) and not any("avatar" in m for m in read_members()):
+        return
+    aside = os.path.join(DATA, "avatars-removed", stamp())
+
+    def put_aside(path):
+        os.makedirs(aside, exist_ok=True)
+        os.replace(path, os.path.join(aside, os.path.basename(path)))
+    members = read_members()
+    for m in members:                    # what they wore becomes their photo; none worn, none
+        worn, _ = avatar_path(m.get("avatar"))
+        if "avatar" not in m or m["avatar"] == m["id"]:
+            continue
+        own, _ = avatar_path(m["id"])
+        if own:
+            put_aside(own)
+        if worn:
+            photo = os.path.join(avatars_dir(), m["id"] + os.path.splitext(worn)[1])
+            shutil.copyfile(worn, photo)
+            os.chmod(photo, 0o600)
+    ids = {m["id"] for m in members}
+    for f in os.listdir(avatars_dir()) if os.path.isdir(avatars_dir()) else []:
+        if f.rpartition(".")[0] not in ids:
+            put_aside(os.path.join(avatars_dir(), f))
+    if os.path.exists(unlocks):
+        put_aside(unlocks)
+    if os.path.exists(members_file()):
+        write_private(members_file(), {"members": [{k: v for k, v in m.items() if k != "avatar"} for m in members]})
+
+
 def cmd_serve(args):
     os.makedirs(DATA, exist_ok=True)
+    try:
+        leave_packs_and_unlocks()
+    except OSError as e:                 # the consoles are answered all the same; next start tries again
+        print("packs: %s" % e, flush=True)
     if args.admin_port:
         admin = ThreadingHTTPServer(("127.0.0.1", args.admin_port), AdminHandler)
         threading.Thread(target=admin.serve_forever, daemon=True).start()
@@ -3583,29 +3111,6 @@ def main():
     ck.add_argument("--notify", action="store_true", help="alert (maos-server notify) when the problems change")
     ck.set_defaults(fn=cmd_check)
     sub.add_parser("latest", help="the newest version whose tests passed, and its tag (for update)").set_defaults(fn=cmd_latest)
-    pk = sub.add_parser("pack", help="packs: games and apps given together, maybe behind codes (docs/MPACK.md)").add_subparsers(dest="what", required=True)
-    pk.add_parser("list", help="the packs, their codes and who used them").set_defaults(fn=cmd_pack)
-    pc = pk.add_parser("create", help="a pack made of library packages (they move into it)")
-    pc.add_argument("id")
-    pc.add_argument("files", nargs="+", help="<id>.mgame / <id>.mapp from the library")
-    pc.add_argument("--name", required=True)
-    pc.add_argument("--code", nargs="?", const="", help="its code, XXXX-XXXX-XXXX; --code alone: one drawn at random; none: no lock")
-    pc.add_argument("--uses", type=int, default=1, help="activations of the code, across every console")
-    pc.add_argument("--expires", help="last day a code is taken, YYYY-MM-DD")
-    pc.add_argument("--show", default="hidden", help="hidden, or locked (a padlock)")
-    pc.set_defaults(fn=cmd_pack)
-    pn = pk.add_parser("code", help="a new code for a pack")
-    pn.add_argument("id")
-    pn.add_argument("code", nargs="?", help="XXXX-XXXX-XXXX; none: one drawn at random")
-    pn.add_argument("--uses", type=int, default=1)
-    pn.set_defaults(fn=cmd_pack)
-    pv = pk.add_parser("revoke", help="a code that opens nothing any more")
-    pv.add_argument("id")
-    pv.add_argument("index", type=int)
-    pv.set_defaults(fn=cmd_pack)
-    pr = pk.add_parser("remove", help="the pack goes; its packages go back to the library")
-    pr.add_argument("id")
-    pr.set_defaults(fn=cmd_pack)
     pa = sub.add_parser("pair", help="a QR code a console scans to link itself (no cable); a known name gets a new key")
     pa.add_argument("console")
     pa.add_argument("--url", help="the server's https address, when Caddy's cannot be read")
@@ -3658,7 +3163,7 @@ WEB_OFF = """<!doctype html><meta charset="utf-8"><meta name="viewport" content=
 
 def web_page():
     """The owner's page: admin.html beside this file (install.sh puts both in
-    /opt/maos-server; maOS Admin, docs/MPACK.md, step 4). Read at each call:
+    /opt/maos-server). Read at each call:
     small, and an update needs no restart for it."""
     try:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "admin.html"), encoding="utf-8") as f:

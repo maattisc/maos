@@ -104,8 +104,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
         String base = game.contains(".") ? game.substring(0, game.lastIndexOf('.')) : game;
         srm = new File(saves, base + ".srm");
         state = new File(saves, base + ".state");
-        // A game played with RetroArch before (older consoles): its own save
-        // has the same format, so it carries over the first time.
+        // A game played before maOS had its own emulators: its save, in the old
+        // shared folder, has the same format and carries over the first time.
         File old = new File(Games.maosDir(), "saves/" + (profile == null ? "default" : profile) + "/" + base + ".srm");
         if (!srm.isFile() && old.canRead()) {
             try {
@@ -170,7 +170,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
         File so = new File(dir, name + "_libretro_android.so");
         if (so.isFile()) return so;
         runOnUiThread(() -> message.setText("Première fois : préparation de la console de jeu…"));
-        String abi = android.os.Build.SUPPORTED_ABIS[0].startsWith("arm64") ? "arm64-v8a" : "armeabi-v7a";
+        String abi = "arm64-v8a";
         File zip = new File(getCacheDir(), name + ".zip");
         // The build maOS pinned (Cores), else libretro's nightly one: also
         // when the pinned copy cannot be fetched, so the game still starts.

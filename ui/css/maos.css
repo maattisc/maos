@@ -3,7 +3,7 @@
    modern CSS is fine (gap, inset, :focus-visible, view transitions). */
 
 /* Colours, Inter (SIL Open Font License, see fonts/LICENSE-Inter.txt) and motion:
-   brand.css, shared with the installer and the site. */
+   brand.css. */
 @import url("brand.css");
 
 :root {
@@ -406,16 +406,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 @keyframes app-close { to { opacity: 0; transform: scale(0.9); } }
 .app-view iframe { width: 100%; height: 100%; border: 0; background: #fff; }
-.app-placeholder {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-3);
-  font-size: var(--fs-m);
-}
-.app-placeholder strong { margin-bottom: var(--s1); color: var(--text); font-size: var(--fs-xl); font-weight: 500; }
 .home-pill {
   position: absolute;
   bottom: max(var(--m), env(safe-area-inset-bottom));   /* the corner apps use least */
@@ -711,14 +701,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   padding: max(var(--m), env(safe-area-inset-top)) var(--m) var(--s2);
   border-bottom: 1px solid var(--line);   /* a hairline under every page bar */
 }
-.page-bar .bar-action { margin: 0 0 0 auto; }    /* a page's own action, at the right of its bar */
-.code-page { max-width: 120vh; padding: var(--s4) var(--m); }
-.code-page .text-field { max-width: none; font-size: var(--fs-l); letter-spacing: 0.08em; text-transform: uppercase; }
-.code-page .code-actions { display: flex; gap: var(--s2); margin-top: var(--s3); }
-.code-page .code-result { margin: var(--s3) 0 0; font-size: var(--fs-m); color: var(--danger-text); }
-.code-page .section-title { margin-top: var(--s4); }
-.code-page .locked-pack { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) 0; border-top: 1px solid var(--line); font-size: var(--fs-m); }
-.code-page .locked-pack svg { width: 3.6vh; height: 3.6vh; color: var(--text-3); }
 .page-bar h1 {
   margin: 0 0 0 var(--s3);
   font-size: var(--fs-l);
@@ -903,21 +885,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .page-scroll::-webkit-scrollbar { display: none; }
 
-/* An app's icon outside the shelf: same gradient tile, any size. */
-.app-icon {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 19vh;
-  height: 19vh;
-  border-radius: 22%;
-  box-shadow: var(--tile-shadow);
-}
-.app-icon.big { width: 58vh; height: 58vh; }
-.app-icon.tiny { width: 7.4vh; height: 7.4vh; border-radius: 24%; box-shadow: none; }
-
 /* Install / open button. While installing, a fill grows behind the label. */
 .get-btn {
   position: relative;
@@ -1083,7 +1050,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .saves-name { margin: var(--s1) 0 0; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
 .saves-who { display: flex; align-items: center; gap: var(--s1); margin-top: var(--s2); color: var(--text-2); font-size: var(--fs-s); }
 .saves-list { max-width: 130vh; }
-/* Nothing installed nor available (no retro games, no free games). */
+/* Nothing installed nor available. */
 .lib-empty { margin: var(--s5) 0; text-align: center; color: var(--text-3); font-size: var(--fs-m); }
 
 /* ------------------------------------------------------------- Profiles ---- */

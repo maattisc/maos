@@ -1,10 +1,9 @@
-// apps.js: what maOS itself offers, the same on every console: its own apps
-// (Bibliothèque, Manettes) and the free games of the Bibliothèque.
+// apps.js: maOS's own apps (Bibliothèque, Manettes, Manette), the same on
+// every console.
 //
-// The rest belongs to each console and is not written here (see core.js,
-// "Catalog"): personal apps and game names come from the console's
-// /sdcard/maOS/config.json, personal games from the files in
-// /sdcard/maOS/roms (the automatic library).
+// The games and the other apps belong to each console and are not written
+// here (see core.js, "Catalog"): they come from their packages, on the
+// console, and the names in its config.json.
 //
 // Each app:
 //   id           unique identifier
@@ -14,24 +13,9 @@
 //   colors       two colors for the tile gradient
 //   icon         inline SVG drawn in white on the tile; its viewBox is the
 //                smallest square around the drawing, so every icon looks the same size
-//   open         'url'   -> opens `url` full screen
-//                'soon'  -> placeholder screen
-//                'library' -> opens the Bibliothèque page
+//   open         'library' -> opens the Bibliothèque page
 //                'controllers' -> opens the Manettes page (on the Kubb only)
 //                'remote' -> this console becomes a controller (on the portable one only)
-//                'game'  -> retro game: maOS runs `game.rom` (a file in
-//                           /sdcard/maOS/roms on the console) with the
-//                           `game.core` emulator (fceumm = NES...)
-//   cover        its picture shipped with maOS (ui/art/), shown on the tile and
-//                in the Bibliothèque
-//   art          box art file in maOS's art folder on the console (never in
-//                maOS), shown on the tile; artPosition: its vertical crop (CSS %)
-//   year, players  shown in the Bibliothèque's panel, with the name and console
-//   download     free games only (their authors allow redistribution): the
-//                Bibliothèque downloads game.rom from { url (https, rom or zip),
-//                sha256 (of the rom itself) } into maOS's games folder
-//   author, license, source  the game's credits (kept here, not shown)
-//   preinstalled true -> already installed on a new console (none for now)
 //   system       true -> always installed, cannot be uninstalled, not listed
 //                in the Bibliothèque, shown after the other apps
 //

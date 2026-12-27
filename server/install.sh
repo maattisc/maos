@@ -6,14 +6,10 @@
 #                                           (the name must point to this machine)
 #
 # Alone (no maos-server.py beside it, e.g. downloaded by itself), it fetches
-# the server from GitHub. MAOS_REPO and MAOS_REF choose another copy or
-# branch; a private copy needs a read-only token (MAOS_GITHUB_TOKEN, kept in
-# /etc/maos-server/github-token for "maos-server update").
+# the server from GitHub. MAOS_REPO and MAOS_REF choose another copy or branch.
 # See server/README.md, "Install on a server alone".
 #
-# Then, for each console: sudo maos-server add <console>, and the console
-# plugged in: tools/link-server.ps1 (Windows), or by its QR code (the web
-# page: Consoles › Ajouter une console).
+# Then each console, by a QR code: the web page's Consoles › Ajouter une console.
 set -eu
 
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 1; }
@@ -27,7 +23,7 @@ command -v python3 >/dev/null && command -v curl >/dev/null && command -v qrenco
   apt-get update && apt-get install -y python3 curl qrencode || apt-get install -y python3 curl; }
 
 # Where the server comes from, kept for "maos-server update".
-install -d -m 755 "$CONF"                   # source is read by the service (its page's update); the token stays 600
+install -d -m 755 "$CONF"                   # source is read by the service (its page's update)
 [ -f "$CONF/source" ] && . "$CONF/source"
 REPO="${MAOS_REPO:-${REPO:-maattisc/maos}}"
 REF="${MAOS_REF:-${REF:-main}}"
@@ -40,16 +36,9 @@ if [ -f "$0" ] && [ -f "$HERE/maos-server.py" ] && [ -f "$HERE/admin.html" ] && 
 else
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
-  TOKEN="${MAOS_GITHUB_TOKEN:-$(cat "$CONF/github-token" 2>/dev/null || true)}"
   echo "Downloading the server from github.com/$REPO ($REF)..."
-  if ! curl -fsSL ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -o "$TMP/repo.tgz" \
-      "https://api.github.com/repos/$REPO/tarball/$REF" || ! tar -xzf "$TMP/repo.tgz" -C "$TMP"; then
-    if [ -z "$TOKEN" ]; then
-      echo "Download failed (no network to GitHub? a private copy needs a read-only token, e.g.)"
-      echo "  sudo MAOS_GITHUB_TOKEN=github_pat_... sh install.sh $DOMAIN"
-    else
-      echo "Download failed: is the token valid (Contents: read-only on $REPO), and the branch $REF right?"
-    fi
+  if ! curl -fsSL -o "$TMP/repo.tgz" "https://api.github.com/repos/$REPO/tarball/$REF" || ! tar -xzf "$TMP/repo.tgz" -C "$TMP"; then
+    echo "Download failed: is GitHub reachable, and the branch $REF of $REPO right?"
     exit 1
   fi
   SRCDIR="$(find "$TMP" -mindepth 2 -maxdepth 2 -type d -name server | head -n 1)"
@@ -58,12 +47,10 @@ SRC="$SRCDIR/maos-server.py"
 PAGE="$SRCDIR/admin.html"
 grep -q '^VERSION = ' "$SRC" 2>/dev/null || { echo "$SRC is not the maOS server."; exit 1; }
 grep -q 'maOS Admin' "$PAGE" 2>/dev/null || { echo "$PAGE is not maOS's web page."; exit 1; }
-[ -f "$SRCDIR/admin/js/codes.js" ] || { echo "$SRCDIR/admin is not maOS Admin's scripts."; exit 1; }
+[ -f "$SRCDIR/admin/js/cable.js" ] || { echo "$SRCDIR/admin is not maOS Admin's scripts."; exit 1; }
 printf 'REPO=%s\nREF=%s\n' "$REPO" "$REF" > "$CONF/source"
 chmod 644 "$CONF/source"
-if [ -n "${MAOS_GITHUB_TOKEN:-}" ]; then
-  ( umask 077; printf '%s\n' "$MAOS_GITHUB_TOKEN" > "$CONF/github-token" )
-fi
+rm -f "$CONF/github-token"                   # kept by versions before 37, for nothing now
 
 # Its own user; data that only it reads.
 id maos-server >/dev/null 2>&1 || useradd --system --home /var/lib/maos-server --shell /usr/sbin/nologin maos-server
@@ -72,7 +59,7 @@ install -d -m 755 /opt/maos-server
 install -m 755 "$SRC" /opt/maos-server/maos-server.py
 install -m 644 "$PAGE" /opt/maos-server/admin.html
 rm -rf /opt/maos-server/admin.new
-cp -r "$SRCDIR/admin" /opt/maos-server/admin.new          # maOS Admin's scripts (admin/js/*.js)
+cp -R "$SRCDIR/admin" /opt/maos-server/admin.new          # maOS Admin's scripts (admin/js/*.js)
 chmod -R a+rX /opt/maos-server/admin.new
 rm -rf /opt/maos-server/admin
 mv /opt/maos-server/admin.new /opt/maos-server/admin
@@ -100,7 +87,6 @@ if [ "${1:-}" = update ] && [ "${2:-}" = --record ]; then
 fi
 if [ "${1:-}" = update ]; then
   . /etc/maos-server/source
-  token="$(cat /etc/maos-server/github-token 2>/dev/null || true)"
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   # From main: the newest version whose tests passed, by its tag (server-v<version>).
@@ -113,10 +99,9 @@ if [ "${1:-}" = update ]; then
     fi
   fi
   # The repository's archive: its server/ folder, whatever files it holds.
-  if ! curl -fsSL ${token:+-H "Authorization: Bearer $token"} -o "$tmp/repo.tgz" \
+  if ! curl -fsSL -o "$tmp/repo.tgz" \
       "https://api.github.com/repos/$REPO/tarball/$REF" || ! tar -xzf "$tmp/repo.tgz" -C "$tmp"; then
     echo "Cannot download the server from github.com/$REPO ($REF)."
-    [ -n "$token" ] || echo "A private copy needs a token: echo github_pat_... | sudo tee /etc/maos-server/github-token"
     exit 1
   fi
   srv="$(find "$tmp" -mindepth 2 -maxdepth 2 -type d -name server | head -n 1)"

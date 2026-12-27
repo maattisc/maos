@@ -1,8 +1,6 @@
-/* brand.css: the maOS look, shared by the console (ui/css/maos.css), and by
-   installer/qr.html. Direction "Doux": light, calm,
+/* brand.css: the maOS look (used by maos.css). Direction "Doux": light, calm,
    one colour (the blue of the logo's top dot), Inter, very rounded.
-   Colours, fonts and motion only: sizes live with each screen (the console
-   is sized in vh for a phone held sideways, the sites in px).
+   Colours, fonts and motion only: sizes live with each screen.
    Change a colour here and it changes everywhere. */
 
 @font-face { font-family: 'Inter'; src: url('../fonts/Inter-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }

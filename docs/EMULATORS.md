@@ -1,8 +1,9 @@
-# Emulators built into maOS (plan)
+# Emulators built into maOS
 
-Decision: docs/DECISIONS.md, "Emulators built into maOS". Retro games run in
-maOS itself, with the libretro cores embedded through LibretroDroid (GPL-3.0,
-the library behind the Lemuroid app). No RetroArch.
+Retro games run in maOS itself, with the libretro cores embedded: on the
+portable console through LibretroDroid (GPL-3.0, the library behind the Lemuroid
+app), on the Kubb through its own player (`docs/KUBB.md`, "Games"). Why:
+docs/DECISIONS.md, "Emulators built into maOS".
 
 ## Pieces
 
@@ -14,7 +15,7 @@ the library behind the Lemuroid app). No RetroArch.
 | Touch controls | drawn by maOS (native view, low latency), per platform layout | **ours** |
 | Saves | per profile: in-game saves (SRAM) and save states, in maOS's folder | **ours** |
 | Games folder | `Android/data/com.maos.launcher/files/` (`roms/`, `art/`, `saves/`): needs no permission on Android 10, visible over a USB cable (file transfer) | **ours** |
-| Core downloads | `RetroSetup` shrinks to "download the cores maOS needs" | **ours** |
+| Core downloads | `Cores`: the pinned ones, once each | **ours** |
 
 ## Pinned cores
 
@@ -22,9 +23,8 @@ libretro rebuilds its cores every night at the same address, so maOS keeps
 its own copy and the two consoles run the same build:
 
 - `tools/cores/cores.json`: for each core, its version (the commit libretro
-  writes in it), licence, source, and one file per ABI (`arm64-v8a`,
-  `armeabi-v7a` for the console, `x86_64-linux` for the Kubb) with its
-  SHA-256. The APK carries it as `assets/cores.json`.
+  writes in it), licence, source, and one file for the portable console
+  (`arm64-v8a`) and one for the Kubb (`x86_64-linux`), each with its SHA-256. The APK carries it as `assets/cores.json`.
 - The files are in a GitHub release of this repository, `cores-<date>`:
   libretro's zips, unchanged. The release notes give each core's licence and
   source (GPL-2.0, GPL-3.0, MPL-2.0; snes9x and Genesis Plus GX allow free
@@ -32,7 +32,7 @@ its own copy and the two consoles run the same build:
 - One more core: `pin-cores.py <work dir> --add <core>`, then `gh release upload`
   its files to the same release. The others stay as they are.
 - To pin again: Actions, "Pin the cores", Run. It runs
-  `tools/cores/pin-cores.py`, which refuses a core whose three builds carry
+  `tools/cores/pin-cores.py`, which refuses a core whose two builds carry
   different versions, publishes the release and pushes the new list on the
   branch `pin/cores-<date>`, to merge by a pull request. The merge publishes a
   new shell.
@@ -46,56 +46,7 @@ its own copy and the two consoles run the same build:
 
 `build.ps1` adds the libraries: their `classes.jar` on the `javac` classpath
 and into `d8`; LibretroDroid's `jni/<abi>/liblibretrodroid.so` into the APK
-(`lib/arm64-v8a`, `lib/armeabi-v7a`: old phones may be 32-bit); the Lifecycle
+(`lib/arm64-v8a`); the Lifecycle
 AAR's resource (`view_tree_lifecycle_owner`) linked with `--extra-packages`.
 `GLRetroView` observes a `LifecycleOwner`: `GameActivity` keeps its own
 `LifecycleRegistry` (maOS's activities are plain `Activity`s).
-
-## Steps
-
-1. Build integration: the APK builds with the libraries (size +~5 MB).
-2. Spike: `GameActivity` plays one free Game Boy game from maOS's folder, with
-   the core downloaded by the console. Measure: smooth? audio? latency?
-3. maOS touch controls and pause menu.
-4. Saves per profile (SRAM on quit, states from the pause menu).
-5. Games folder and library move to `Android/data/.../files`; old consoles'
-   `/sdcard/maOS` read once and moved.
-6. RetroArch path removed (`Games.java` launch, `RetroSetup` install part,
-   overlay), docs and installer texts updated.
-
-## Testing on the Redmi
-
-A Xiaomi console set up by QR code refuses silent installs while "MIUI
-optimization" is on (that is also what stops `adb install` without a Mi
-account). For development: Developer options › turn off "MIUI optimization",
-restart. For users, still open: how a Xiaomi QR console updates the Android
-shell itself (interface updates need no install). Candidates: Android's own
-"Install?" confirmation as a fallback, triggered from maOS.
-
-## Status
-
-- 2026-11-30, steps 1-2 done: the APK builds with LibretroDroid (2.4 MB, was 0.5 MB;
-  RetroArch alone is over 100 MB). On the Redmi Note 7, `GameActivity` downloaded
-  the gambatte core into private storage and Tobu Tobu Girl into
-  `Android/data/com.maos.launcher/files/roms`, and played it full screen with
-  sound. Spike controls only (plain circles). Next: step 3, maOS's controls.
-- 2026-11-30, shell 0.4.36 (installed on the Redmi, not published yet): step 3
-  (`GamePad`: round direction pad with diagonals, B/A or A/B/C per console,
-  Select/Start, pause; several fingers; pressed = maOS blue), pause menu in maOS's
-  look (resume, save the game, resume that save, quit), step 4 (saves per profile in
-  `files/saves/<profile>/<game>.srm` and `.state`; the game sheet lists them),
-  part of step 5 (Boutique downloads and library use maOS's folder, the old
-  `/sdcard/maOS/roms` is still read). maOS's home now opens games in
-  `GameActivity`; RetroArch is no longer installed (`RetroSetup.needed()` off).
-  Left: art in maOS's folder, the cable installer's game drop (still /sdcard),
-  step 6 (remove the RetroArch code).
-- 2026-11-30, shell 0.4.37: step 6 done, the RetroArch path is gone (`RetroSetup`,
-  `SetupCover`, the neo-retropad overlay, RetroArch's launch and settings in
-  `Games`, the overlay and kill-background permissions, `tools/setup-retroarch.ps1`).
-  Kiosk allows only maOS. Step 5 finished: box art read from maOS's folder first;
-  the cable installer drops games, art and config there, shelters them in
-  `/sdcard/maOS` before an uninstall that keeps them (Android deletes maOS's folder
-  with maOS) and brings them back on install; a RetroArch `.srm` carries over the
-  first time a game is played. Still to do: test the pause menu and saves by hand,
-  Mega Drive (no free MD game in the Boutique yet), `tools/games.ps1` and
-  `docs/REBUILD.md` still describe the old folder.

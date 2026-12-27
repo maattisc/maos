@@ -76,21 +76,14 @@ class Kiosk {
         home.addCategory(Intent.CATEGORY_DEFAULT);
         dpm.addPersistentPreferredActivity(admin, home, new ComponentName(activity, MainActivity.class));
 
-        // The phone's own home screen stays hidden: if a game (RetroArch) dies,
-        // Android must not fall back to it. Undo from the PC:
-        //   adb shell pm unhide com.miui.home
-        try {
-            dpm.setApplicationHidden(admin, "com.miui.home", true);
-        } catch (Exception e) { /* not on this phone */ }
-
         if (!isLocked()) activity.startLockTask();
     }
 
     /**
      * Uninstall (the maOS installer, "Désinstaller"): undo everything the kiosk
      * set, so the phone is a phone again once maOS is gone: lock released,
-     * status bar and lock screen back, the phone's own home screen shown and
-     * preferred again. The installer then removes the device owner.
+     * status bar and lock screen back, the phone's own home screen preferred
+     * again. The installer then removes the device owner.
      */
     void release() {
         paused = true;                           // never locked again by this run
@@ -100,9 +93,6 @@ class Kiosk {
         dpm.setStatusBarDisabled(admin, false);
         dpm.setKeyguardDisabled(admin, false);
         dpm.clearPackagePersistentPreferredActivities(admin, activity.getPackageName());
-        try {
-            dpm.setApplicationHidden(admin, "com.miui.home", false);
-        } catch (Exception e) { /* not on this phone */ }
         // Last: maOS stops being the device owner (Android allows only the
         // owner itself to do so; a PC could not for a non test-only app).
         try {

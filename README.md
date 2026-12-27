@@ -22,29 +22,23 @@ set up by cable, `docs/CRDROID.md`) and one on the TV (a Kubb mini PC,
 | Path              | Content                                                      |
 |-------------------|--------------------------------------------------------------|
 | `ui/`             | The maOS interface (HTML/CSS/JS): home, Bibliothèque, settings |
-| `ui/js/apps.js`   | The catalog: every app and free game maOS can install        |
+| `ui/js/apps.js`   | maOS's own apps                                              |
 | `ui/js/*.js`      | One file per part: `core` (shared, profiles), `home`,        |
 |                   | `library` (games, saves), `controllers`, `profiles`, `settings`, `main` |
 | `android/`        | The Android shell: launcher app that hosts the UI            |
 | `build.ps1`       | Builds the shell APK, optionally installs it on the phone    |
-| `release.ps1`     | Publishes a new UI version as a GitHub Release               |
 | `tools/serve.ps1` | Tiny local web server to preview the UI on the PC            |
-| `tools/pack-game.ps1` | Makes a game package (.mgame): the game, its info and box art (docs/PACKAGES.md) |
-| `tools/pack-app.ps1` | Makes a custom app package (.mapp): a web app's name, address, colours, drawing |
-| `tools/push.ps1` | Sends game and app packages and the console's config.json to the console |
+| `tools/pack-app.ps1` | Makes a custom app package (.mapp): a web app's name, address, colours, drawing (docs/PACKAGES.md) |
 | `tools/fetch-libs.ps1` | Downloads the libraries the shell builds with (LibretroDroid) |
-| `tools/link-server.ps1` | Links the plugged-in console to the household's server, by cable |
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `tools/kernel/`   | The family console's kernel: crDroid's, plus a switch for the USB port's power (docs/CRDROID.md) |
 | `dock/`           | maOS on the Kubb, the console on the TV: its shell, its games' player, its service (docs/KUBB.md) |
 | `tools/cores/`    | The emulators maOS pins: their list (`cores.json`) and `pin-cores.py`, run by the "Pin the cores" workflow |
 | `tools/wifi/`     | The Magisk module that stops crDroid's constant Wi-Fi scans (docs/CRDROID.md) |
-| `server/admin.html`, `server/admin/js/` | maOS Admin: the server's page, and by cable (WebUSB) at https://maattisc.github.io/maos/admin/: install maOS, games, packs |
-| `installer/`      | `qr.html`: install from a reset phone's welcome screen (published by `.github/workflows/installer.yml`) |
+| `server/admin.html`, `server/admin/js/` | maOS Admin: the server's page, and by cable (WebUSB) at https://maattisc.github.io/maos/admin/: install maOS, send games and apps (published by `.github/workflows/installer.yml`) |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
-| `docs/MPACK.md`   | Packs and codes, and maOS Admin (design, not built yet)      |
-| `docs/MEMBERS.md` | Family members, unlocks, protected apps (design, not built yet) |
+| `docs/MEMBERS.md` | Family members (built), protected apps (design, not built yet) |
 | `docs/BRIDGE.md`  | The bridge: every call between the interface and its shell (checked in CI) |
 | `docs/KUBB.md`    | The Kubb: maOS on the TV, set up from a bare PC, and how it works |
 | `docs/DECISIONS.md` | Why maOS is the way it is: every decision, newest first     |
@@ -64,8 +58,7 @@ set up by cable, `docs/CRDROID.md`) and one on the TV (a Kubb mini PC,
   downloaded from this repository's Releases (tags `vX.Y.Z`, asset
   `maos-ui-X.Y.Z.zip`). The shell checks at startup, every 6 hours, and from
   Paramètres > Système > Vérifier. The same check also looks for a newer
-  shell (tags `shell-vX.Y.Z`, asset `maos-shell-X.Y.Z.apk`, made by
-  `build.ps1 -Publish`): the rooted console installs it by itself and
+  shell (tags `shell-vX.Y.Z`, asset `maos-shell-X.Y.Z.apk`): the rooted console installs it by itself and
   restarts maOS. Without root, shells still go through `build.ps1 -Install`.
 - On the **rooted** console the shell also re-applies the system settings
   at every start (landscape, location, frozen apps), keeps the battery
@@ -83,7 +76,6 @@ The phone's WebView is version 83 (2020): write the UI for Chrome 83 (no CSS
 - Android SDK in `%LOCALAPPDATA%\Android\Sdk`: `platforms;android-34`,
   `build-tools;34.0.0`, `cmdline-tools;latest`
 - Android platform-tools (`adb`)
-- GitHub CLI (`gh`), logged in, for releases
 
 ## Build and install the shell
 
@@ -95,17 +87,6 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Install
 
 The first build creates the signing key in `android/keystore/` (ignored by
 git). **Back it up**: every future shell must be signed with it.
-
-## Updates from GitHub
-
-The repository is public: consoles download updates without a key. A copy
-kept private (a fork) needs a read-only key:
-
-1. On GitHub: Settings > Developer settings > Fine-grained tokens >
-   Generate new token. Repository access: only `maos`. Permissions:
-   Contents read-only.
-2. Paste it alone in `android/keystore/github-token.txt`.
-3. Run `build.ps1 -Install`: the key is sent to the console.
 
 ## Checks
 
@@ -124,14 +105,18 @@ ANDROID_HOME=~/Android/Sdk sh tools/ci-android.sh
 ## Publish a new version
 
 No PC needed: raise the version on main and `.github/workflows/release.yml`
-builds and publishes it; consoles install it by themselves (or Paramètres ›
-Système › Vérifier).
+builds and publishes it once the checks passed; consoles install it by
+themselves (or Paramètres › Système › Vérifier).
 
 - **Interface** (most changes): the same version in `ui/version.json` and
   `ui/version.js` (the CI checks they agree) -> release `v<version>`.
 - **Android shell**: `versionName` and `versionCode` in
   `android/AndroidManifest.xml` -> release `shell-v<version>`, the APK built
   on Linux (`tools/ci-android.sh --apk`) and signed with the maOS key.
+- **The Kubb's shell**: `VERSION` in `dock/maos-dock.py` -> release
+  `dock-v<version>`.
+- **The server**: `VERSION` in `server/maos-server.py` -> tag
+  `server-v<version>`, taken by "Mettre à jour" in maOS Admin.
 
 The signing key never leaves the repository's encrypted secrets. Set them
 once, from the PC that holds `android/keystore/` (GitHub CLI logged in):
@@ -142,13 +127,8 @@ Get-Content android\keystore\password.txt -Raw | gh secret set MAOS_KEYSTORE_PAS
 ```
 
 (Or on GitHub: Settings › Secrets and variables › Actions › New repository
-secret, the same two names.) Without them the interface is still published,
-and the shell waits for the PC as before:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File release.ps1 -Version 0.2.0 -Notes "What changed"
-powershell -ExecutionPolicy Bypass -File build.ps1 -Publish
-```
+secret, the same two names.) Without them everything but the Android shell is
+published.
 
 ## Preview the UI on the PC
 
@@ -164,10 +144,8 @@ Games run inside maOS: its emulators are built in (libretro cores through
 LibretroDroid, see `docs/EMULATORS.md`), with maOS's touch controls, a pause
 menu and saves per profile. No other app to install.
 
-**Adding a game or a custom app** (a web app, like the home server's) works
-the same way: make its package on the PC (`tools/pack-game.ps1`,
-`tools/pack-app.ps1`), then send it with `tools/push.ps1`. See
-`docs/PACKAGES.md`.
+**Adding a game or a custom app** (a web app, like the home server's): from
+maOS Admin, on the family's server or by cable. See `docs/PACKAGES.md`.
 
 - **Your own games** (never in git, never in maOS): every game file in maOS's
   folder, `Android/data/com.maos.launcher/files/roms` (visible when the phone
@@ -177,8 +155,6 @@ the same way: make its package on the PC (`tools/pack-game.ps1`,
   or from the console's `config.json` (below). Box art: `art/<file name>.png`
   next to `roms/` (copy them there with the phone plugged in). The old shared
   `/sdcard/maOS` is still read on consoles set up before.
-- **Free games** (their authors allow redistribution): listed in
-  `ui/js/apps.js` with `download`, the Bibliothèque downloads them.
 - **Emulators**: downloaded once by the console from libretro's own server,
   into maOS's private storage.
 
@@ -188,14 +164,14 @@ save (`.state`).
 
 ## The console's configuration
 
-`console/config.json` (git-ignored), written by hand and sent by
-`tools/push.ps1` to maOS's folder (`Android/data/com.maos.launcher/files`;
+`console/config.json` (git-ignored), written by hand and copied to maOS's folder
+(`adb push console/config.json /sdcard/Android/data/com.maos.launcher/files/`;
 the older `/sdcard/maOS/config.json` is still read), holds what belongs to
 one console:
 
 ```json
 {
-  "modules": { "retro": true, "freeGames": true, "apps": true },
+  "modules": { "retro": true, "apps": true },
   "games": { "zelda": { "name": "The Legend of Zelda", "artPosition": "50%" } }
 }
 ```

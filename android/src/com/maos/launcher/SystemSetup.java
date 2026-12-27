@@ -16,7 +16,7 @@ import android.util.Log;
  * Two ways in, no root needed: the maOS installer grants maOS the right to
  * change these settings (WRITE_SECURE_SETTINGS, appop WRITE_SETTINGS) and
  * fixes the rotation once ("wm set-fix-to-user-rotation"). On a rooted
- * console the same is also done as root, with the MIUI apps frozen.
+ * console the same is also done as root, with the phone's own apps frozen.
  *
  * Maintenance (the Android settings, admin only) goes back to portrait: those
  * screens are made for it, and fill the screen that way.
@@ -62,17 +62,9 @@ final class SystemSetup {
         // crDroid's updater: an update replaces boot.img and Magisk with it
         // (root lost). crDroid is updated by hand instead (docs/CRDROID.md).
         "org.lineageos.updater",
-        // MIUI (consoles still on it)
+        // crDroid / LineageOS (tested with a restart, 2026-11-30)
         "com.android.vending",               // Play Store (no account)
-        "com.android.camera",
         "com.android.htmlviewer",
-        "com.xiaomi.finddevice",
-        "com.miui.cloudservice",
-        "com.xiaomi.xmsf",                   // Xiaomi push
-        "com.xiaomi.xmsfkeeper",
-        "com.xiaomi.simactivate.service",
-        "com.xiaomi.mircs",
-        // crDroid / LineageOS (the family console; tested with a restart, 2026-11-30)
         "com.android.launcher3",             // its home screen: maOS is the home
         "org.lineageos.aperture",            // camera
         "org.lineageos.glimpse",             // gallery

@@ -1,7 +1,7 @@
 # Build output
 build/
 
-# Signing key, its password and the GitHub update key: never commit them
+# Signing key and its password: never commit them
 android/keystore/
 
 # Editors and OS
@@ -12,21 +12,18 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# Game files (ROMs), box art, game packages and the emulator APK: never committed
+# Game files (ROMs), box art, game and app packages: never committed
 /roms/
-/emulator/
 /art/
 /packages/
-tools/cache/
 
 # Console root: stock and Magisk-patched boot images (never committed)
 root/
 
-# This console's own configuration (pushed to /sdcard/maOS/config.json)
+# This console's own configuration (README.md)
 console/
 
-# Installer test files (the maOS APK copied from build/)
-installer/files/
+# The Android shell's libraries (tools/fetch-libs.ps1)
 android/libs/
 
 /dist/

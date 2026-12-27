@@ -382,19 +382,6 @@ class Server:
         if self.linked():
             threading.Thread(target=job, daemon=True).start()
 
-    def set_avatar(self, member, avatar):
-        if not self.linked() or not ID.fullmatch(member or "") or (avatar and not ID.fullmatch(avatar)):
-            return
-
-        def job():
-            try:
-                self.call("POST", f"/v1/members/{member}/avatar", json.dumps({"avatar": avatar or None}).encode())
-                self.sync_family()
-            except (OSError, ValueError) as e:
-                print(f"server: family: {e}", flush=True)
-                self.emit(family=True)                        # the interface shows what is true again
-        threading.Thread(target=job, daemon=True).start()
-
     def sync_family(self):
         with self.pictures:
             got = json.loads(self.call("GET", "/v1/members"))
@@ -482,22 +469,6 @@ class Server:
 
     def progress(self, id_, percent):
         self.tell("maosDownloadEvent", {"id": id_, "state": "progress", "percent": percent})
-
-    # --------------------------------------------------------------- Codes ----
-    def redeem(self, code):
-        """A pack's code, asked of the server (the packs are there)."""
-        if len(re.sub(r"[^0-9A-Za-z]", "", code or "")) != 12:
-            return {"error": "format"}
-        if not self.linked():
-            return {"error": "unknown"}
-        try:
-            got = json.loads(self.call("POST", "/v1/redeem", json.dumps({"code": code}).encode()))
-            return {"state": "unlocked", "id": got.get("id"), "name": got.get("name"), "server": True,
-                    "count": len(got.get("items") or [])}
-        except Refused as e:
-            return {"error": {409: "used", 410: "expired", 429: "wait", 404: "unknown", 400: "unknown"}.get(e.code, "network")}
-        except (OSError, ValueError):
-            return {"error": "network"}
 
 
 class Told(OSError):

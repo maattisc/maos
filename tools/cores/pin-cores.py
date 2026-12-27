@@ -7,8 +7,8 @@
 
 libretro rebuilds its cores every night at the same address, so maOS keeps
 its own copy: a GitHub release "cores-<date>" of this repository, with each
-core for the console (arm64-v8a, armeabi-v7a) and the Kubb (x86_64-linux).
-All three are built from the same commit the same night: this script reads
+core for the portable console (arm64-v8a) and the Kubb (x86_64-linux).
+Both are built from the same commit the same night: this script reads
 the version each one carries and refuses a core whose builds disagree.
 It writes tools/cores/cores.json, which both shells follow (the console
 copies it into its APK). --add keeps the release too: its files are put in it with
@@ -30,7 +30,6 @@ REPO = "maattisc/maos"
 NIGHTLY = "https://buildbot.libretro.com/nightly"
 ABIS = {
     "arm64-v8a": (NIGHTLY + "/android/latest/arm64-v8a/{core}_libretro_android.so.zip"),
-    "armeabi-v7a": (NIGHTLY + "/android/latest/armeabi-v7a/{core}_libretro_android.so.zip"),
     "x86_64-linux": (NIGHTLY + "/linux/x86_64/latest/{core}_libretro.so.zip"),
 }
 # Every core the interface names (ui/js/core.js, PLATFORMS), with its licence

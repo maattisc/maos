@@ -154,11 +154,11 @@
     return 'linear-gradient(135deg, ' + c[0] + ', ' + c[1] + ')';
   };
   M.profileInitial = function (p) { return (p.name.trim().charAt(0) || '?').toUpperCase(); };
-  // What a profile's round avatar holds: its member's picture (docs/MEMBERS.md),
+  // What a profile's round avatar holds: its member's photo (docs/MEMBERS.md),
   // else its initial.
   M.avatarInner = function (p) {
     var m = M.memberOf(p);
-    var src = m && m.avatar && M.avatarSrc(m.avatar);
+    var src = m && M.avatarSrc(m.id);
     return src ? '<img alt="" src="' + M.esc(src) + '">' : M.esc(M.profileInitial(p));
   };
   // A profile's round avatar (its picture or initial on its colour); cls: small, big, huge.
@@ -174,40 +174,26 @@
   // family and its pictures on the console (android Backup, shell 0.4.69+).
 
   M.FAMILY_DIR = M.FILES + 'members/avatars/';
-  var family = { members: [], unlocks: [], avatars: [] };
+  var family = { members: [], avatars: [] };
   function loadFamily() {
     if (!M.bridge || !M.bridge.getFamily) return;
     if (!window.maosKey) { setTimeout(function () { loadFamily(); profileChanged(); }, 1000); return; }
     var f;
     try { f = JSON.parse(M.bridge.getFamily(window.maosKey)) || {}; } catch (e) { f = {}; }
-    family = { members: Array.isArray(f.members) ? f.members : [], unlocks: Array.isArray(f.unlocks) ? f.unlocks : [],
-      avatars: Array.isArray(f.avatars) ? f.avatars : [] };
+    family = { members: Array.isArray(f.members) ? f.members : [], avatars: Array.isArray(f.avatars) ? f.avatars : [] };
   }
   M.family = function () { return family; };
   M.memberById = function (id) { return family.members.filter(function (m) { return m.id === id; })[0] || null; };
   M.memberOf = function (p) { return p && p.member ? M.memberById(p.member) : null; };
+  // A member's photo on the console, kept under the member's id.
   M.avatarSrc = function (id) {
     var a = family.avatars.filter(function (x) { return x.id === id; })[0];
     return a && a.file ? M.FAMILY_DIR + encodeURIComponent(a.file) : '';
-  };
-  // The avatars a member may wear: their own picture, then those unlocked for them.
-  M.memberAvatars = function (m) {
-    var ids = [m.id];
-    family.unlocks.forEach(function (u) { if (u.member === m.id && u.kind === 'avatar' && ids.indexOf(u.item) === -1) ids.push(u.item); });
-    return ids.filter(function (id) { return M.avatarSrc(id); });
   };
   M.refreshFamily = function () { if (M.bridge && M.bridge.refreshFamily && window.maosKey) M.bridge.refreshFamily(window.maosKey); };
   // The shell got a new family (maosServerEvent "family"): everything showing a profile redraws.
   M.familyChanged = function () { loadFamily(); profileChanged(); };
   setTimeout(function () { loadFamily(); profileChanged(); }, 0);   // at start: the copy on the console
-  M.wearAvatar = function (memberId, avatarId) {
-    var m = M.memberById(memberId);
-    if (!m || !M.bridge || !M.bridge.setMemberAvatar) return;
-    m.avatar = avatarId || null;                     // at once here; the server says it for every console
-    M.bridge.setMemberAvatar(window.maosKey, memberId, avatarId || '');
-    profileChanged();
-  };
-
   // Parts of maOS that show profile data redraw on this event.
   var listeners = [];
   M.onProfileChange = function (fn) { listeners.push(fn); };
@@ -337,7 +323,7 @@
   M.setAutoSleep = function (min) { M.setGlobal('autoSleep', min); if (M.onAutoSleepChange) M.onAutoSleepChange(); };
 
   // --------------------------------------------------------------- Volume ----
-  // The phone's media volume (shell 0.4.17+): maOS sounds, RetroArch games
+  // The phone's media volume (shell 0.4.17+): maOS sounds, games
   // and casting all play on it, so Paramètres > Écran et son sets it for real.
   // Older shells and browsers only have the interface sounds' own volume.
 
@@ -527,7 +513,7 @@
 
   // ------------------------------------------------------------ Catalog ----
   // What this console offers comes from three places:
-  //   - js/apps.js: maOS's own apps and the free games of the Bibliothèque;
+  //   - js/apps.js: maOS's own apps;
   //   - the console's config (/sdcard/maOS/config.json, written by maOS
   //     Admin by cable): modules on or off, personal apps (a web address),
   //     names of personal games;
@@ -543,8 +529,8 @@
       return c && typeof c === 'object' ? c : {};
     } catch (e) { return {}; }
   })();
-  // Modules: retro (retro games), freeGames (Bibliothèque downloads),
-  // apps (personal web apps). All on unless the config says no.
+  // Modules: retro (retro games), apps (personal web apps). All on unless the
+  // config says no.
   M.hasModule = function (name) { return !M.config.modules || M.config.modules[name] !== false; };
 
   var PLATFORMS = {
@@ -648,9 +634,9 @@
     var files;
     try { files = JSON.parse(M.bridge.listGames()) || []; } catch (e) { return []; }
     var taken = {};
-    builtIn.forEach(function (a) { taken[a.id] = true; if (a.game) taken['rom:' + a.game.rom.toLowerCase()] = true; });
+    builtIn.forEach(function (a) { taken[a.id] = true; });
     var names = M.config.games || {};
-    return files.filter(function (f) { return !taken['rom:' + f.file.toLowerCase()]; }).map(function (f) {
+    return files.map(function (f) {
       var ext = f.file.split('.').pop().toLowerCase();
       var base = f.file.slice(0, -(ext.length + 1));
       var p = PLATFORMS[ext];
@@ -661,12 +647,10 @@
       if (p.dock && pkg.platform === 'wii') p = PLATFORMS.wii;          // a disc file says nothing of its console
       var info = names[base] || {};
       var id = taken[slug(base)] ? 'rom-' + slug(base) : slug(base);
-      var shots = (f.images || []).filter(function (k) { return k === 'title' || k === 'snap'; })
-        .map(function (k) { return base + '.' + k + '.png'; });
       return { id: id, name: info.name || pkg.name || prettyName(base), category: p.name, size: sizeLabel(f.size || 0),
         year: pkg.year, players: pkg.players,
         library: true, open: 'game', game: { core: p.core, rom: f.file }, dock: p.dock, disc: p.disc,
-        art: base + '.png', artPosition: info.artPosition || pkg.artPosition, shots: shots,
+        art: base + '.png', artPosition: info.artPosition || pkg.artPosition,
         colors: p.colors, icon: CARTRIDGE.replace(/currentColor/g, p.colors[1]) };
     }).filter(Boolean);
   }
@@ -674,8 +658,6 @@
   var builtIn = (window.MAOS_APPS || []).filter(function (a) {
     if (a.open === 'controllers') return M.place === 'dock' && !!M.bridge.movePlayer;
     if (a.open === 'remote') return M.place !== 'dock' && !!(M.bridge && M.bridge.startRemotePad);   // shell 0.4.94+
-    if (a.download) return M.hasModule('freeGames') && M.hasModule('retro');
-    if (a.open === 'game') return M.hasModule('retro');
     return true;
   });
   M.CATALOG = builtIn.concat(personalApps(builtIn), library(builtIn));
@@ -685,17 +667,6 @@
   function isUserApp(id) { var a = M.appById(id); return !!a && !a.system; }
   var systemApps = M.CATALOG.filter(function (a) { return a.system; });
 
-  // Before maOS 0.9.11 each profile had its own list: they are merged once,
-  // so nobody loses an app.
-  if (!Array.isArray(load('maos.installed', null))) {
-    var merged = M.CATALOG.filter(function (a) { return a.preinstalled; }).map(function (a) { return a.id; });
-    profiles.forEach(function (p) {
-      var key = 'maos.p.' + p.id + '.installed';
-      (load(key, []) || []).forEach(function (id) { if (merged.indexOf(id) === -1) merged.push(id); });
-      forget(key);
-    });
-    store('maos.installed', merged);
-  }
   var installed = load('maos.installed', []).filter(isUserApp);   // in install order; drops apps removed from the catalog
   // The library's games are on the console, so installed (new ones go last).
   M.CATALOG.forEach(function (a) { if (a.library && installed.indexOf(a.id) === -1) installed.push(a.id); });
@@ -780,8 +751,8 @@
   M.uninstallApp = function (app) {
     if (app.system) return;
     var gone = true;
-    // A downloaded game: its file goes too (the profiles' saves stay).
-    if ((app.download || app.library) && app.game && M.bridge && M.bridge.deleteGame) gone = M.bridge.deleteGame(window.maosKey, app.game.rom) || !app.library;
+    // A game: its file goes too (the profiles' saves stay).
+    if (app.library && app.game && M.bridge && M.bridge.deleteGame) gone = M.bridge.deleteGame(window.maosKey, app.game.rom);
     // A packaged app: its folder goes.
     if (app.appPackage && M.bridge && M.bridge.deleteApp) gone = M.bridge.deleteApp(window.maosKey, app.id);
     if (gone === false) {
@@ -801,7 +772,7 @@
   // An app's icon: its gradient tile with the white drawing, at any size.
   M.gradient = function (app) { return 'linear-gradient(145deg, ' + app.colors[0] + ', ' + app.colors[1] + ')'; };
   // A game's picture (its cover, "jaquette"):
-  //   - `cover`: an image shipped with maOS (ui/art/, the free games);
+  //   - `cover`: an app's own picture, or the server's of a game to install;
   //   - `art`: an image kept on the console only, like the games: in maOS's
   //     own folder (art/, written by a game package), or the old shared
   //     /sdcard/maOS/art (consoles set up by cable before).
@@ -813,9 +784,6 @@
     if (!app.art || !M.bridge) return '';
     return M.ART_DIR + app.art;
   };
-  // Another image of the game from the console's art folder (its title
-  // screen, a screenshot: see `shots`).
-  M.shotUrl = function (file) { return M.bridge ? M.ART_DIR + file : ''; };
   M.appArt = function (app, cls) {
     var url = M.artUrl(app);
     if (!url) return '';
@@ -828,9 +796,5 @@
     if (img.src.indexOf(M.ART_DIR) === 0) { img.src = M.OLD_ART_DIR + img.src.slice(M.ART_DIR.length); return; }
     var box = img.parentNode;
     if (box) box.removeChild(img);
-  };
-  M.appIcon = function (app, cls) {
-    return '<span class="app-icon ' + (cls || '') + '" style="background:' + M.gradient(app) + '">' +
-      '<span class="tile-icon">' + app.icon + '</span>' + M.appArt(app) + '</span>';
   };
 })();

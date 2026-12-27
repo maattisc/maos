@@ -27,7 +27,7 @@
     if (M.isUnlockPadOpen()) return $('profiles');   // the admin's code, over the lock screen
     if (!$('sleep').hidden) return $('sleep');
     if (M.isAppOpen()) return null;     // an app's own page: only back and home
-    var pages = ['profiles', 'code', 'saves', 'library', 'controllers', 'settings'];   // the one opened last is on top
+    var pages = ['profiles', 'saves', 'library', 'controllers', 'settings'];   // the one opened last is on top
     for (var i = 0; i < pages.length; i++) { if (M.isOpen($(pages[i]))) return $(pages[i]); }
     return $('home');
   }
@@ -322,6 +322,6 @@
     document.body.classList.remove('pad-mode');
     if (current) current.classList.remove('pad-focus');
     current = null;
-    ['profiles', 'code', 'saves', 'library', 'controllers', 'settings', 'home'].forEach(function (id) { $(id).padAt = null; });
+    ['profiles', 'saves', 'library', 'controllers', 'settings', 'home'].forEach(function (id) { $(id).padAt = null; });
   }, true);
 })();

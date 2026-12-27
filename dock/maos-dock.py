@@ -42,7 +42,7 @@ import speed
 import updates
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.13"          # this shell, shown next to the interface's version
+VERSION = "0.7.14"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
@@ -228,9 +228,6 @@ class Dock:
 
     def screen_setAppPad(self, mode):
         self.app_pad = mode or ""
-
-    def screen_launchGame(self, core, rom, profile):
-        return self.screen_playGame(core, rom, profile, None)
 
     def screen_playGame(self, core, rom, profile, name):
         if not all(isinstance(x, str) and SAFE.match(x) and ".." not in x for x in (core, rom, profile)):

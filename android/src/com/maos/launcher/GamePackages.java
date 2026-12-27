@@ -17,8 +17,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Game packages (docs/PACKAGES.md): one file, "<id>.mgame", made on the
- * PC by tools/pack-game.ps1, that holds a game and everything about it:
+ * Game packages (docs/PACKAGES.md): one file, "<id>.mgame", made by the
+ * family's server, that holds a game and everything about it:
  *
  *   game.json    {"format": 1, "id", "name", "platform", "rom", "year",
  *                 "developer", "publisher", "genre", "players", ...}
@@ -48,7 +48,7 @@ final class GamePackages {
         if (files == null) return;
         for (File f : files) {
             String n = f.getName();                     // cut while it was opened: started again below
-            if (n.startsWith(".") && n.endsWith(".part") && GameDownloads.isGameFile(n.substring(1, n.length() - 5))) f.delete();
+            if (n.startsWith(".") && n.endsWith(".part") && Games.isGameFile(n.substring(1, n.length() - 5))) f.delete();
         }
         for (File f : files) {
             if (!f.isFile() || !f.getName().toLowerCase().endsWith(EXTENSION)) continue;
@@ -77,7 +77,7 @@ final class GamePackages {
                     if (e.isDirectory()) continue;
                     String name = e.getName();
                     if (name.contains("/") || name.contains("\\")) continue;   // flat packages only
-                    if (GameDownloads.isGameFile(name)) {
+                    if (Games.isGameFile(name)) {
                         File part = new File(roms, "." + name + ".part");
                         games.put(name, part);          // first: gone too if it stops halfway
                         copyTo(zip, part);
@@ -92,7 +92,7 @@ final class GamePackages {
             String id = info.optString("id");
             String rom = info.optString("rom");
             if (!Games.safeName(id) || !id.matches("[a-z0-9-]+")) throw new IOException("bad id: " + id);
-            if (!GameDownloads.isGameFile(rom) || !rom.startsWith(id + ".")) throw new IOException("bad rom: " + rom);
+            if (!Games.isGameFile(rom) || !rom.startsWith(id + ".")) throw new IOException("bad rom: " + rom);
             File game = games.remove(rom);
             if (game == null) throw new IOException("rom missing: " + rom);
             File dest = new File(roms, rom);

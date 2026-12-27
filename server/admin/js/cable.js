@@ -1,16 +1,14 @@
-// cable.js: maOS Admin by cable (docs/MPACK.md, step 4c). The same page as
+// cable.js: maOS Admin by cable. The same page as
 // the server's, opened where there is no maOS server (GitHub Pages, a file):
 // a console plugged into this computer over USB (WebUSB, adb.js; Chrome or
 // Edge), no server needed. What it does:
 //   - the console's state (model, Android, maOS, kiosk, what is on it);
-//   - send games, apps and packs (.mgame, .mapp, .mpack, or a game file);
-//   - make a pack, its code shown once (mpack.js), sent or saved;
-//   - link the console to a maOS server (its address and the console's key).
+//   - send games and apps (.mgame, .mapp, or a game file);
+//   - link the console to a maOS server (its address and the console's key);
 //   - install maOS on a phone, repair it, or remove it (install.js).
 
 import { AdbDevice } from './adb.js';
-import { makePack, readPackage } from './mpack.js';
-import { makeCode } from './codes.js';
+import { readPackage } from './package.js';
 import { HOWTO, readForInstall, installProblem, installSteps, removeSteps } from './install.js';
 
 const PKG = 'com.maos.launcher';
@@ -19,7 +17,6 @@ const GAME_EXT = ['nes', 'gb', 'gbc', 'gba', 'sfc', 'smc', 'md', 'bin', 'gen', '
 
 const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
 let app, adb = null, phone = null, busy = false;
 
@@ -52,8 +49,6 @@ async function readPhone() {
     const list = async (dir) => (await sh(`ls ${FILES}/${dir} 2>/dev/null`)).split(/\s+/).filter(Boolean);
     p.roms = (await list('roms')).filter((f) => !f.startsWith('.'));
     p.apps = (await list('apps')).filter((f) => !f.startsWith('.'));
-    p.packs = (await list('packs')).filter((f) => !f.startsWith('.'));
-    try { p.unlocked = Object.keys(JSON.parse((await sh(`cat ${FILES}/unlocked.json 2>/dev/null`)) || '{}')); } catch (e) { p.unlocked = []; }
   }
   return Object.assign(p, await readForInstall(sh));
 }
@@ -71,43 +66,29 @@ function render() {
   if (!adb) {
     app.innerHTML = head + '<div class="card block"><p>Brancher le téléphone à cet ordinateur avec un câble USB.</p>' +
       '<button class="primary wide" id="plug">Connecter</button><p id="cable-status" style="margin-top:12px;min-height:1.45em"></p></div>' +
-      '<h2>Activer le débogage USB</h2><div class="card block"><div class="btns" id="brands">' +
-      [['xiaomi', 'Xiaomi, Redmi, Poco'], ['samsung', 'Samsung'], ['other', 'Autre']].map(([b, l]) => '<button class="small" data-brand="' + b + '">' + l + '</button>').join('') +
-      '</div><ol id="howto" style="margin-top:12px"></ol></div>';
+      '<h2>Activer le débogage USB</h2><div class="card block"><ol style="margin:0">' + HOWTO.map((x) => '<li>' + x + '</li>').join('') + '</ol></div>';
     document.getElementById('plug').onclick = plug;
-    const howto = (b) => {
-      document.querySelectorAll('[data-brand]').forEach((c) => c.classList.toggle('primary', c.dataset.brand === b));
-      document.getElementById('howto').innerHTML = HOWTO[b].map((x) => '<li>' + x + '</li>').join('');
-    };
-    document.querySelectorAll('[data-brand]').forEach((c) => { c.onclick = () => howto(c.dataset.brand); });
-    howto('xiaomi');
     return;
   }
   const p = phone;
   let html = head + '<h2>La console</h2><div class="card">' +
     row(p.model || 'Téléphone', 'Android ' + (p.android || '?')) +
     row(p.maos ? 'maOS ' + p.maos : 'maOS n\'est pas installé', p.maos ? 'Mode console ' + (p.owner ? 'activé' : 'désactivé') : '') +
-    (p.maos ? row('Contenu', [plural(p.roms.length, 'jeu', 'jeux'), plural(p.apps.length, 'appli', 'applis')]
-      .concat(p.packs.length ? [plural(p.packs.length, 'pack verrouillé', 'packs verrouillés')] : [])
-      .concat(p.unlocked.length ? ['débloqué : ' + p.unlocked.join(', ')] : []).join(' · ')) : '') + '</div>';
+    (p.maos ? row('Contenu', [plural(p.roms.length, 'jeu', 'jeux'), plural(p.apps.length, 'appli', 'applis')].join(' · ')) : '') + '</div>';
   if (!p.maos) {
     const problem = installProblem(p, true);
     html += '<h2>Installer maOS</h2><div class="card block">' +
       (problem ? '<p style="color:var(--danger-text)" id="problem">' + esc(problem) + '</p><button class="wide" id="again2">C\'est fait, vérifier</button>'
         : '<p>Le téléphone devient une console de jeux.</p>' +
           '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-retro" checked><span><b>Les jeux d\'avant</b> (NES, Game Boy, Super Nintendo, Mega Drive, DS…)</span></label>' +
-          '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-free" checked><span><b>Des jeux gratuits</b> à télécharger depuis la console</span></label>' +
           '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-kiosk" checked><span><b>Mode console</b> : le téléphone ne montre que maOS (conseillé)</span></label>' +
           '<button class="primary wide" id="install" style="margin-top:12px">Installer maOS</button>') + '</div>' +
       (problem ? '' : '<p class="muted">Le serveur de la famille se relie après, avec un QR code.</p>');
   } else {
     html += '<h2>Envoyer sur la console</h2><div class="card block">' +
-      '<p>Des jeux, des applis ou des packs.</p>' +
+      '<p>Des jeux ou des applis.</p>' +
       '<button class="primary wide" id="send">Choisir des fichiers</button><input type="file" id="send-files" multiple hidden ' +
-      'accept=".mgame,.mapp,.mpack,' + GAME_EXT.map((e) => '.' + e).join(',') + '"><p id="send-log" class="s" style="margin-top:12px"></p></div>' +
-      '<h2>Créer un pack</h2><div class="card block">' +
-      '<p>Des jeux à débloquer avec un code, sur la console : Bibliothèque › Activer un code.</p>' +
-      '<button class="wide" id="pack">Créer un pack</button></div>' +
+      'accept=".mgame,.mapp,' + GAME_EXT.map((e) => '.' + e).join(',') + '"><p id="send-log" class="s" style="margin-top:12px"></p></div>' +
       '<h2>Serveur de la famille</h2><div class="card block">' +
       '<p>Dans maOS Admin du serveur : Consoles › Ajouter une console. Puis, sur la console : Paramètres › Serveur › Scanner.</p>' +
       '<details><summary>Avec une clé</summary>' +
@@ -124,7 +105,6 @@ function render() {
   on('send', () => document.getElementById('send-files').click());
   const files = document.getElementById('send-files');
   if (files) files.onchange = () => sendFiles([...files.files]);
-  on('pack', () => showPackForm());
   on('link', linkServer);
   on('again2', refresh);
   on('install', () => {
@@ -132,12 +112,12 @@ function render() {
     const kiosk = v('opt-kiosk').checked;
     const problem = installProblem(phone, kiosk);
     if (problem) return toast(problem, true);
-    runSteps('Installation de maOS', installSteps(env({ kiosk, server: null,
-      modules: { retro: v('opt-retro').checked, freeGames: v('opt-free').checked } })),
+    runSteps('Installation de maOS', installSteps(env({ kiosk,
+      modules: { retro: v('opt-retro').checked } })),
     'C\'est prêt : la console démarre.');
   });
-  on('repair', () => runSteps('Réparation de maOS', installSteps(env({ kiosk: phone.owner, server: null,
-    modules: (phone.config && phone.config.modules) || { retro: true, freeGames: true } })), 'maOS est comme neuf.'));
+  on('repair', () => runSteps('Réparation de maOS', installSteps(env({ kiosk: phone.owner,
+    modules: (phone.config && phone.config.modules) || { retro: true } })), 'maOS est comme neuf.'));
   on('remove', showRemove);
 }
 
@@ -224,7 +204,7 @@ async function refresh() {
   try { phone = await readPhone(); render(); } catch (e) { adb = null; render(); status('Le téléphone ne répond plus : le rebrancher.', true); }
 }
 
-// Files go where maOS opens them: packages to roms/ or apps/, packs to packs/, game files to roms/.
+// Files go where maOS opens them: games to roms/, apps to apps/.
 async function sendFiles(list) {
   const log = document.getElementById('send-log');
   const lines = [];
@@ -234,7 +214,6 @@ async function sendFiles(list) {
     let dir = null, name = f.name;
     if (ext === 'mgame' || GAME_EXT.includes(ext)) dir = 'roms';
     else if (ext === 'mapp') dir = 'apps';
-    else if (ext === 'mpack') dir = 'packs';
     if (!dir) { say(f.name + ' : maOS ne sait pas ouvrir ce fichier'); continue; }
     if (ext === 'mgame' || ext === 'mapp') {
       try { await readPackage(f.name.toLowerCase(), new Uint8Array(await f.arrayBuffer())); name = f.name.toLowerCase(); }
@@ -247,7 +226,7 @@ async function sendFiles(list) {
       lines.pop(); say(f.name + ' : envoyé');
     } catch (e) { lines.pop(); say(f.name + ' : l\'envoi a échoué'); }
   }
-  await sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`);   // maOS reads its games and packs again
+  await sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`);   // maOS reads its games again
   say('C\'est sur la console.');
   phone = await readPhone();
 }
@@ -261,72 +240,6 @@ async function linkServer() {
   if (/Error/.test(out)) return toast('La console n\'a pas reçu le serveur.', true);
   toast('Console reliée au serveur.');
   document.getElementById('srv-key').value = '';
-}
-
-// ----------------------------------------------------------------- Packs ----
-
-function showPackForm() {
-  app.innerHTML = '<button class="back" id="back">‹ La console</button><h2>Créer un pack</h2><div class="card block">' +
-    '<p>Nom du pack :</p><input class="field" id="pk-name" placeholder="Pour l\'anniversaire de Léo">' +
-    '<p style="margin-top:12px">Jeux et applis (fichiers .mgame ou .mapp) :</p>' +
-    '<input type="file" id="pk-files" multiple accept=".mgame,.mapp"></div>' +
-    '<h2>Code</h2><div class="card block">' +
-    '<p>Code (vide : sans code) :</p><div class="code-field"><input class="field" id="pk-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
-    '<button id="pk-gen">Générer</button></div>' +
-    '<p style="margin-top:12px">Utilisations, sur chaque console :</p><input class="field" id="pk-uses" type="number" min="1" max="1000" value="1">' +
-    '<p style="margin-top:12px">Valable jusqu\'au (facultatif) :</p><input class="field" id="pk-expires" type="date">' +
-    '<label class="check" style="padding:12px 0 0"><input type="checkbox" id="pk-show"><span>Montrer le pack avec un cadenas avant le code</span></label></div>' +
-    '<div class="btns" style="margin-top:16px"><button class="primary wide" id="pk-go">Créer le pack</button></div>';
-  document.getElementById('back').onclick = render;
-  document.getElementById('pk-gen').onclick = () => { document.getElementById('pk-code').value = makeCode(); };
-  document.getElementById('pk-go').onclick = async () => {
-    const name = document.getElementById('pk-name').value.trim();
-    const picked = [...document.getElementById('pk-files').files];
-    if (!slug(name)) return toast('Il manque le nom du pack.', true);
-    if (!picked.length) return toast('Au moins un jeu à choisir.', true);
-    const btn = document.getElementById('pk-go');
-    btn.disabled = true; btn.textContent = 'Création…';
-    try {
-      const files = [];
-      for (const f of picked) files.push({ name: f.name.toLowerCase(), bytes: new Uint8Array(await f.arrayBuffer()) });
-      const made = await makePack({ id: slug(name), name, files, code: document.getElementById('pk-code').value.trim(),
-        uses: +document.getElementById('pk-uses').value || 1, expires: document.getElementById('pk-expires').value || null,
-        show: document.getElementById('pk-show').checked ? 'locked' : 'hidden' });
-      showPackMade(slug(name), name, made);
-    } catch (e) {
-      toast(e.message || String(e), true);
-      btn.disabled = false; btn.textContent = 'Créer le pack';
-    }
-  };
-}
-
-function showPackMade(id, name, made) {
-  const blob = new Blob([made.bytes], { type: 'application/zip' });
-  app.innerHTML = '<h2>« ' + esc(name) + ' »</h2>' +
-    (made.code ? '<div class="card block"><p><b>Code affiché une seule fois</b> : le noter maintenant.</p></div>' +
-      '<div class="codes" style="margin-top:12px"><div class="code-card"><div class="code">' + esc(made.code) + '</div><div class="for">' + esc(name) + '</div></div></div>'
-      : '<div class="card block"><p>Sans code : ses jeux s\'installent dès qu\'il arrive sur la console.</p></div>') +
-    '<div class="btns" style="margin-top:16px">' + (adb && phone && phone.maos ? '<button class="primary" id="pk-send">Envoyer sur la console</button>' : '') +
-    '<a class="btn" id="pk-save" download="' + esc(id) + '.mpack">Enregistrer le fichier</a>' +
-    (made.code ? '<button id="pk-print">Imprimer la carte</button>' : '') + '<button id="pk-done">Terminé</button></div>' +
-    '<p class="muted">Le fichier se dépose aussi sur un serveur maOS (onglet Jeux) ou sur d\'autres consoles.</p>';
-  const url = URL.createObjectURL(blob);
-  document.getElementById('pk-save').href = url;
-  const on = (i, f) => { const el = document.getElementById(i); if (el) el.onclick = f; };
-  on('pk-print', () => window.print());
-  on('pk-send', async () => {
-    try {
-      await sh(`mkdir -p ${FILES}/packs`);
-      await adb.push(blob, `${FILES}/packs/${id}.mpack`);
-      await sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`);
-      toast('Pack envoyé sur la console.');
-    } catch (e) { toast('L\'envoi a échoué : rebrancher le téléphone.', true); }
-  });
-  on('pk-done', () => {
-    if (made.code && !confirm('Code noté ? Il ne s\'affichera plus.')) return;
-    URL.revokeObjectURL(url);
-    refresh();
-  });
 }
 
 export function start(root) {

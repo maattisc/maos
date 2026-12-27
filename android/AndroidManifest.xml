@@ -2,8 +2,8 @@
 <!-- maOS shell: a home-screen (launcher) app that shows the maOS web UI full screen. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.maos.launcher"
-    android:versionCode="105"
-    android:versionName="0.4.100">
+    android:versionCode="106"
+    android:versionName="0.4.101">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -38,9 +38,8 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:requestLegacyExternalStorage="true">
-        <!-- Not test-only: Android's own setup (QR code at the welcome screen) can
-             install maOS as device owner. maOS leaves that role itself when the
-             installer removes it (Kiosk.release). -->
+        <!-- maOS leaves the device owner's role itself when it is uninstalled
+             (Kiosk.release). -->
 
         <!-- Device admin: maOS becomes device owner for kiosk mode (build.ps1 -Kiosk). -->
         <receiver
@@ -52,8 +51,6 @@
                 android:resource="@xml/device_admin" />
             <intent-filter>
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-                <!-- Set up by Android's QR code provisioning: start maOS. -->
-                <action android:name="android.app.action.PROFILE_PROVISIONING_COMPLETE" />
             </intent-filter>
         </receiver>
 

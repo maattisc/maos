@@ -1,7 +1,8 @@
 ﻿# pack-app.ps1: make a custom app package (<id>.mapp, see docs/PACKAGES.md)
 # for this console: a web app (the home server's, a site...) with its name,
 # colours and drawing, that maOS opens by itself once it is in its apps
-# folder. Then copy it to the console with tools/push.ps1.
+# folder. Then add it to the family's server, or send it by cable
+# (maOS Admin: docs/PACKAGES.md).
 #
 #   powershell -ExecutionPolicy Bypass -File tools/pack-app.ps1 -Name "Elon" -Url "http://192.168.1.36:8080/console/"
 #   powershell -ExecutionPolicy Bypass -File tools/pack-app.ps1 -Name "Météo" -Url "https://..." -Colors "#6aa8ff,#2f5fd0" -Icon globe

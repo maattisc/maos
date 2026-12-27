@@ -28,7 +28,6 @@
       case 'ready':                  // downloaded: running once maOS restarts
         return u.version === M.VERSION ? 'À jour' : 'Version ' + u.version + ' prête';
       case 'up-to-date': return 'À jour';
-      case 'no-token':               // older shells
       case 'unavailable': return 'Indisponibles pour le moment';
       case 'error': return 'Impossible de vérifier (internet ?)';
       // A new version did not start: the shell went back to this one (Updater, "Trial").
@@ -353,7 +352,7 @@
     input.style.setProperty('--fill', fillFrom(pct, volumeMin()) + '%');
     $('volume-value').textContent = pct + ' %';
   };
-  // MIUI handles the volume buttons itself and does not always tell maOS: while
+  // Android does not always tell maOS that the volume buttons were pressed: while
   // the Volume slider is on screen, its level is also read 3 times a second.
   setInterval(function () {
     if (page.hidden || currentSection !== 'screen' || !M.systemVolume()) return;

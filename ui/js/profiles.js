@@ -128,8 +128,7 @@
   }
 
   // The family (docs/MEMBERS.md), with a server that has members: the admin
-  // links the profile to one (Membre); a linked profile picks the picture its
-  // member wears among theirs (Avatar), for every console.
+  // links the profile to one (Membre) and it shows that member's photo.
   function familyRows() {
     var members = M.family().members;
     var html = '';
@@ -143,17 +142,6 @@
               M.avatar({ name: m.name, color: m.color, member: m.id }, '') + '</button>';
           }).join('') +
         '</div>';
-    }
-    var member = M.memberById(editing.member);
-    var choices = member ? M.memberAvatars(member) : [];
-    if (member && editing.id && M.profileById(editing.id) && M.profileById(editing.id).member === member.id && choices.length) {
-      html += '<span class="field-label">Avatar</span><div class="member-choices">' +
-        '<button class="member-choice none' + (!member.avatar ? ' selected' : '') + '" data-wear="" aria-label="Initiale">' + M.esc(M.profileInitial(previewProfile())) + '</button>' +
-        choices.map(function (id) {
-          return '<button class="member-choice' + (member.avatar === id ? ' selected' : '') + '" data-wear="' + M.esc(id) + '">' +
-            '<span class="avatar"><img alt="" src="' + M.esc(M.avatarSrc(id)) + '"></span></button>';
-        }).join('') +
-      '</div>';
     }
     return html;
   }
@@ -343,14 +331,6 @@
       var m = M.memberById(editing.member);
       if (m && !editing.name.trim()) { editing.name = m.name.slice(0, 16); editing.color = M.PROFILE_COLORS[m.color] ? m.color : editing.color; }
       M.sfx.select();
-      renderEditor();
-      return;
-    }
-    var wear = e.target.closest('[data-wear]');
-    if (wear && editing) {
-      M.wearAvatar(editing.member, wear.getAttribute('data-wear'));
-      M.sfx.select();
-      M.haptic(10);
       renderEditor();
       return;
     }

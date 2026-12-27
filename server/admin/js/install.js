@@ -1,45 +1,27 @@
 // install.js: installing, repairing and removing maOS by cable, for maOS
-// Admin (docs/MPACK.md, step 4c-2). Each step is
+// Admin (cable.js). Each step is
 // [label, async fn], run by the page that shows them. Like build.ps1
 // -Install -Kiosk: maOS installed, home screen, permissions, settings put
 // back at every start, root kept (on a phone that has Magisk), device owner
-// (the phone shows only maOS), maybe linked to the family's server.
+// (the phone shows only maOS).
 
 export const PKG = 'com.maos.launcher';
-const RETROARCH = 'com.retroarch.aarch64';
 const MAOS_DIR = '/sdcard/maOS';                                   // the old shared folder (and the shelter on uninstall)
 export const FILES = '/sdcard/Android/data/com.maos.launcher/files';  // maOS's own folder
 
-// How to let the computer in (developer options, USB debugging), per brand,
-// in the words the phone itself uses.
-export const HOWTO = {
-  xiaomi: [
-    'Connecter le téléphone au <b>Wi-Fi</b>.',
-    'Ouvrir <b>Paramètres › À propos du téléphone</b> et toucher <b>7 fois</b> « Version MIUI » (ou « Version de HyperOS »).',
-    'Revenir à <b>Paramètres › Paramètres supplémentaires › Options pour les développeurs</b>.',
-    'Activer <b>Débogage USB</b>, <b>Installer via USB</b> et <b>Débogage USB (paramètres de sécurité)</b>. Xiaomi demande un <b>compte Mi</b> pour les deux derniers : en connecter un le temps de les activer, puis le déconnecter.',
-    'Brancher le téléphone à l\'ordinateur.',
-  ],
-  samsung: [
-    'Connecter le téléphone au <b>Wi-Fi</b>.',
-    'Ouvrir <b>Paramètres › À propos du téléphone › Informations sur le logiciel</b> et toucher <b>7 fois</b> « Numéro de version ».',
-    'Revenir à <b>Paramètres › Options de développement</b> (tout en bas).',
-    'Activer <b>Débogage USB</b>.',
-    'Brancher le téléphone à l\'ordinateur.',
-  ],
-  other: [
-    'Connecter le téléphone au <b>Wi-Fi</b>.',
-    'Ouvrir <b>Paramètres › À propos du téléphone</b> et toucher <b>7 fois</b> « Numéro de build ».',
-    'Revenir à <b>Paramètres › Système › Options pour les développeurs</b>.',
-    'Activer <b>Débogage USB</b>.',
-    'Brancher le téléphone à l\'ordinateur.',
-  ],
-};
+// How to let the computer in (developer options, USB debugging), in the
+// words the phone itself uses.
+export const HOWTO = [
+  'Connecter le téléphone au <b>Wi-Fi</b>.',
+  'Ouvrir <b>Paramètres › À propos du téléphone</b> et toucher <b>7 fois</b> « Numéro de build ».',
+  'Revenir à <b>Paramètres › Système › Options pour les développeurs</b>.',
+  'Activer <b>Débogage USB</b>.',
+  'Brancher le téléphone à l\'ordinateur.',
+];
 
 // What the install needs to know about the phone (beyond cable.js's state).
 export async function readForInstall(sh) {
   const p = {};
-  p.brand = (await sh('getprop ro.product.manufacturer')).toLowerCase();
   p.accounts = parseInt(await sh('dumpsys account | grep -c "Account {"'), 10) || 0;
   p.magisk = (await sh('pm list packages com.topjohnwu.magisk')).includes('magisk') && (await sh('command -v su')).length > 0;
   try { p.config = JSON.parse(await sh(`cat ${FILES}/config.json 2>/dev/null || cat ${MAOS_DIR}/config.json 2>/dev/null`)) || {}; } catch (e) { p.config = {}; }
@@ -50,7 +32,7 @@ export async function readForInstall(sh) {
 export function installProblem(phone, kiosk) {
   if (phone.android && parseInt(phone.android, 10) < 10) return 'Ce téléphone est trop ancien : maOS demande Android 10 ou plus récent.';
   if (kiosk && !phone.owner && phone.accounts > 0) {
-    return `Avant d'installer, retirer ${phone.accounts > 1 ? 'les ' + phone.accounts + ' comptes' : 'le compte'} du téléphone (Google, Xiaomi…) : ` +
+    return `Avant d'installer, retirer ${phone.accounts > 1 ? 'les ' + phone.accounts + ' comptes' : 'le compte'} du téléphone (Google…) : ` +
       'Paramètres › Comptes. Photos et contacts restent en ligne.';
   }
   return '';
@@ -66,8 +48,7 @@ function installError(out) {
 /**
  * The install's steps (also "Réparer": the same over an installed maOS,
  * nothing is lost). env: {sh, push, phone (cable.js's state + readForInstall),
- * kiosk, modules ({retro, freeGames}), server ({url, key} or null),
- * apk (where maos.apk is), keeper (where maos-root.sh is), ask (a message
+ * kiosk, modules ({retro}), apk (where maos.apk is), keeper (where maos-root.sh is), ask (a message
  * for the person, or '')}.
  */
 export function installSteps(env) {
@@ -133,10 +114,6 @@ export function installSteps(env) {
       if (!out.includes('Success')) throw new Error('le téléphone a encore un compte : le retirer (Paramètres › Comptes), puis Reprendre');
       phone.owner = true;
     }],
-    ...(!env.server ? [] : [['Relier au serveur de la famille', async () => {
-      const out = await sh(`am start -n ${PKG}/.MainActivity --es maos_server_url '${env.server.url}' --es maos_server_key '${env.server.key}'`);
-      if (/Error/.test(out)) throw new Error('la console n\'a pas reçu le serveur');
-    }]]),
     ['Démarrage de la console', async () => {
       await sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`);
       phone.online = (await sh('ping -c 1 -W 3 1.1.1.1 >/dev/null 2>&1 && echo yes')) === 'yes';
@@ -145,8 +122,7 @@ export function installSteps(env) {
 }
 
 // Back to a normal phone: maOS undoes what it set (and, as root, its own
-// changes), then the device owner, the apps put away, the game player older
-// maOS installed and maOS itself go. keep: games, saves and settings kept in
+// changes), then the device owner and maOS itself go. keep: games, saves and settings kept in
 // /sdcard/maOS for a later maOS.
 export function removeSteps(env, keep) {
   const { sh } = env;
@@ -158,11 +134,10 @@ export function removeSteps(env, keep) {
     }],
     ['Le téléphone redevient normal', async () => {
       await sh(`dpm remove-active-admin ${PKG}/.AdminReceiver >/dev/null 2>&1; true`);
-      await sh(['pm unhide com.miui.home >/dev/null 2>&1', 'settings put system accelerometer_rotation 1',
+      await sh(['settings put system accelerometer_rotation 1',
         'settings put system user_rotation 0', 'wm set-fix-to-user-rotation default 2>/dev/null', 'true'].join('; '));
     }],
     ['Retrait de maOS', async () => {
-      await sh(`pm uninstall ${RETROARCH} >/dev/null 2>&1; true`);
       if (keep) {
         // What maOS holds goes with it: not removed unless every file was copied.
         const kept = await sh(`k=1; mkdir -p ${MAOS_DIR} || k=0; for d in roms art saves; do if [ -d ${FILES}/$d ]; then mkdir -p ${MAOS_DIR}/$d && cp -r ${FILES}/$d/. ${MAOS_DIR}/$d/ || k=0; fi; done; ` +

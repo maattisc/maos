@@ -28,8 +28,8 @@ import org.json.JSONObject;
  * happens and saves stay on the console only.
  *
  * Linked by its camera (ScanActivity reads the server's QR code, a one-time
- * code that pairAsync trades for the key: POST /v1/pair), or by cable
- * (tools/link-server.ps1):
+ * code that pairAsync trades for the key: POST /v1/pair), or by cable (maOS
+ * Admin):
  *   adb shell am start -n com.maos.launcher/.MainActivity
  *       --es maos_server_url https://... --es maos_server_key <key>
  *   adb shell am start -n com.maos.launcher/.MainActivity --ez maos_server_forget true
@@ -48,9 +48,8 @@ import org.json.JSONObject;
  * A profile linked to a member of the family also has its games' own saves in
  * step with the other consoles (FamilySaves). The copy above stays, as before.
  *
- * The family (docs/MEMBERS.md): the server's members, their unlocks and
- * their avatars (faces, kept in the server's vault) are copied to the
- * console with each backup or when asked (familyAsync): files/members/,
+ * The family (docs/MEMBERS.md): the server's members and their photos
+ * (kept in the server's vault) are copied to the console with each backup or when asked (familyAsync): files/members/,
  * family.json and avatars/<id>.<png|jpg|webp>. A console that leaves its
  * server forgets them.
  *
@@ -95,7 +94,7 @@ final class Backup {
 
     // ------------------------------------------------------------ Linking ----
 
-    /** From the PC (MainActivity.readToken). An https address, or http on this phone for tests. */
+    /** From the PC (MainActivity.readServer). An https address, or http on this phone for tests. */
     void link(String url, String key) {
         url = url.trim().replaceAll("/+$", "");
         if (!(url.startsWith("https://") || url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost"))
@@ -127,28 +126,6 @@ final class Backup {
                 emitPair("pairError", "network");
             }
         });
-    }
-
-    /** A pack's code no pack on the console opens: asked to the server
-     *  (POST /v1/redeem, docs/MPACK.md). The same answers as Packs.redeem, with
-     *  "server": true and the number of games and apps to install from it;
-     *  null without a server. Called off the UI thread. */
-    String redeem(String code) {
-        if (!linked()) return null;
-        try {
-            byte[] body = new JSONObject().put("code", code).toString().getBytes(StandardCharsets.UTF_8);
-            JSONObject got = new JSONObject(new String(call("POST", "/v1/redeem", body, 0), StandardCharsets.UTF_8));
-            JSONArray items = got.optJSONArray("items");
-            return new JSONObject().put("state", "unlocked").put("id", got.optString("id")).put("name", got.optString("name"))
-                    .put("server", true).put("count", items != null ? items.length() : 0).toString();
-        } catch (HttpError e) {
-            String what = e.code == 409 ? "used" : e.code == 410 ? "expired" : e.code == 429 ? "wait"
-                    : e.code == 404 || e.code == 400 ? "unknown" : "network";
-            return "{\"error\":\"" + what + "\"}";
-        } catch (Exception e) {
-            Log.w("maOS", "server: code: " + e);
-            return "{\"error\":\"network\"}";
-        }
     }
 
     private void emitPair(String field, String value) {
@@ -551,7 +528,7 @@ final class Backup {
         return new File(Games.gamesDir(), "members");
     }
 
-    /** The family as the console has it: {"members", "unlocks", "avatars":
+    /** The family as the console has it: {"members", "avatars":
      *  [{"id", "size", "mtime", "file"}]} ("file" in members/avatars/), or {}. */
     String family() {
         File f = new File(familyDir(), "family.json");
@@ -574,21 +551,6 @@ final class Backup {
                 syncFamily();
             } catch (Exception e) {
                 Log.w("maOS", "server family: " + e);
-            }
-        });
-    }
-
-    /** A member wears another of their avatars (one unlocked for them), or none (""). */
-    void setMemberAvatarAsync(String member, String avatar) {
-        if (!linked() || !member.matches("[a-z0-9][a-z0-9-]{0,63}") || !(avatar.isEmpty() || avatar.matches("[a-z0-9][a-z0-9-]{0,63}"))) return;
-        worker.execute(() -> {
-            try {
-                JSONObject body = new JSONObject().put("avatar", avatar.isEmpty() ? JSONObject.NULL : avatar);
-                call("POST", "/v1/members/" + member + "/avatar", body.toString().getBytes(StandardCharsets.UTF_8), 0);
-                syncFamily();
-            } catch (Exception e) {
-                Log.w("maOS", "server family: " + e);
-                emitFamily();                              // the interface shows what is true again
             }
         });
     }

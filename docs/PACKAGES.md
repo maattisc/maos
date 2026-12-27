@@ -1,19 +1,21 @@
 # Packages: adding games and apps
 
-Everything this console gets beyond maOS itself (your games, custom apps
-like the home server's) is added the same way:
+Everything a console gets beyond maOS itself (your games, custom apps like the
+home server's) is a package, one file that holds it and everything about it:
 
-1. **Make its package on the PC**: one file that holds it and everything
-   about it.
-   - a game: `tools/pack-game.ps1` → `packages/<id>.mgame`
-   - a custom app: `tools/pack-app.ps1` → `packages/<id>.mapp`
-2. **Send it**, console plugged in: `tools/push.ps1`. It copies the packages
-   (and `console/config.json`) into maOS's folder and reloads maOS, which
-   opens them by itself.
-3. **Remove it** from the console in the Bibliothèque (Désinstaller).
+- a game, `<id>.mgame`: the family's server makes it from the bare game file
+  (maOS Admin, Jeux › Ajouter un jeu; or `maos-server library add`);
+- a custom app, `<id>.mapp`: made on the PC by `tools/pack-app.ps1`, in
+  `packages/` (git-ignored).
+
+**It reaches a console** from the server (its Bibliothèque lists it; "From the
+family's server" below), or by cable: maOS Admin at
+https://maattisc.github.io/maos/admin/, "Envoyer sur la console" (a bare game
+file too: its name comes from the file, without pictures). **It is removed**
+from the console in the Bibliothèque.
 
 A package is a zip, flat (no folders), named after its id: lowercase letters,
-digits and dashes. Both kinds are made in one folder, `packages/` (git-ignored); `tools/push.ps1` sends each where maOS expects it on the console (games to `files/roms`, apps to `files/apps`).
+digits and dashes.
 
 ## Game package (.mgame)
 
@@ -42,18 +44,12 @@ Only `format`, `id`, `name`, `platform` and `rom` are required. `rom` must be
 `<id>.<ext>`. `artPosition` (optional) is the vertical crop of the box art
 in the square home tile (CSS %).
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools/pack-game.ps1 -Rom roms/zelda.nes
-```
-
-`tools/pack-game.ps1` recognises the game by its checksum (CRC32) in the
-libretro database's No-Intro list, takes its year and number of players from
-the same database (or another version of the same game), and its box art,
-title screen and screenshot from libretro-thumbnails (the pictures RetroArch
-shows). Options: `-Id`, `-Name` (the name shown), `-Title` (exact No-Intro
-title when the checksum is unknown: hacks, homebrews), `-Cover` (a picture of
-your own; `art/<id>.png` is used too). The database files are cached in
-`tools/cache/` (git-ignored).
+The server recognises the game by its checksum (CRC32) in the libretro
+database's No-Intro list, takes its year and number of players from the same
+database, and its box art, title screen and screenshot from
+libretro-thumbnails. A game it does not know (a hack, a homebrew):
+`maos-server library add <file> --name ... --title <exact No-Intro title>
+--cover <png>` (`server/README.md`).
 
 On the console (`GamePackages.java`, shell 0.4.41+): packages arrive in
 `files/roms`; when maOS lists its games, each is opened: the game to
@@ -145,28 +141,11 @@ Leaving an app: the round Accueil button in the bottom left corner, the
 gamepad's back or home. An app may offer its own way out: it sends
 `parent.postMessage({ maos: 'close' }, '*')` and maOS closes it (UI 0.9.83+).
 
-## Pack (.mpack): games and apps together, maybe behind a code
-
-A pack gives several packages at once, and can keep them hidden until a code
-is typed in the Bibliothèque (Activer un code), like a key on Steam. The
-format and the rules: `docs/MPACK.md`. Made, for now, by:
-
-```sh
-python3 tools/make-pack.py --id anniversaire-leo --name "Pour l'anniversaire de Léo" packages/tetris.mgame --code
-```
-
-`--code` alone draws a code, `--code 7KQ2-X9PF-3M8T` takes that one. It is
-printed once (QR code with `qrencode`); only its hash goes in the pack. Sent like the other packages (`tools/push.ps1`, or `adb push`
-to `.../files/packs/`). On the console (`Packs.java`, shell 0.4.60+): a pack
-without a lock is opened at once (its packages go to `files/roms` and
-`files/apps`); a locked one waits in `files/packs/<id>/` until a code opens
-it (`files/unlocked.json` keeps what was unlocked and each code's uses).
-
 ## From the family's server
 
 With a maOS server (`server/README.md`), packages can also be put on the
 server from its web page, maOS Admin (Jeux › Ajouter un jeu; a bare
 game file is wrapped into a `.mgame` there). Every linked console lists them
-in its Bibliothèque under "Disponible" and installs them over Wi-Fi: the
+in its Bibliothèque and installs them over Wi-Fi: the
 shell (`ServerLibrary.java`, 0.4.49+) downloads the package into `files/roms`
 or `files/apps`, where it is opened as if it came by cable.

@@ -115,7 +115,7 @@
     if (M.isKeysOpen()) M.closeKeys();
     M.closeApp();
     if (M.isSavesOpen()) M.closeSaves();
-    ['code', 'library', 'controllers', 'settings'].forEach(function (id) { M.closePage($(id), true); });
+    ['library', 'controllers', 'settings'].forEach(function (id) { M.closePage($(id), true); });
   }
   function reveal(delay) {
     setTimeout(function () {
@@ -304,7 +304,6 @@
     if (M.isRemoteOpen()) { M.closeRemote(); return; }
     if (M.isAppOpen()) { M.closeApp(); return; }
     if (M.isProfilesOpen()) { M.profilesBack(); return; }
-    if (M.isCodeOpen && M.isCodeOpen()) { M.closeCode(); return; }   // above the Bibliothèque
     if (M.isSavesOpen()) { M.closeSaves(); return; }      // above the Bibliothèque
     if (M.isLibraryOpen()) { M.libraryBack(); return; }
     if (M.isControllersOpen()) { M.closeControllers(); return; }
