@@ -22,6 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "dock"))
 import dolphin  # noqa: E402
 import pads  # noqa: E402
+import speed  # noqa: E402
 
 
 def load(name, file):
@@ -150,6 +151,25 @@ class GameCube(Scenes, unittest.TestCase):
                 elif line == "RELEASE " + name:
                     self.held.discard(n)
         return set(self.held)
+
+
+class Speed(unittest.TestCase):
+    """The chips awake for a game, as before after it; a machine without these settings: nothing."""
+
+    def test_a_game(self):
+        was, speed.SYS = speed.SYS, pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(setattr, speed, "SYS", was)
+        speed.game(True)
+        card, cpu = speed.SYS / "class/drm/card0", speed.SYS / "devices/system/cpu/cpu3/cpufreq"
+        for d in (card, cpu):
+            d.mkdir(parents=True)
+        (card / "gt_RPn_freq_mhz").write_text("300\n")
+        now = lambda: ((card / "gt_min_freq_mhz").read_text(), (cpu / "energy_performance_preference").read_text())  # noqa: E731
+        (cpu / "energy_performance_preference").write_text("")
+        speed.game(True)
+        self.assertEqual(now(), ("700", "performance"))
+        speed.game(False)
+        self.assertEqual(now(), ("300", "balance_performance"))
 
 
 class WiiRemote(unittest.TestCase):
