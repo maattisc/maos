@@ -38,6 +38,7 @@ WHAT = ("srm", "dolphin", "game.rvz", "p-lola")
 
 class Local:
     def __init__(self):
+        self.home = pathlib.Path(HOME)
         self.saves, self.broken, self.full = {}, False, False
 
     def rom(self, rom):

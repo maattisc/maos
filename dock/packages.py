@@ -119,6 +119,21 @@ def open_app(home, package):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def discs(home, file):
+    """The game's other discs, in order (discs/<game>.2.rvz...): never games of their own."""
+    base = file.rsplit(".", 1)[0]                    # an id: no "*" in it
+    return sorted((home / "discs").glob(base + ".[2-9].rvz"))
+
+
+def keep_discs(home, file, others):
+    """Its other discs, in place of those it had."""
+    for f in discs(home, file):
+        f.unlink()
+    (home / "discs").mkdir(parents=True, exist_ok=True)
+    for i, f in enumerate(others, 2):
+        shutil.move(f, home / "discs" / f"{file.rsplit('.', 1)[0]}.{i}.rvz")
+
+
 def games(home):
     """[{"file", "size", "info", "images"}], as listGames says it."""
     out = []
@@ -136,10 +151,11 @@ def games(home):
 
 
 def delete_game(home, file):
-    """The game, its pictures and its info; its saves stay."""
+    """The game, all its discs, its pictures and its info; its saves stay."""
     f = home / "roms" / file if is_game(file) else None
     if f is None or not f.is_file():
         return False
+    keep_discs(home, file, [])
     f.unlink()
     base = file.rsplit(".", 1)[0]
     (home / "info" / (base + ".json")).unlink(missing_ok=True)
