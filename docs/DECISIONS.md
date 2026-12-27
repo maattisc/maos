@@ -4,6 +4,17 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — A Wi-Fi known is joined again without its password
+
+**Decided** (UI 0.9.121, Dock 0.7.7): after "Déconnecter", the Kubb joins a network it
+keeps in one tap. A new password is tried apart, and replaces the one kept only once it
+works; else the Kubb goes back on the network that worked. "Mot de passe incorrect" is
+said only when the network refuses it (before: for any failure after typing one); the
+real reason is in the journal. The Wi-Fi's power saving is off on the networks joined
+from maOS: the Kubb is on the mains.
+**Why:** the owner's right password was called wrong on the TV, and the Kubb stayed cut
+off until it restarted.
+
 ## 2026-12-27 — No uninstall button on a disc
 
 **Decided** (UI 0.9.120): a GameCube game has Désactiver / Activer and its saves, no

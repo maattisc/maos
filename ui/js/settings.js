@@ -393,7 +393,7 @@
         : '') +
       wifiNetworks.map(function (n) {
         var current = s.connected && n.ssid === s.ssid;
-        return '<div class="row row-button" data-action="wifi-pick" data-ssid="' + M.esc(n.ssid) + '" data-secure="' + n.secure + '">' +
+        return '<div class="row row-button" data-action="wifi-pick" data-ssid="' + M.esc(n.ssid) + '" data-ask="' + (n.secure && !n.known) + '">' +
           '<span class="wifi-name">' + M.esc(n.ssid) + '</span>' +
           '<span class="row-value wifi-meta">' + (current ? 'Connecté' : '') + (n.secure ? LOCK_SMALL : '') +
             '<span class="wifi-bars">' + M.ICONS.wifi(Math.min(3, n.level)) + '</span></span></div>';
@@ -415,6 +415,14 @@
     document.activeElement && document.activeElement.blur();   // hide the keyboard
     M.sfx.select();
     showSection('wifi');
+  }
+
+  function askPassword(ssid) {
+    wifiJoin = { ssid: ssid };
+    showSection('wifi');
+    var input = $('wifi-password');
+    input.focus();
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') ACTIONS['wifi-connect'](); });
   }
 
   // Events from the shell: fresh scan results, connection changes. One
@@ -440,6 +448,7 @@
       M.showToast(e.error === 'timeout'
         ? '<span>Impossible de rejoindre <b>' + M.esc(ssid || 'le réseau') + '</b></span>'
         : '<span>Mot de passe <b>incorrect</b></span>');
+      if (e.error === 'wrong-password' && ssid && shown) { askPassword(ssid); return; }
     } else if (e.connected && e.ssid === wifiJoining) {
       wifiJoining = null;
       M.sfx.installed();
@@ -557,15 +566,9 @@
       var s = M.wifiStatus();
       if (s.connected && s.ssid === ssid) return;            // already on it
       M.sfx.select();
-      if (row.getAttribute('data-secure') === 'true') {
-        wifiJoin = { ssid: ssid };
-        showSection('wifi');
-        var input = $('wifi-password');
-        input.focus();
-        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') ACTIONS['wifi-connect'](); });
-      } else {
-        connectWifi(ssid, '');
-      }
+      // Asked for once: a network the console keeps (the Kubb says which) is joined as it is.
+      if (row.getAttribute('data-ask') === 'true') askPassword(ssid);
+      else connectWifi(ssid, '');
     },
     'wifi-connect': function () {
       var pw = $('wifi-password').value;

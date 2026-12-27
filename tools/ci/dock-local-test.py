@@ -39,6 +39,7 @@ import dolphin  # noqa: E402
 import packages  # noqa: E402
 import server  # noqa: E402
 import updates  # noqa: E402
+import wifi  # noqa: E402
 
 m.DATA = str(WORK / "server")
 m.PublicHandler.log_message = lambda *a: None
@@ -154,6 +155,77 @@ if [ "$1" = verify ]; then grep -q BROKEN "$5" && echo "Problems Found: Yes" || 
             self.assertNotEqual(got.returncode, 0)
             self.assertIn(why, got.stderr)
         self.assertEqual(len(packages.games(home)), 1)
+
+
+class WifiTest(unittest.TestCase):
+    """dock/wifi.py with a made-up nmcli: the networks kept, one that is on, their passwords."""
+
+    def setUp(self):
+        self.kept = {"u1": ["Maison", "right-one", "home"]}               # id: network, password, name
+        self.on, self.near, self.told = None, {"Maison", "Voisin"}, []
+        self.right = {"Maison": "right-one", "Voisin": "theirs-12"}
+        old = wifi.run
+        self.addCleanup(lambda: setattr(wifi, "run", old))
+        wifi.run = self.nmcli
+        self.wifi = wifi.Wifi(lambda name, e: self.told.append(e))
+
+    def nmcli(self, *a, timeout=10):
+        a = [x for i, x in enumerate(a) if x != "--wait" and (not i or a[i - 1] != "--wait")]
+        if "device" in a and "DEVICE,TYPE" in a:
+            return True, "wlan0:wifi\n", ""
+        if "list" in a:
+            return True, "".join(f"{'*' if self.on == n else ' '}:{n}:80:WPA2\n" for n in sorted(self.near)), ""
+        if a[:3] == ["-t", "-f", "UUID,TYPE"]:
+            return True, "".join(f"{u}:802-11-wireless\n" for u in self.kept), ""
+        if a[0] == "-g":
+            return True, self.kept[a[-1]][0] + "\n", ""
+        self.assertEqual(a[0], "connection", a)
+        if a[1] == "add":
+            self.kept["new"] = [a[a.index("ssid") + 1], a[a.index("wifi-sec.psk") + 1], a[a.index("con-name") + 1]]
+            return True, "", ""
+        id_ = next((u for u, k in self.kept.items() if u == a[3] or (a[2] == "id" and k[2] == a[3])), None)
+        if id_ is None:
+            return False, "", "Error: unknown connection"
+        if a[1] == "delete":
+            self.on = None if self.on == self.kept[id_][0] and id_ == "new" else self.on
+            del self.kept[id_]
+        elif a[1] == "modify" and a[4] == "connection.id":
+            self.kept[id_][2] = a[5]
+        elif a[1] == "up":
+            name, password, _ = self.kept[id_]
+            self.on = None
+            if name not in self.near:
+                return False, "", "Error: Connection activation failed: The Wi-Fi network could not be found"
+            if password != self.right[name]:
+                return False, "", "Error: Connection activation failed: Secrets were required, but not provided."
+            self.on = name
+        return True, "", ""
+
+    def join(self, *a):
+        self.assertTrue(self.wifi.connect(*a))
+        self.assertTrue(until(lambda: not self.wifi.joining and len(self.told) > 1))
+        said, self.told[:] = self.told[-1], []
+        return said.get("error"), self.on
+
+    def test_a_network_kept_needs_no_password(self):
+        self.assertEqual({n["ssid"]: n["known"] for n in self.wifi.networks()["networks"]}, {"Maison": True, "Voisin": False})
+        self.assertEqual(self.join("Maison", ""), (None, "Maison"))
+
+    def test_a_wrong_password_never_replaces_the_right_one(self):
+        self.assertEqual(self.join("Maison", "wrong-one"), ("wrong-password", "Maison"))      # back on it
+        self.assertEqual(self.kept, {"u1": ["Maison", "right-one", "home"]})
+        self.assertEqual(self.join("Voisin", "wrong-one"), ("wrong-password", None))
+        self.assertEqual(list(self.kept), ["u1"])
+
+    def test_a_right_password_is_kept_in_place_of_the_old_one(self):
+        self.right["Maison"] = "changed-1"
+        self.assertEqual(self.join("Maison", ""), ("wrong-password", None))
+        self.assertEqual(self.join("Maison", "changed-1"), (None, "Maison"))
+        self.assertEqual(self.kept, {"new": ["Maison", "changed-1", "Maison"]})
+
+    def test_out_of_reach_is_not_a_wrong_password(self):
+        self.near.discard("Maison")
+        self.assertEqual(self.join("Maison", "right-one"), ("timeout", None))
 
 
 class AloneTest(Case):
