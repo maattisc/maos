@@ -16,8 +16,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /**
  * Downloads new versions of the maOS UI from the repository's GitHub
@@ -25,8 +23,7 @@ import java.util.zip.ZipInputStream;
  *
  * A release is a tag "vX.Y.Z" with an asset "maos-ui-X.Y.Z.zip" whose
  * root contains index.html and version.json (made by .github/workflows/release.yml).
- * The UI is installed in files/ui (swapped in through files/ui_new; files/ui_old
- * only exists during the swap, to put the old version back if it fails).
+ * Its files, the swap and the way back: UiFiles.
  */
 final class Updater {
 
@@ -39,6 +36,7 @@ final class Updater {
     static final String TAG_PREFIX = "v";
 
     private final Context ctx;
+    private final UiFiles ui;
     private final Listener listener;
     private final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean();   // one check at a time
     private volatile String lastStatus = "{\"state\":\"idle\"}";
@@ -49,6 +47,7 @@ final class Updater {
 
     Updater(Context ctx, Listener listener, java.util.function.BooleanSupplier busy) {
         this.ctx = ctx.getApplicationContext();
+        this.ui = new UiFiles(ctx.getFilesDir());
         this.listener = listener;
         this.busy = busy;
         prefs().edit().remove("githubToken").apply();   // the key older consoles were given: the repository is public
@@ -115,8 +114,8 @@ final class Updater {
                 String tag = r.optString("tag_name", "");
                 if (r.optBoolean("draft") || r.optBoolean("prerelease") || !tag.startsWith(TAG_PREFIX)) continue;
                 String v = tag.substring(TAG_PREFIX.length());
-                if (compare(v, prefs().getString("brokenVersion", "0.0.0")) <= 0) continue;   // one that did not start here (Trial), or before it
-                if (compare(v, bestVersion) > 0) {
+                if (UiFiles.compare(v, prefs().getString("brokenVersion", "0.0.0")) <= 0) continue;   // one that did not start here (Trial), or before it
+                if (UiFiles.compare(v, bestVersion) > 0) {
                     best = r;
                     bestVersion = v;
                 }
@@ -127,7 +126,7 @@ final class Updater {
             String installed = installedVersion();
             boolean uiNew = false;
             String uiError = null;
-            if (best != null && compare(bestVersion, installed) > 0) {
+            if (best != null && UiFiles.compare(bestVersion, installed) > 0) {
                 try {
                     String assetUrl = null;
                     JSONArray assets = best.getJSONArray("assets");
@@ -139,7 +138,7 @@ final class Updater {
                     if (assetUrl == null) throw new IOException("la version " + bestVersion + " n'a pas de fichier maos-ui-*.zip");
                     status("downloading", bestVersion, null);
                     File zip = download(assetUrl, "maos-update.zip");
-                    install(zip);
+                    ui.install(zip);
                     zip.delete();
                     uiNew = true;
                 } catch (Exception e) {
@@ -198,7 +197,7 @@ final class Updater {
                 String tag = r.optString("tag_name", "");
                 if (r.optBoolean("draft") || r.optBoolean("prerelease") || !tag.startsWith(SHELL_TAG_PREFIX)) continue;
                 String v = tag.substring(SHELL_TAG_PREFIX.length());
-                if (compare(v, bestVersion) > 0) {
+                if (UiFiles.compare(v, bestVersion) > 0) {
                     best = r;
                     bestVersion = v;
                 }
@@ -290,35 +289,9 @@ final class Updater {
         }
         File out = new File(ctx.getCacheDir(), fileName);
         try (InputStream src = in; OutputStream dst = new FileOutputStream(out)) {
-            copy(src, dst);
+            UiFiles.copy(src, dst);
         }
         return out;
-    }
-
-    // ----------------------------------------------------------- Install ----
-
-    private void install(File zip) throws IOException {
-        File files = ctx.getFilesDir();
-        File fresh = new File(files, "ui_new");
-        File current = new File(files, "ui");
-        File old = new File(files, "ui_old");
-        deleteRecursively(fresh);
-        unzip(zip, fresh);
-        if (!new File(fresh, "index.html").exists() || !new File(fresh, "version.json").exists()) {
-            deleteRecursively(fresh);
-            throw new IOException("archive invalide : index.html ou version.json manquant");
-        }
-        deleteRecursively(old);
-        if (current.exists() && !current.renameTo(old)) throw new IOException("impossible de remplacer l'ancienne version");
-        if (!fresh.renameTo(current)) {
-            old.renameTo(current);
-            throw new IOException("impossible d'installer la nouvelle version");
-        }
-        // The old version is kept as the one to go back to (see Trial).
-        File prev = new File(files, "ui_prev");
-        deleteRecursively(prev);
-        if (old.exists() && !old.renameTo(prev)) deleteRecursively(old);
-        new File(current, TRIAL).createNewFile();
     }
 
     // ------------------------------------------------------------- Trial ----
@@ -329,59 +302,25 @@ final class Updater {
     // (files/ui_prev), else to the one in the APK, and never installs that
     // version again (a newer one, yes).
 
-    static final String TRIAL = ".trial";
     static final long TRIAL_MS = 15000;
 
     /** True while the installed interface has not proved it starts. */
-    boolean onTrial() {
-        return new File(ctx.getFilesDir(), "ui/" + TRIAL).exists();
-    }
+    boolean onTrial() { return ui.onTrial(); }
 
     /** Test the safety net: the installed interface goes back on trial. */
-    boolean putOnTrial() {
-        try {
-            return new File(ctx.getFilesDir(), "ui").isDirectory() && new File(ctx.getFilesDir(), "ui/" + TRIAL).createNewFile();
-        } catch (IOException e) {
-            return false;
-        }
-    }
+    boolean putOnTrial() { return ui.putOnTrial(); }
 
     /** The page started: the version is kept. */
-    void confirm() {
-        new File(ctx.getFilesDir(), "ui/" + TRIAL).delete();
-    }
+    void confirm() { ui.confirm(); }
 
     /** The page did not start: back to the previous interface. */
     void rollBack() {
         String broken = installedVersion();
-        File files = ctx.getFilesDir();
-        File current = new File(files, "ui");
-        File prev = new File(files, "ui_prev");
-        deleteRecursively(current);
-        if (prev.exists() && !prev.renameTo(current)) deleteRecursively(prev);   // else: the APK's own
+        ui.rollBack();
         prefs().edit().putString("brokenVersion", broken).apply();
         android.util.Log.w("maOS", "update: " + broken + " did not start, back to " + installedVersion());
         CrashLog.write(ctx, "interface " + broken + " did not start within " + TRIAL_MS / 1000 + " s: back to " + installedVersion());
         status("rolled-back", installedVersion(), broken);
-    }
-
-    private static void unzip(File zip, File dest) throws IOException {
-        String root = dest.getCanonicalPath() + File.separator;
-        try (ZipInputStream in = new ZipInputStream(new FileInputStream(zip))) {
-            ZipEntry e;
-            while ((e = in.getNextEntry()) != null) {
-                File f = new File(dest, e.getName());
-                if (!f.getCanonicalPath().startsWith(root)) throw new IOException("chemin interdit dans l'archive");
-                if (e.isDirectory()) {
-                    f.mkdirs();
-                } else {
-                    f.getParentFile().mkdirs();
-                    try (OutputStream out = new FileOutputStream(f)) {
-                        copy(in, out);
-                    }
-                }
-            }
-        }
     }
 
     // ----------------------------------------------------------- Helpers ----
@@ -399,44 +338,11 @@ final class Updater {
         listener.onStatus(lastStatus);
     }
 
-    /** Compare "1.2.10" with "1.3.0": negative, zero or positive. */
-    static int compare(String a, String b) {
-        String[] x = a.split("\\.");
-        String[] y = b.split("\\.");
-        for (int i = 0; i < Math.max(x.length, y.length); i++) {
-            int p = i < x.length ? parse(x[i]) : 0;
-            int q = i < y.length ? parse(y[i]) : 0;
-            if (p != q) return Integer.compare(p, q);
-        }
-        return 0;
-    }
-
-    private static int parse(String s) {
-        try {
-            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    private static void copy(InputStream in, OutputStream out) throws IOException {
-        byte[] buf = new byte[16384];
-        int n;
-        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-    }
-
     private static String readAll(InputStream in) throws IOException {
         try (InputStream src = in) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            copy(src, out);
+            UiFiles.copy(src, out);
             return new String(out.toByteArray(), StandardCharsets.UTF_8);
         }
-    }
-
-    private static void deleteRecursively(File f) {
-        if (!f.exists()) return;
-        File[] children = f.listFiles();
-        if (children != null) for (File c : children) deleteRecursively(c);
-        f.delete();
     }
 }

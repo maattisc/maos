@@ -298,7 +298,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
     private boolean failed;
 
     /** "Sauvegarde" and a green check, at the top for a moment: the
-     *  interface's save pill (ui/js/core.js, showSave). */
+     *  interface's save pill (ui/js/feedback.js, showSave). */
     private void showSaved() {
         runOnUiThread(() -> {
             if (savedPill != null) root.removeView(savedPill);

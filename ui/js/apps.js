@@ -2,7 +2,7 @@
 // every console.
 //
 // The games and the other apps belong to each console and are not written
-// here (see core.js, "Catalog"): they come from their packages, on the
+// here (see catalog.js): they come from their packages, on the
 // console, and the names in its config.json.
 //
 // Each app:

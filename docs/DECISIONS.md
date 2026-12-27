@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-27 — One place says what is on top
+
+**Decided** (UI 0.9.127, shell 0.4.102): `ui/js/pages.js` keeps the open pages, the last one
+on top, and the order of what covers them (the lock, an app, a game's menu). Retour, Home, the
+controller's ring and the lock ask it; before, three lists of names had to agree.
+Found on the way: Paramètres opened from a notice in the Bibliothèque was over it, but Retour
+and the ring acted on the Bibliothèque behind.
+- `core.js` is cut in four: `core`, `feedback`, `pages`, `catalog`.
+- The portable's interface files, their swap and the way back are apart (`UiFiles`), tested with
+  real files. The portable's page has its own test (`hand-test.mjs`). The Kubb's sleep is
+  also tested with a server that does not answer, a disk that refuses, a page that crashed.
+- The plan for two consoles is built: its document says what is left.
+**Why:** the last step of the audit: a page added later cannot be forgotten by Retour.
+
 ## 2026-12-27 — What the family does not use is gone
 
 **Decided** (UI 0.9.126, Dock 0.7.14, shell 0.4.101, server 37). Removed:

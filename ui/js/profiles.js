@@ -383,7 +383,6 @@
     then(u);
   }
   M.isUnlockPadOpen = function () { return M.isOpen(page) && page.classList.contains('over-lock'); };
-  M.isProfilesOpen = function () { return M.isOpen(page); };
   M.profilesBack = function () {
     if (pad) { cancelPad(); return; }
     if (unlock) { M.sfx.back(); unlockPad(); return; }   // the players, over the lock: the code again
@@ -391,7 +390,8 @@
     editing = null;
     M.closePage(page);
   };
-  M.setupBackButton('profiles-back', M.profilesBack);
+  M.addPage('profiles', { back: M.profilesBack });
+  M.addLayer('code', { isOpen: M.isUnlockPadOpen, back: M.profilesBack, ring: function () { return page; } });
 
   renderChip();
 })();

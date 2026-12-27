@@ -469,7 +469,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 @keyframes toast-up { from { opacity: 0; transform: translate(-50%, 3vh); } }
 
-/* A save's pill (core.js showSave): above everything, a game's pause menu too. */
+/* A save's pill (feedback.js showSave): above everything, a game's pause menu too. */
 .save-pill {
   position: fixed;
   z-index: 70;
