@@ -497,7 +497,8 @@
   // The panel: the game in focus, whole on the screen (it never scrolls).
   // Its cover, console, name, year and players; one button that installs it;
   // once installed, one that takes it off the home or puts it back, and
-  // two round ones: its saves (a game's, their own page), uninstall it.
+  // two round ones: its saves (a game's, their own page), uninstall it (not a
+  // disc: it comes from the computer only, tools/dock/add-game.sh).
   function panel(app) {
     var on = M.isInstalled(app.id);
     var busy = installing[app.id] != null;
@@ -516,7 +517,7 @@
         (on && app.open === 'game' && bridge && bridge.listSaves
           ? '<button class="round-btn" data-saves="' + app.id + '" aria-label="Sauvegardes">' + SAVES_ICON + '</button>'
           : '') +
-        (on && !busy ? '<button class="round-btn uninstall" data-uninstall="' + app.id + '" aria-label="Désinstaller">' + REMOVE_ICON + '</button>' : '') +
+        (on && !busy && !(app.open === 'game' && app.dock) ? '<button class="round-btn uninstall" data-uninstall="' + app.id + '" aria-label="Désinstaller">' + REMOVE_ICON + '</button>' : '') +
       '</div>';
   }
 

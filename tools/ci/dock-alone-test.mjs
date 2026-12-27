@@ -65,6 +65,14 @@ try {
   check(await until(() => page.evaluate(() => JSON.parse(window.MaOS.listGames()).length === 1)), 'and installed');
   await page.reload();
   await until(() => page.evaluate(() => !!window.maos.appById('essai')));
+  // A disc is turned off, never uninstalled from the TV: only the computer can bring it back.
+  await page.evaluate(() => window.MaOS.installFromServer(window.maosKey, 'disque', 'disque.mgame'));
+  await until(() => page.evaluate(() => JSON.parse(window.MaOS.listGames()).length === 2));
+  await page.evaluate(() => { window.maos.refreshCatalog(); window.maos.openLibrary(); });
+  const buttons = async (id) => { await page.click(`[data-select="${id}"]`); return page.evaluate(() => [!!document.querySelector('[data-off]'), !!document.querySelector('[data-uninstall]')].join()); };
+  check(await buttons('disque') === 'true,false' && await buttons('essai') === 'true,true', 'a disc has no uninstall button, a small game has one');
+  await page.evaluate(() => { window.maos.libraryBack(); window.MaOS.deleteGame(window.maosKey, 'disque.rvz'); window.maos.refreshCatalog(); });
+  await page.waitForTimeout(500);
   // Turned off in the Bibliothèque: still on the console, not on the home, even after a restart.
   const onHome = () => page.evaluate(() => !!document.querySelector('#home [data-id="essai"]'));
   const press = async () => {
