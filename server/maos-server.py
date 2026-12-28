@@ -39,6 +39,7 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles/<console>/profiles.json the console's profiles (names, colours, the member each is)
     consoles/<console>/seen.json     {"seen": last call, "upload": last save received} (ISO, with offset)
     notify.json, check-state.json    where alerts go; the problems the last alert told
+    drive.json                       the owner's Google Drive: its access, the last copy sent
     admin.json                       the web page: on/off, one-time links and sessions (hashed)
     pairing.json                     consoles' pairing codes (hashed, 10 minutes, once)
     library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
@@ -87,12 +88,15 @@ import argparse
 import datetime
 import hashlib
 import hmac
+import http.client
+import io
 import json
 import os
 import re
 import secrets
 import shutil
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -101,9 +105,9 @@ import urllib.request
 import zipfile
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote
+from urllib.parse import quote, unquote, urlencode
 
-VERSION = 37                       # maos-server update and the web page compare it with GitHub's
+VERSION = 38                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -254,6 +258,10 @@ def read_json(path, default):
         return default
     except OSError:
         return default
+
+
+def iso_now():
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 def stamp():
@@ -588,8 +596,6 @@ def wrap_rom(src, filename, pid=None, name=None, title=None, cover=None, log=pri
     src: the game's bytes or a file's path; out: a path to write the package to
     (then package is None), else the package is returned as bytes. With paths,
     the game is streamed: a GameCube disc never sits in memory."""
-    import io
-    from urllib.parse import quote
     unpacked = None
     try:
         if filename.lower().endswith(".zip"):
@@ -709,7 +715,6 @@ def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
     if "cover.png" not in pictures and "title.png" in pictures:       # the title screen stands in for the box art
         pictures["cover.png"] = pictures["title.png"]
 
-    import io
     target = out or io.BytesIO()
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("game.json", json.dumps(info, ensure_ascii=False, separators=(",", ":")))
@@ -2396,6 +2401,10 @@ class PublicHandler(AdminHandler):
                     os.remove(notify_file())
                 return self.reply(200, {"ok": True})
             return self.fail(400, "action: discord, test or off")
+        if p == ["api", "drive"]:
+            if method == "GET":
+                return self.reply(200, drive_state())
+            return self.drive(self.json_body() or {})
         if method == "POST" and p == ["api", "pair"]:
             base = site_base()
             if not base:
@@ -2427,6 +2436,29 @@ class PublicHandler(AdminHandler):
         # The rest: the owner API's own routes.
         return getattr(AdminHandler, "do_" + method)(self)
 
+    def drive(self, args):
+        """The owner's Google Drive, from Réglages: linked, one copy now, unlinked."""
+        action, d = args.get("action"), read_drive()
+        if action == "link":                     # nothing given: the same access, asked again
+            try:
+                ask_drive(str(args.get("client") or d.get("client", "")).strip(), str(args.get("secret") or d.get("secret", "")).strip())
+            except ValueError as e:
+                return self.fail(400, str(e))
+            except DriveError as e:
+                return self.fail(502, str(e))
+        elif action == "now":
+            if not d.get("token"):
+                return self.fail(409, "no Drive linked")
+            threading.Thread(target=send_copy, daemon=True).start()
+        elif action in ("cancel", "off"):
+            with drive_lock:
+                drive_asked.clear()
+                if action == "off" and os.path.exists(drive_file()):
+                    os.remove(drive_file())
+        else:
+            return self.fail(400, "action: link, cancel, now or off")
+        return self.reply(200, {"ok": True})
+
     def json_body(self):
         data = self.body(64 * 1024)
         try:
@@ -2434,6 +2466,363 @@ class PublicHandler(AdminHandler):
             return v if isinstance(v, dict) else None
         except ValueError:
             return None
+
+
+# ----------------------------------------------------------- Google Drive ----
+# Each night, a copy of everything here but the games goes to the owner's
+# Google Drive: the house can lose this machine. Set in maOS Admin (Réglages ›
+# Sauvegarde sur Google Drive) with an access the owner makes at Google (a
+# "TVs and Limited Input devices" client), then a code typed on google.com/device:
+# the server never sees a password, and Google shows it only the files it made
+# (scope drive.file). The copies are maos-server-<date>.tar.gz, in the folder
+# "Sauvegardes maOS", as tools/backup-server.ps1 makes them; server/README.md
+# says how to put one back.
+
+GOOGLE_AUTH = "https://oauth2.googleapis.com"
+GOOGLE_API = "https://www.googleapis.com"
+DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
+DRIVE_FOLDER = "Sauvegardes maOS"
+DRIVE_HOUR = 4                        # from 4:00, this machine's clock
+DRIVE_RETRY = 3600                    # a copy that failed: again an hour later
+DRIVE_LATE = 36 * 3600                # no copy for longer: said by the check, so by the alerts
+DRIVE_DAYS, DRIVE_WEEKS = 7, 4        # what is kept: 11 copies at most
+DRIVE_COPY = re.compile(r"^maos-server-(\d{8})-(\d{6})\.tar\.gz$")
+CLIENT_ID = re.compile(r"^[\w-]{5,150}\.apps\.googleusercontent\.com$")
+CLIENT_SECRET = re.compile(r"^[\w-]{10,100}$")
+# Not in a copy: the games (they can be added again), what can be made again;
+# nor drive.json, this very access.
+NOT_COPIED = {"library", "library-removed", "packs-removed", "cache", "update-request"}
+# In a copy, but no reason to send one: they change without anything having happened.
+RESTLESS = {"seen.json", "check-state.json", "admin.json", "pairing.json", "update.log", "update.json"}
+
+drive_lock = threading.Lock()         # drive.json
+drive_busy = threading.Lock()         # one copy at a time
+drive_asked = {}                      # the code being typed at Google: {"code", "url", "until", "error"}
+
+
+class DriveError(Exception):
+    """What went wrong with Google: why ("access", "full", "api", "gone", "busy" or "other"), and its words."""
+
+    def __init__(self, why, text):
+        Exception.__init__(self, text)
+        self.why = why
+
+
+DRIVE_FR = {
+    "access": ("Google n'accepte plus l'accès du serveur au Drive", "Réglages › Sauvegarde sur Google Drive › Reconnecter"),
+    "full": ("Le Google Drive est plein", "Y faire de la place : la sauvegarde repart toute seule"),
+    "api": ("L'accès à Drive n'est pas activé chez Google", "Google Cloud › API et services › Bibliothèque › Google Drive API › Activer"),
+    "other": ("La sauvegarde n'arrive pas sur Google Drive", "Le serveur réessaie toutes les heures"),
+}
+
+
+def drive_file():
+    return os.path.join(DATA, "drive.json")
+
+
+def read_drive():
+    """{} when no Drive is linked."""
+    v = read_json(drive_file(), {})
+    return v if isinstance(v, dict) else {}
+
+
+def note_drive(token, **changes):
+    """Kept only if this access is still the one in use (unlinked meanwhile: nothing comes back)."""
+    with drive_lock:
+        d = read_drive()
+        if d.get("token") == token:
+            write_private(drive_file(), dict(d, **changes))
+
+
+def google(method, url, token=None, form=None, body=None, headers=None, length=None):
+    """(headers, answer) of a call to Google. body: JSON, or a file with its length."""
+    h = dict(headers or {})
+    if token:
+        h["Authorization"] = "Bearer " + token
+    if form is not None:
+        body = urlencode(form).encode("ascii")
+        h["Content-Type"] = "application/x-www-form-urlencoded"
+    elif isinstance(body, dict):
+        body = json.dumps(body).encode("utf-8")
+        h["Content-Type"] = "application/json; charset=UTF-8"
+    if length is not None:
+        h["Content-Length"] = str(length)
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=body, method=method, headers=h), timeout=120) as r:
+            said = r.read()
+            return r.headers, json.loads(said) if said else {}
+    except urllib.error.HTTPError as e:
+        raise google_refusal(e.code, e.read()) from None
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        raise DriveError("other", "Google does not answer: %s" % getattr(e, "reason", e)) from None
+
+
+def google_refusal(status, said):
+    """Google's two ways to refuse: {"error": "invalid_grant"} (access), {"error": {"errors": [{"reason"}]}} (Drive)."""
+    try:
+        err = json.loads(said).get("error")
+    except (ValueError, AttributeError):
+        err = None
+    if isinstance(err, dict):
+        reasons = [str(x.get("reason")) for x in err.get("errors") or [] if isinstance(x, dict)]
+        reasons += [str(x.get("reason")) for x in err.get("details") or [] if isinstance(x, dict)]
+        name = reasons[0] if reasons else str(err.get("status"))
+    else:
+        reasons, name = [], str(err or status)
+    why = "other"
+    if status == 401 or name in ("invalid_grant", "invalid_client", "deleted_client", "unauthorized_client"):
+        why = "access"
+    elif status == 404:
+        why = "gone"
+    elif "storageQuotaExceeded" in reasons:
+        why = "full"
+    elif {"accessNotConfigured", "SERVICE_DISABLED"} & set(reasons):
+        why = "api"
+    return DriveError(why, "Google refused: %s (%s)" % (name, status))
+
+
+def ask_drive(client, secret):
+    """Asks Google for the code the owner types on google.com/device, then waits for their yes."""
+    if not CLIENT_ID.match(client) or not CLIENT_SECRET.match(secret):
+        raise ValueError("a Google client id and its secret")
+    _, got = google("POST", GOOGLE_AUTH + "/device/code", form={"client_id": client, "scope": DRIVE_SCOPE})
+    url = str(got.get("verification_url", ""))
+    if not got.get("device_code") or not got.get("user_code") or not url.startswith("https://"):
+        raise DriveError("other", "Google gave no code")
+    asked = {"code": str(got["user_code"]), "url": url, "until": time.time() + int(got.get("expires_in", 1800)), "error": None}
+    with drive_lock:
+        drive_asked.clear()
+        drive_asked.update(asked)
+    threading.Thread(target=wait_drive, args=(client, secret, got["device_code"], asked, int(got.get("interval", 5))), daemon=True).start()
+
+
+def wait_drive(client, secret, device_code, asked, interval):
+    """Until the owner said yes at Google; then the first copy."""
+    def current():
+        return drive_asked.get("code") == asked["code"]
+
+    def give_up(error):
+        with drive_lock:
+            if current():
+                drive_asked.update(code=None, error=error)
+    while True:
+        time.sleep(interval)
+        if not current():                            # cancelled, or asked again
+            return
+        if time.time() > asked["until"]:
+            return give_up("the code expired")
+        try:
+            _, got = google("POST", GOOGLE_AUTH + "/token", form={
+                "client_id": client, "client_secret": secret, "device_code": device_code,
+                "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+        except DriveError as e:
+            said = str(e)
+            if "slow_down" in said:
+                interval += 5
+            elif "access_denied" in said:
+                return give_up("refused at Google")
+            elif "expired_token" in said:
+                return give_up("the code expired")
+            elif e.why == "access":
+                return give_up(said)
+            continue                                 # not yet, or no network: again
+        if not got.get("refresh_token") or DRIVE_SCOPE not in str(got.get("scope", DRIVE_SCOPE)).split():
+            return give_up("Google gave no access to Drive")
+        break
+    with drive_lock:
+        if not current():
+            return
+        drive_asked.clear()
+        write_private(drive_file(), {"client": client, "secret": secret, "token": got["refresh_token"], "since": iso_now()})
+    send_copy()
+
+
+def make_copy(out):
+    """Everything here but NOT_COPIED, as a .tar.gz in the open file out; returns
+    a mark that changes only when something worth a copy did."""
+    mark = hashlib.sha256()
+    with tarfile.open(fileobj=out, mode="w:gz") as tar:
+        tar.add(DATA, "maos-server", recursive=False)
+        for base, dirs, files in os.walk(DATA):
+            here = os.path.relpath(base, DATA)
+            dirs[:] = sorted(d for d in dirs if here != "." or d not in NOT_COPIED)
+            for name in dirs + sorted(files):
+                path = os.path.join(base, name)
+                rel = os.path.normpath(os.path.join(here, name))
+                if rel in NOT_COPIED or rel.startswith("drive.json") or name.startswith(".up-") or os.path.islink(path):
+                    continue
+                try:
+                    if name in dirs:                 # with its owner: unpacked, the service still writes in it
+                        tar.add(path, "maos-server/" + rel, recursive=False)
+                        continue
+                    with open(path, "rb") as f:      # each file is replaced whole, never half written: read at once
+                        info = tar.gettarinfo(arcname="maos-server/" + rel, fileobj=f)
+                        data = f.read()
+                except FileNotFoundError:            # gone since
+                    continue
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+                if name not in RESTLESS:
+                    mark.update(json.dumps([rel, hashlib.sha256(data).hexdigest()]).encode("ascii"))
+    return mark.hexdigest()
+
+
+def kept_copies(names):
+    """Those that stay: the last one of each of the 7 newest days, then the last
+    one of each of the 4 newest weeks before. By the copies there are, not by
+    today's date: a house away for two months loses none."""
+    days = {}
+    for name in sorted(names):
+        days[DRIVE_COPY.match(name).group(1)] = name
+    newest = sorted(days, reverse=True)
+    weeks = {}
+    for day in newest[DRIVE_DAYS:]:
+        weeks.setdefault(datetime.datetime.strptime(day, "%Y%m%d").isocalendar()[:2], days[day])
+    return {days[d] for d in newest[:DRIVE_DAYS]} | set(list(weeks.values())[:DRIVE_WEEKS])
+
+
+def drive_find(token, query):
+    """The files Drive shows us (those this access made), oldest first."""
+    found, page = [], None
+    while True:
+        ask = {"q": query + " and trashed = false", "fields": "nextPageToken,files(id,name,size)",
+               "orderBy": "createdTime", "pageSize": "100", "spaces": "drive"}
+        if page:
+            ask["pageToken"] = page
+        _, got = google("GET", GOOGLE_API + "/drive/v3/files?" + urlencode(ask), token)
+        found += got.get("files", [])
+        page = got.get("nextPageToken")
+        if not page:
+            return found
+
+
+def send_copy():
+    """One copy to Drive, if something changed since the last one, then the old
+    ones erased. The error, or None; drive.json keeps what happened."""
+    if not drive_busy.acquire(blocking=False):
+        return DriveError("busy", "a copy is on its way")
+    refresh = None
+    try:
+        d = read_drive()
+        refresh = d.get("token")
+        if not refresh:
+            return DriveError("access", "no Drive linked")
+        note_drive(refresh, tried=iso_now())
+        try:
+            copies = drive_copy(d)
+            note_drive(refresh, last=iso_now(), error=None, copies=copies)
+            return None
+        except (OSError, ValueError, KeyError) as e:
+            raise DriveError("other", "%s: %s" % (type(e).__name__, e)) from None
+    except DriveError as e:
+        print("Google Drive: %s" % e, flush=True)
+        note_drive(refresh, error=[e.why, str(e)])
+        return e
+    finally:
+        drive_busy.release()
+
+
+def drive_copy(d):
+    """What send_copy does, once it is its turn; how many copies Drive has."""
+    _, got = google("POST", GOOGLE_AUTH + "/token", form={
+        "client_id": d["client"], "client_secret": d["secret"], "refresh_token": d["token"], "grant_type": "refresh_token"})
+    token = got["access_token"]
+    # Found by our own mark: the owner can rename or move the folder.
+    folders = drive_find(token, "appProperties has { key='maos' and value='backups' }")
+    copies = [f for f in drive_find(token, "'%s' in parents" % folders[0]["id"]) if DRIVE_COPY.match(f["name"])] if folders else []
+    with tempfile.TemporaryFile(dir=DATA) as f:      # nameless: nothing left behind by a power cut
+        mark = make_copy(f)
+        if not copies or mark != d.get("mark"):
+            folder = folders[0]["id"] if folders else google("POST", GOOGLE_API + "/drive/v3/files?fields=id", token, body={
+                "name": DRIVE_FOLDER, "mimeType": "application/vnd.google-apps.folder", "appProperties": {"maos": "backups"}})[1]["id"]
+            sent = drive_send(token, folder, f)
+            copies.append(sent)
+            note_drive(d["token"], mark=mark, sent=iso_now(), size=int(sent["size"]))
+    stay = kept_copies([c["name"] for c in copies])
+    for c in copies:
+        if c["name"] not in stay:
+            drive_erase(token, c["id"])
+    return len(stay)
+
+
+def drive_erase(token, file_id):
+    """For good: not in Drive's trash, where it would still take room."""
+    try:
+        google("DELETE", GOOGLE_API + "/drive/v3/files/" + quote(file_id, safe=""), token)
+    except DriveError as e:
+        if e.why != "gone":                          # the owner did it meanwhile
+            raise
+
+
+def drive_send(token, folder, f):
+    """Sends the open file, and makes sure Drive has the very same."""
+    digest = hashlib.md5(usedforsecurity=False)      # what Drive tells of a file
+    f.seek(0)
+    for block in iter(lambda: f.read(1 << 20), b""):
+        digest.update(block)
+    size = f.tell()
+    f.seek(0)
+    headers, _ = google("POST", GOOGLE_API + "/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,md5Checksum", token,
+                        body={"name": "maos-server-%s.tar.gz" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S"), "parents": [folder]},
+                        headers={"X-Upload-Content-Type": "application/gzip", "X-Upload-Content-Length": str(size)})
+    if not headers.get("Location"):
+        raise DriveError("other", "Google gave no place to send to")
+    _, sent = google("PUT", headers["Location"], body=f, length=size, headers={"Content-Type": "application/gzip"})
+    if sent.get("md5Checksum") != digest.hexdigest() or int(sent.get("size", -1)) != size:
+        if sent.get("id"):
+            drive_erase(token, sent["id"])
+        raise DriveError("other", "the copy arrived damaged")
+    return sent
+
+
+def drive_due(d, now=None):
+    """Is it time: once a day from DRIVE_HOUR; after a failure, an hour later."""
+    now = now or time.time()
+    if not d.get("token"):
+        return False
+    if d.get("error"):
+        return now - iso_time(d.get("tried"), 0) >= DRIVE_RETRY
+    today = datetime.datetime.fromtimestamp(now)
+    done = datetime.datetime.fromtimestamp(iso_time(d.get("last"), 0))
+    return today.hour >= DRIVE_HOUR and done.date() < today.date()
+
+
+def drive_daily():
+    while True:
+        time.sleep(300)
+        try:
+            if drive_due(read_drive()):
+                send_copy()
+        except Exception as e:                       # the next night must come, whatever this one met
+            print("Google Drive: %s" % e, flush=True)
+
+
+def drive_state():
+    """What the page shows: never the access itself."""
+    d = read_drive()
+    with drive_lock:
+        asked = dict(drive_asked)
+    waiting = {"code": asked["code"], "url": asked["url"]} if asked.get("code") else None
+    problem = DRIVE_FR[d["error"][0] if d["error"][0] in DRIVE_FR else "other"] if d.get("error") else None
+    return {"linked": bool(d.get("token")), "waiting": waiting, "refused": asked.get("error"), "busy": drive_busy.locked(),
+            "last": d.get("last"), "size": d.get("size"), "copies": d.get("copies", 0),
+            "problem": list(problem) if problem else None, "again": bool(d.get("error") and d["error"][0] == "access"),
+            "most": DRIVE_DAYS + DRIVE_WEEKS}
+
+
+def drive_check():
+    """The check's line: (level, what, hint, fr)."""
+    d = read_drive()
+    if not d.get("token"):
+        return "OK", "Google Drive copy: off (maOS Admin, Réglages)", "", ("Sauvegarde sur Google Drive : coupée (Réglages)", "")
+    late = time.time() - iso_time(d.get("last") or d.get("since"), 0) > DRIVE_LATE
+    if d.get("error") and (late or d["error"][0] in ("access", "full", "api")):      # no use waiting for those
+        what, hint = DRIVE_FR.get(d["error"][0], DRIVE_FR["other"])
+        return "WARN", "Google Drive copy: %s" % d["error"][1], "maOS Admin, Réglages", (what, hint)
+    if late:
+        return "WARN", "Google Drive copy: none for %s" % ago(d.get("last") or d.get("since")).replace(" ago", ""), "maos-server logs", DRIVE_FR["other"]
+    return ("OK", "Google Drive copy: %s, %d kept" % (ago(d.get("last")), d.get("copies", 0)), "",
+            ("Sauvegarde sur Google Drive : %d copie%s" % (d.get("copies", 0), "s" if d.get("copies", 0) > 1 else ""), ""))
 
 
 # -------------------------------------------------------------------- CLI ----
@@ -2728,6 +3117,8 @@ def run_checks():
     url = notify_url()
     say("OK", "alerts: %s" % ("Discord" if url else "off (maos-server notify <a Discord channel's webhook>)"),
         fr=("Alertes : " + ("dans Discord" if url else "coupées (Réglages › Alertes)"), ""))
+    level, what, hint, fr = drive_check()
+    say(level, what, hint, key="drive", fr=fr)
     timer = systemd_state("maos-server-check.timer")
     if timer is not None and timer != "active":
         say("WARN", "hourly check timer: %s" % timer, "sudo systemctl enable --now maos-server-check.timer",
@@ -3091,6 +3482,7 @@ def cmd_serve(args):
     httpd = ThreadingHTTPServer((args.host, args.port), PublicHandler)
     print("maOS server on http://%s:%d, data in %s" % (args.host, args.port, DATA), flush=True)
     threading.Thread(target=purge_daily, daemon=True).start()
+    threading.Thread(target=drive_daily, daemon=True).start()
     httpd.serve_forever()
 
 

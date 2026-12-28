@@ -60,6 +60,7 @@ button.wide, .btn.wide { width: 100%; }
 .block { padding: 18px; }
 .block p { margin: 0 0 12px; color: var(--text-2); line-height: 1.45; font-size: 15px; }
 .block p b { color: var(--text); font-weight: 600; }
+.block a:not(.btn) { color: var(--accent-text); font-weight: 600; }
 .block ol { margin: 0 0 14px; padding-left: 20px; color: var(--text-2); line-height: 1.55; font-size: 15px; }
 code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; background: var(--surface-2); padding: 2px 6px; border-radius: 6px; overflow-wrap: anywhere; }
 .back { background: none; padding: 0 4px; height: 36px; color: var(--accent-text); margin: -8px 0 8px; }
@@ -133,6 +134,12 @@ const ERRORS = [
   [/^not signed in|^Déconnecté/, "Session terminée : se reconnecter."],
   [/not a Discord webhook/, "Ce n'est pas l'adresse d'un webhook Discord (https://discord.com/api/webhooks/…)."],
   [/^Discord refused/, "Discord a refusé : vérifier l'adresse du webhook."],
+  [/a Google client id/, "Un des deux textes n'est pas complet : l'ID se termine par .apps.googleusercontent.com, le code secret commence souvent par GOCSPX-."],
+  [/invalid_client|deleted_client|unauthorized_client/, "Google ne reconnaît pas cet accès : vérifier l'ID, le code secret, et le type « Téléviseurs et appareils à saisie limitée »."],
+  [/^the code expired/, "Le code a expiré : recommencer."],
+  [/^refused at Google/, "L'accès a été refusé chez Google."],
+  [/^Google gave no access to Drive/, "Google n'a pas donné accès à Drive : recommencer, en cochant la case Google Drive."],
+  [/^Google (does not answer|gave)/, "Google ne répond pas : réessayer dans un moment."],
   [/console name/, "Un nom avec des lettres ou des chiffres."],
   [/too big/, "Fichier trop gros (1,5 Go au plus)."],
   [/not a game file|zip must hold|^a package: /, "Ce fichier n'est pas un jeu que maOS connaît."],
@@ -679,9 +686,9 @@ document.getElementById("pick").onchange = e => {
 
 function showSettings() {
   screen("settings", '<h2>Alertes</h2>',
-    () => Promise.all([api("GET", "alerts"), api("GET", "sessions")]), paintSettings);
+    () => Promise.all([api("GET", "alerts"), api("GET", "sessions"), api("GET", "drive")]), paintSettings);
 }
-function paintSettings([alerts, sessions]) {
+function paintSettings([alerts, sessions, drive]) {
   // Alerts go to a Discord channel, through its webhook (kept on the server, never shown here).
   let html = '<h2>Alertes</h2><div class="card block">';
   if (!alerts.discord) html += '<p>Les problèmes du serveur, et leur fin, dans un salon Discord.</p>' +
@@ -690,7 +697,7 @@ function paintSettings([alerts, sessions]) {
     '<button class="primary wide" id="discord-save">Enregistrer</button>';
   else html += '<p>Les alertes arrivent dans un salon <b>Discord</b>.</p>' +
     '<div class="btns"><button id="test">Envoyer un test</button><button class="danger" id="off">Désactiver</button></div>';
-  html += '</div><h2>Appareils connectés</h2><div class="card">' + sessions.map(s =>
+  html += '</div>' + driveCard(drive) + '<h2>Appareils connectés</h2><div class="card">' + sessions.map(s =>
     '<div class="row"><div class="main"><div class="t">' + esc(s.device) + (s.id === me.id ? ' <span style="color:var(--accent-text)">(cet appareil)</span>' : '') + '</div>' +
     '<div class="s">' + (s.last ? 'Vu ' + when(s.last) : 'Jamais vu') + '</div></div>' +
     (s.id === me.id ? '' : '<button class="small danger" data-revoke="' + esc(s.id) + '">Retirer</button>') + '</div>').join("") + '</div>' +
@@ -703,6 +710,7 @@ function paintSettings([alerts, sessions]) {
     try { await api("POST", "alerts", { action: "discord", url: document.getElementById("webhook").value.trim() }); toast("Enregistré : un premier message est arrivé dans le salon."); showSettings(); }
     catch (e) { toast(e, true); b.disabled = false; }
   });
+  bindDrive(drive);
   on("test", async () => { try { await api("POST", "alerts", { action: "test" }); toast("Test envoyé."); } catch (e) { toast(e, true); } });
   on("off", async () => { if (!confirm("Ne plus recevoir d'alertes ?")) return; await api("POST", "alerts", { action: "off" }).catch(() => {}); showSettings(); });
   on("logout", async () => { if (!confirm("Se déconnecter de cet appareil ?")) return; await api("POST", "logout").catch(() => {}); forget(); me = null; render(); });
@@ -711,6 +719,74 @@ function paintSettings([alerts, sessions]) {
     showSettings();
   });
   bindInstall();
+}
+
+// ---- Google Drive: a copy of the server each night, but the games ----
+function driveCard(d) {
+  let html = '<h2>Sauvegarde sur Google Drive</h2><div class="card block">';
+  if (d.waiting) html += '<p>Ouvrir <b>' + esc(d.waiting.url.replace(/^https:\/\/(www\.)?/, "")) + '</b>, y taper ce code, puis accepter :</p>' +
+    '<p style="text-align:center;margin:18px 0"><code id="drive-code" style="font-size:26px;letter-spacing:2px;padding:8px 14px">' + esc(d.waiting.code) + '</code></p>' +
+    '<div class="btns"><a class="btn primary" id="drive-open" target="_blank" rel="noopener" href="' + esc(d.waiting.url) + '">Ouvrir Google</a><button id="drive-copy">Copier le code</button><button id="drive-cancel">Annuler</button></div>';
+  else if (!d.linked) html += (d.refused ? '<p style="color:var(--danger-text)">' + esc(french(d.refused)) + '</p>' : '') +
+    '<p>Chaque nuit, le serveur envoie une copie de tout, sauf les jeux : sauvegardes, membres, photos, consoles et réglages. ' + d.most + ' copies au plus : les 7 derniers jours, puis une par semaine.</p>' +
+    '<button class="primary wide" id="drive-link">Relier un Google Drive</button>';
+  else {
+    if (d.refused) html += '<p style="color:var(--danger-text)">' + esc(french(d.refused)) + '</p>';
+    if (d.busy) html += '<p>Envoi d\'une copie en cours…</p>';
+    else if (d.problem) html += '<p style="color:var(--danger-text)">' + esc(d.problem[0]) + '.</p><p>' + esc(d.problem[1]) + '.</p>';
+    if (d.last) html += '<p>À jour : <b>' + when(d.last) + '</b>. ' + plural(d.copies, "copie", "copies") + ' dans Drive' + (d.size ? ', la dernière de ' + size(d.size) : '') + '.</p>';
+    else if (!d.busy && !d.problem) html += '<p>Pas encore de copie.</p>';
+    html += '<div class="btns">' + (d.again ? '<button class="primary" id="drive-again">Reconnecter</button>' : '<button id="drive-now"' + (d.busy ? ' disabled' : '') + '>Envoyer maintenant</button>') +
+      '<button class="danger" id="drive-off">Désactiver</button></div>';
+  }
+  return html + '</div>';
+}
+let driveTimer;
+function bindDrive(d) {
+  const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
+  const ask = async (action, more) => { try { await api("POST", "drive", { action, ...more }); showSettings(); } catch (e) { toast(e, true); } };
+  on("drive-link", () => { view = { drive: true }; showDriveGuide(); window.scrollTo(0, 0); });
+  on("drive-copy", async () => { try { await navigator.clipboard.writeText(d.waiting.code); toast("Code copié."); } catch (e) { toast("Copie impossible : le code est à taper.", true); } });
+  on("drive-cancel", () => ask("cancel"));
+  on("drive-again", () => ask("link"));
+  on("drive-now", () => { document.getElementById("drive-now").disabled = true; ask("now"); });
+  on("drive-off", () => { if (confirm("Ne plus envoyer de copies ? Celles déjà dans Drive y restent.")) ask("off"); });
+  // The code being typed, a copy on its way: what comes next shows by itself.
+  clearTimeout(driveTimer);
+  const shown = JSON.stringify(d);
+  const look = async () => {
+    if (!me || tab !== "settings" || view) return;
+    const now = await api("GET", "drive").catch(() => d);
+    if (!me || tab !== "settings" || view) return;
+    if (JSON.stringify(now) !== shown) return showSettings();
+    if (now.waiting || now.busy) driveTimer = setTimeout(look, 3000);
+  };
+  if (d.waiting || d.busy) driveTimer = setTimeout(look, 3000);
+}
+// What the owner does once at Google: the names are those of its French pages.
+function showDriveGuide() {
+  painting++;
+  const to = (url, text) => '<a target="_blank" rel="noopener" href="https://console.cloud.google.com/' + url + '">' + text + '</a>';
+  shell('<button class="back" id="back">‹ Réglages</button><h2>Relier un Google Drive</h2><div class="card block">' +
+    '<p>À faire une seule fois, gratuit. Plus simple sur un ordinateur. Le serveur ne verra que les fichiers qu\'il envoie, rien d\'autre du Drive.</p><ol>' +
+    '<li>' + to("projectcreate", "Créer un projet") + ' chez Google, nommé «\u00a0maOS\u00a0».</li>' +
+    '<li>' + to("apis/library/drive.googleapis.com", "Activer Google Drive API") + ' dans ce projet.</li>' +
+    '<li>' + to("auth/overview", "Configurer l\'accès") + ' : nom «\u00a0maOS\u00a0», son adresse e-mail, audience <b>Externe</b>.</li>' +
+    '<li>Dans ' + to("auth/audience", "Audience") + ', appuyer sur <b>Publier l\'application</b>. Sans cela, Google coupe l\'accès au bout de 7 jours.</li>' +
+    '<li>Dans ' + to("auth/clients", "Clients") + ', créer un client de type <b>Téléviseurs et appareils à saisie limitée</b> («\u00a0TVs and Limited Input devices\u00a0»).</li>' +
+    '<li>Copier ici l\'ID client et le code secret. Google ne montre le code secret qu\'une fois.</li></ol>' +
+    '<input class="field" id="drive-client" placeholder="ID client : ….apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">' +
+    '<input class="field" id="drive-secret" type="password" placeholder="Code secret du client" autocomplete="off" style="margin-bottom:12px">' +
+    '<button class="primary wide" id="drive-start">Continuer</button></div>');
+  document.getElementById("back").onclick = () => { view = null; showSettings(); };
+  const b = document.getElementById("drive-start");
+  b.onclick = async () => {
+    b.disabled = true;
+    try {
+      await api("POST", "drive", { action: "link", client: document.getElementById("drive-client").value.trim(), secret: document.getElementById("drive-secret").value.trim() });
+      view = null; showSettings(); window.scrollTo(0, 0);
+    } catch (e) { toast(e, true); b.disabled = false; }
+  };
 }
 
 // ---- Home screen ----

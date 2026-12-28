@@ -165,11 +165,44 @@ async function screens(label, device, first) {
   await step(q, label + ', cable: Actualiser', () => q.click('#again'));
   await c2.close();
 }
+// The owner's Google Drive, linked from a phone: the guide, the code, then the
+// first copy, each shown by itself (tools/ci/admin-harness.py: Google is a stand-in).
+async function drive(state) {
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], storageState: state });
+  const p = await ctx.newPage();
+  p.on('dialog', (d) => d.accept()); p.on('pageerror', (e) => errors.push('Drive: ' + e.message));
+  const see = async (name, sign) => {
+    checked++;
+    if (await p.waitForSelector(sign, { timeout: 15000 }).catch(() => null)) console.log('ok   Drive, ' + name);
+    else { failed++; console.log('FAIL Drive, ' + name); }
+    if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, name.replace(/\W+/g, '-') + '.png'), fullPage: true });
+  };
+  await p.goto(link.split('#')[0]);
+  await p.click('nav button:nth-child(5)');
+  await see('off', '#drive-link');
+  await p.click('#drive-link');
+  await see('the guide', '#drive-start');
+  await p.fill('#drive-client', 'x');
+  await p.click('#drive-start');
+  await see('a wrong id is said', '.toast.bad:has-text("googleusercontent")');
+  await p.fill('#drive-client', '123456-abc.apps.googleusercontent.com');
+  await p.fill('#drive-secret', 'GOCSPX-abcdefghijkl');
+  await p.click('#drive-start');
+  await see('the code to type', '#drive-code:has-text("ABCD-")');
+  writeFileSync(join(work, 'data', 'google-yes'), '');
+  await see('linked, first copy sent', 'text=/1 copie dans Drive/');
+  await p.click('#drive-now');
+  await see('one more asked', '#drive-now:not([disabled])');
+  await p.click('#drive-off');
+  await see('off again', '#drive-link');
+  await ctx.close();
+}
 try {
   await Promise.all([
     screens('phone', devices['iPhone 13'], true).catch((e) => { notSignedIn(e); throw e; }),
     screens('computer', { viewport: { width: 1280, height: 900 } }, false),
   ]);
+  await drive(await kept);
 } finally {
   await browser.close();
   server.kill(); statics.kill();
