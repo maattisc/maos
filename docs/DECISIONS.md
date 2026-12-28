@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-28 — The server sends its own copy to Google Drive
+
+**Decided** (server 38): each night the server sends everything but the games to the
+owner's Google Drive, 11 copies at most (7 days, then 4 weeks). Set in maOS Admin ›
+Réglages, by a code typed at Google.
+- Written with Python's standard library, like the rest: no rclone to install and update.
+- The access is limited to the files it made (`drive.file`), made by the owner in their own
+  Google project: no secret of ours in a public repository.
+- An old copy is erased only after the new one arrived whole (checked by its MD5), and by the
+  copies there are, not by the date: a house away for two months loses none.
+- Not encrypted: a lost password would make every copy useless. The owner was told.
+- Copies have the shape of `tools/backup-server.ps1`'s, put back the same way.
+**Why:** the only copy outside the server needed a PC switched on, and nobody knew whether it ran.
+
 ## 2026-12-27 — One place says what is on top
 
 **Decided** (UI 0.9.127, shell 0.4.102): `ui/js/pages.js` keeps the open pages, the last one

@@ -4,7 +4,8 @@
     python3 tools/ci/admin-harness.py <data dir> <port>
 
 Two consoles (one never seen), two games, the family (two members, a photo),
-an update available; no network (GitHub and the games database are never asked).
+an update available; no network (GitHub, Google and the games database are never asked:
+Google Drive is server/tests/fake_google.py).
 Prints the one-time login link, then serves until killed.
 """
 import importlib.util
@@ -24,6 +25,23 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 m.DATA = data
+sys.path.insert(0, os.path.join(here, "..", "..", "server", "tests"))
+from fake_google import FakeGoogle      # noqa: E402
+
+google = FakeGoogle()
+m.GOOGLE_AUTH = m.GOOGLE_API = google.url
+yes = os.path.join(data, "google-yes")
+
+
+class Answers(list):
+    """Waiting, until the test leaves the file google-yes: the owner said yes."""
+
+    def pop(self, _):
+        time.sleep(0.2)
+        return "yes" if os.path.exists(yes) else "authorization_pending"
+
+
+google.answers = Answers(["until yes"])
 m.latest_cache.update(at=time.time() + 10 ** 9, version=m.VERSION + 1)
 m.UPDATE_UNIT = os.path.join(data, "unit")
 open(m.UPDATE_UNIT, "w").close()

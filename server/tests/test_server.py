@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -29,6 +30,8 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.join(os.path.dirname(HERE), "maos-server.py")
+sys.path.insert(0, HERE)
+from fake_google import CLIENT, SECRET, FakeGoogle      # noqa: E402
 
 # Never the internet: the libretro database and thumbnails point nowhere.
 os.environ["MAOS_DATABASE"] = "file:///nonexistent/metadat"
@@ -1438,6 +1441,279 @@ class AlertsTest(ServerCase):
 
 
 # -------------------------------------------------------------------- CLI ----
+
+class DriveTest(ServerCase):
+    """The nightly copy to the owner's Google Drive, with a stand-in for Google."""
+
+    def setUp(self):
+        super().setUp()
+        self.google = FakeGoogle()
+        self.addCleanup(self.google.close)
+        for name in ("GOOGLE_AUTH", "GOOGLE_API"):
+            p = mock.patch.object(m, name, self.google.url)
+            p.start()
+            self.addCleanup(p.stop)
+        p = mock.patch("builtins.print")              # the service's log
+        p.start()
+        self.addCleanup(p.stop)
+        m.drive_asked.clear()
+
+    def wait(self, true):
+        end = time.time() + 10
+        while not true():
+            self.assertLess(time.time(), end, "never came")
+            time.sleep(0.02)
+
+    def linked(self):
+        """A server already linked, nothing sent yet."""
+        self.google.token = "lasting"
+        m.write_private(m.drive_file(), {"client": CLIENT, "secret": SECRET, "token": "lasting", "since": m.iso_now()})
+
+    def archive(self, name=None):
+        f = [f for f in self.google.files.values() if f["parents"] and name in (None, f["name"])][-1]
+        return tarfile.open(fileobj=io.BytesIO(f["data"]))
+
+    def folder(self):
+        return self.google.put("Sauvegardes maOS", props={"maos": "backups"})
+
+    def day(self, n):
+        return "maos-server-%s-040000.tar.gz" % (datetime.datetime.now() - datetime.timedelta(days=n)).strftime("%Y%m%d")
+
+    def test_linked_from_the_page(self):
+        c = self.sign_in()
+
+        def state():
+            return json.loads(self.web("GET", "drive", cookie=c)[2])
+        self.assertEqual(self.web("GET", "drive")[0], 401)
+        self.assertEqual([state()[k] for k in ("linked", "waiting", "last")], [False, None, None])
+        self.assertEqual(self.web("POST", "drive", {"action": "now"}, cookie=c)[0], 409)
+        self.google.answers = ["authorization_pending"] * 40
+        self.assertEqual(self.web("POST", "drive", {"action": "link", "client": CLIENT, "secret": SECRET}, cookie=c)[0], 200)
+        self.assertEqual(state()["waiting"]["url"], "https://www.google.com/device")
+        self.wait(lambda: state()["last"])
+        said = self.web("GET", "drive", cookie=c)[2].decode("utf-8")
+        for secret in (SECRET, CLIENT, self.google.token):                      # never shown
+            self.assertNotIn(secret, said)
+        self.assertEqual((state()["linked"], state()["copies"], state()["problem"]), (True, 1, None))
+        self.assertEqual(os.stat(m.drive_file()).st_mode & 0o777, 0o600)
+        self.assertEqual(self.web("POST", "drive", {"action": "off"}, cookie=c)[0], 200)
+        self.assertFalse(state()["linked"])
+        self.assertFalse(os.path.exists(m.drive_file()))
+        self.assertEqual(len(self.google.copies()), 1)                          # what is in Drive stays
+
+    def test_a_wrong_access_is_said_at_once(self):
+        c = self.sign_in()
+        self.assertEqual(self.web("POST", "drive", {"action": "link", "client": "x", "secret": SECRET}, cookie=c)[0], 400)
+        code, _, body = self.web("POST", "drive", {"action": "link", "client": "9" + CLIENT, "secret": SECRET}, cookie=c)
+        self.assertEqual(code, 502)
+        self.assertIn(b"invalid_client", body)
+        m.ask_drive(CLIENT, SECRET + "x")                                        # Google says it only once the code is typed
+        self.wait(lambda: m.drive_state()["refused"])
+        self.assertIn("invalid_client", m.drive_state()["refused"])
+
+    def test_refused_expired_cancelled(self):
+        self.google.answers = ["access_denied"]
+        m.ask_drive(CLIENT, SECRET)
+        self.wait(lambda: m.drive_state()["refused"] == "refused at Google")
+        self.google.answers = ["expired_token"]
+        m.ask_drive(CLIENT, SECRET)
+        self.wait(lambda: m.drive_state()["refused"] == "the code expired")
+        self.google.scope = "openid"                                            # the Drive box left unticked
+        m.ask_drive(CLIENT, SECRET)
+        self.wait(lambda: "no access to Drive" in (m.drive_state()["refused"] or ""))
+        self.google.scope = m.DRIVE_SCOPE
+        self.google.answers = ["authorization_pending"] * 10 ** 5
+        m.ask_drive(CLIENT, SECRET)
+        self.web("POST", "drive", {"action": "cancel"}, cookie=self.sign_in())
+        time.sleep(0.1)
+        n = len(self.google.asked)
+        time.sleep(0.2)
+        self.assertEqual(len(self.google.asked), n)                             # Google is left alone
+        self.assertIsNone(m.drive_state()["waiting"])
+        self.assertFalse(os.path.exists(m.drive_file()))
+
+    def test_slower_when_google_asks(self):
+        self.google.answers = ["slow_down", "slow_down", "yes"]
+        waited = []
+        with mock.patch.object(m, "send_copy"), mock.patch.object(m.time, "sleep", waited.append):
+            asked = {"code": "A", "url": "https://x", "until": time.time() + 99, "error": None}
+            m.drive_asked.update(asked)
+            m.wait_drive(CLIENT, SECRET, "device", asked, 5)
+        self.assertEqual(waited, [5, 10, 15])
+
+    def test_all_but_the_games(self):
+        key = self.console()
+        self.put_save(key, "leo/zelda.srm", b"level 3")
+        mid = m.add_member("L\u00e9a", "pink")["id"]
+        m.save_avatar(mid, PNG)
+        for path in ("library/tetris.mgame", "library-removed/20260101-000000/old.mgame", "cache/list.dat", "consoles/salon/saves/leo/.up-half"):
+            m.write_atomic(os.path.join(self.data, path), b"x")
+        os.makedirs(os.path.join(self.data, "consoles", "salon", "saves", "vide"))
+        m.write_atomic(os.path.join(self.data, "drive.json.damaged"), b"a secret")
+        self.linked()
+        self.assertIsNone(m.send_copy())
+        with self.archive() as tar:
+            names = tar.getnames()
+            self.assertEqual(tar.extractfile("maos-server/consoles/salon/saves/leo/zelda.srm").read(), b"level 3")
+            self.assertEqual(tar.getmember("maos-server/consoles.json").mode & 0o777, 0o600)
+        for there in ("maos-server", "maos-server/members.json", "maos-server/avatars/%s.png" % mid, "maos-server/consoles/salon/saves/vide"):
+            self.assertIn(there, names)
+        for n in names:
+            self.assertNotRegex(n, r"library|cache|drive\.json|\.up-")
+
+    @unittest.skipIf(os.name == "nt", "tar, sh")
+    def test_put_back_on_another_machine(self):
+        """As server/README.md says: unpacked over a server just installed."""
+        key = self.console()
+        self.put_save(key, "leo/zelda.srm", b"level 3")
+        self.linked()
+        m.send_copy()
+        with tempfile.TemporaryDirectory() as lib:
+            os.makedirs(os.path.join(lib, "maos-server"))
+            f = [f for f in self.google.files.values() if f["parents"]][0]
+            subprocess.run(["tar", "xzf", "-", "-C", lib], input=f["data"], check=True)
+            shutil.rmtree(self.data)
+            with mock.patch.object(m, "DATA", os.path.join(lib, "maos-server")):
+                code, _, body = self.v1("GET", "saves/leo/zelda.srm", key)      # the console's own key still opens it
+                self.assertEqual((code, body), (200, b"level 3"))
+                self.assertEqual(self.put_save(key, "leo/zelda.srm", b"level 4", 1764590009999)[0], 200)
+                self.assertEqual(m.read_drive(), {})                            # linked again in Reglages
+
+    def test_nothing_new_nothing_sent(self):
+        key = self.console()
+        self.linked()
+        m.send_copy()
+        m.note_seen("salon")
+        self.sign_in()
+        time.sleep(1.1)                                                         # another second: another name
+        self.assertIsNone(m.send_copy())
+        self.assertEqual(len(self.google.copies()), 1)
+        first = self.google.copies()
+        self.put_save(key, "leo/zelda.srm", b"level 3")
+        self.assertIsNone(m.send_copy())
+        self.assertEqual(len(self.google.copies()), 1)                          # the same day: the last one stays
+        self.assertNotEqual(self.google.copies(), first)
+        for f in [f for f in self.google.files.values() if f["parents"]]:       # the owner erased it
+            del self.google.files[f["id"]]
+        time.sleep(1.1)
+        m.send_copy()
+        self.assertEqual(len(self.google.copies()), 1)
+
+    def test_eleven_copies_at_most(self):
+        """Every night for 100 days."""
+        have, day = set(), datetime.date(2026, 9, 1)
+        for n in range(100):
+            have.add("maos-server-%s-040500.tar.gz" % (day + datetime.timedelta(days=n)).strftime("%Y%m%d"))
+            have = m.kept_copies(have)
+            self.assertLessEqual(len(have), 11)
+        ages = [(day + datetime.timedelta(days=99) - datetime.datetime.strptime(x[12:20], "%Y%m%d").date()).days for x in sorted(have, reverse=True)]
+        self.assertEqual(ages[:7], list(range(7)))
+        self.assertEqual(len(ages), 11)
+        self.assertGreaterEqual(ages[-1], 22)                                   # over three weeks back
+        self.assertTrue(all(b - a <= 7 for a, b in zip(ages, ages[1:], strict=False)), ages)
+        old = {"maos-server-2020010%d-040500.tar.gz" % n for n in range(1, 5)}
+        self.assertEqual(m.kept_copies(old), old)                               # old, but the only ones there are
+
+    def test_old_ones_erased_never_what_is_not_ours(self):
+        folder = self.folder()
+        for n in range(1, 60):
+            self.google.put(self.day(n), [folder], b"old")
+        self.google.put("photo.jpg", [folder], b"mine")
+        self.google.page = 10
+        self.linked()
+        self.assertIsNone(m.send_copy())
+        left = self.google.copies()
+        self.assertEqual(len([n for n in left if n.startswith("maos-server-")]), 11)
+        self.assertEqual(m.read_drive()["copies"], 11)
+        self.assertIn("photo.jpg", left)
+        self.assertEqual(sum(1 for f in self.google.files.values() if not f["parents"]), 1)      # the same folder
+
+    def test_a_damaged_copy_erases_nothing(self):
+        folder = self.folder()
+        for n in range(1, 13):
+            self.google.put(self.day(n), [folder], b"old")
+        before = self.google.copies()
+        self.google.damage = True
+        self.linked()
+        self.assertIn("damaged", str(m.send_copy()))
+        self.assertEqual(self.google.copies(), before)
+        self.google.damage = False
+        self.assertIsNone(m.send_copy())
+        self.assertIsNone(m.read_drive()["error"])
+
+    def test_refusals_named(self):
+        self.linked()
+
+        def refuse(part, status, answer):
+            self.google.refuse = {part: (status, answer)}
+            m.send_copy()
+            return m.read_drive()["error"][0]
+
+        def drive(reason, status=403):
+            return {"error": {"code": status, "errors": [{"reason": reason}]}}
+        self.assertEqual(refuse("/token", 400, {"error": "invalid_grant"}), "access")
+        self.assertTrue(m.drive_state()["again"])
+        self.assertEqual(refuse("/drive/v3/files", 403, drive("accessNotConfigured")), "api")
+        self.assertEqual(refuse("/upload", 403, drive("storageQuotaExceeded")), "full")
+        self.assertEqual(refuse("PUT /session", 503, None), "other")
+        self.assertEqual(m.drive_check()[0], "OK")                              # it may pass: not yet an alert
+        self.google.refuse = {}
+        with mock.patch.object(m, "GOOGLE_AUTH", "http://127.0.0.1:1"):
+            self.assertEqual(m.send_copy().why, "other")
+        with mock.patch.object(m, "make_copy", side_effect=OSError("No space left")):
+            self.assertIn("No space left", str(m.send_copy()))
+        self.assertIsNone(m.send_copy())
+        self.assertIsNone(m.drive_state()["problem"])
+
+    def test_unlinked_meanwhile_stays_so(self):
+        self.linked()
+        real = m.drive_send
+
+        def then_off(*a):
+            os.remove(m.drive_file())
+            return real(*a)
+        with mock.patch.object(m, "drive_send", then_off):
+            m.send_copy()
+        self.assertFalse(os.path.exists(m.drive_file()))
+
+    def test_one_at_a_time(self):
+        self.linked()
+        with m.drive_busy:
+            self.assertEqual(m.send_copy().why, "busy")
+        self.assertNotIn("error", m.read_drive())
+
+    def test_when(self):
+        def at(day, hour, minute=0):
+            return datetime.datetime(2026, 12, day, hour, minute)
+
+        def due(now, **d):
+            return m.drive_due({k: v.isoformat() if isinstance(v, datetime.datetime) else v
+                                for k, v in dict(d, token=d.get("token", "t")).items()}, now.timestamp())
+        self.assertFalse(due(at(28, 5), token=None))
+        self.assertTrue(due(at(28, 5)))
+        self.assertFalse(due(at(28, 3, 59), last=at(27, 4, 5)))
+        self.assertTrue(due(at(28, 4), last=at(27, 4, 5)))
+        self.assertTrue(due(at(28, 19), last=at(27, 4, 5)))                     # off at 4:00: once it is on
+        self.assertFalse(due(at(28, 19), last=at(28, 4, 5)))
+        self.assertFalse(due(at(28, 4, 30), last=at(27, 4), tried=at(28, 4), error=["other", "x"]))
+        self.assertTrue(due(at(28, 5), last=at(27, 4), tried=at(28, 4), error=["other", "x"]))
+
+    def test_the_check_tells(self):
+        def check(**d):
+            m.write_private(m.drive_file(), d)
+            r = [r for r in m.run_checks() if r["key"] == "drive"][0]
+            return r["level"], r["fr"][0]
+
+        def hours(n):
+            return (datetime.datetime.now().astimezone() - datetime.timedelta(hours=n)).isoformat(timespec="seconds")
+        self.assertEqual(check()[0], "OK")
+        self.assertEqual(check(token="t", since=hours(1))[0], "OK")             # just linked
+        self.assertEqual(check(token="t", since=hours(99), last=hours(20), copies=3), ("OK", "Sauvegarde sur Google Drive : 3 copies"))
+        self.assertEqual(check(token="t", last=hours(40))[0], "WARN")
+        self.assertEqual(check(token="t", last=hours(20), error=["other", "x"])[0], "OK")
+        self.assertEqual(check(token="t", last=hours(20), error=["access", "x"])[0], "WARN")
+        self.assertEqual(check(token="t", last=hours(40), error=["other", "x"])[0], "WARN")
+
 
 class CliTest(unittest.TestCase):
     def run_cli(self, *args):

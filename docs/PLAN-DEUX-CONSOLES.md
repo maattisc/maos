@@ -39,8 +39,8 @@ sans membre reste local.
 ## Ce qui reste
 
 - **Une soirée à deux**, Redmi et DualShock, sans réassocier.
-- **La copie de secours du serveur** : `tools/backup-server.ps1 -Server <nom>
-  -EveryDay` la fait chaque jour sur le PC. À vérifier : qu'elle est en marche, et
-  qu'une restauration a été essayée pour de vrai.
+- **La copie de secours du serveur** : il l'envoie chaque nuit sur Google Drive
+  (serveur 38, `server/README.md`), une fois relié dans maOS Admin › Réglages. À
+  faire : le relier, puis essayer une restauration pour de vrai.
 - **Les programmes qui lancent l'affichage du Kubb** (`session.sh`, `kiosk.sh`) ne
   se mettent pas à jour seuls : seulement avec `tools/dock/install-dock.sh`.
