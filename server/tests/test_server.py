@@ -1549,12 +1549,15 @@ class DriveTest(ServerCase):
         for path in ("library/tetris.mgame", "library-removed/20260101-000000/old.mgame", "cache/list.dat", "consoles/salon/saves/leo/.up-half"):
             m.write_atomic(os.path.join(self.data, path), b"x")
         os.makedirs(os.path.join(self.data, "consoles", "salon", "saves", "vide"))
+        os.link(os.path.join(self.data, "consoles/salon/saves/leo/zelda.srm"), os.path.join(self.data, "zelda-too"))
         m.write_atomic(os.path.join(self.data, "drive.json.damaged"), b"a secret")
         self.linked()
         self.assertIsNone(m.send_copy())
         with self.archive() as tar:
             names = tar.getnames()
             self.assertEqual(tar.extractfile("maos-server/consoles/salon/saves/leo/zelda.srm").read(), b"level 3")
+            self.assertEqual(tar.extractfile("maos-server/zelda-too").read(), b"level 3")
+            self.assertTrue(tar.getmember("maos-server/zelda-too").isreg())
             self.assertEqual(tar.getmember("maos-server/consoles.json").mode & 0o777, 0o600)
         for there in ("maos-server", "maos-server/members.json", "maos-server/avatars/%s.png" % mid, "maos-server/consoles/salon/saves/vide"):
             self.assertIn(there, names)
@@ -1662,6 +1665,10 @@ class DriveTest(ServerCase):
             self.assertEqual(m.send_copy().why, "other")
         with mock.patch.object(m, "make_copy", side_effect=OSError("No space left")):
             self.assertIn("No space left", str(m.send_copy()))
+        self.assertIn("No space left", m.drive_state()["detail"])               # the page says why
+        self.assertEqual(refuse("/token", 400, {"error": "invalid_request", "error_description": "Missing x"}), "other")
+        self.assertIn("invalid_request (400) Missing x", m.drive_state()["detail"])
+        self.google.refuse = {}
         self.assertIsNone(m.send_copy())
         self.assertIsNone(m.drive_state()["problem"])
 

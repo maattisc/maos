@@ -188,7 +188,8 @@ in Drive's trash), and only once the new one has arrived whole.
 
 Set it in maOS Admin, Réglages › Sauvegarde sur Google Drive: the page says
 what to do once at Google (a project, the Google Drive API, an access of type
-"TVs and Limited Input devices", published: Google cuts an access left in
+"TVs and Limited Input devices" ("Périphériques d'entrée TV et limitée"),
+published: Google cuts an access left in
 "Testing" after 7 days), then shows a code to type on google.com/device. The
 access opens only the files the server made, never the rest of the Drive. It
 stays on the server (`drive.json`, which is not in the copies); the page only

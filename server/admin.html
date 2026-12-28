@@ -135,7 +135,7 @@ const ERRORS = [
   [/not a Discord webhook/, "Ce n'est pas l'adresse d'un webhook Discord (https://discord.com/api/webhooks/…)."],
   [/^Discord refused/, "Discord a refusé : vérifier l'adresse du webhook."],
   [/a Google client id/, "Un des deux textes n'est pas complet : l'ID se termine par .apps.googleusercontent.com, le code secret commence souvent par GOCSPX-."],
-  [/invalid_client|deleted_client|unauthorized_client/, "Google ne reconnaît pas cet accès : vérifier l'ID, le code secret, et le type « Téléviseurs et appareils à saisie limitée »."],
+  [/invalid_client|deleted_client|unauthorized_client/, "Google ne reconnaît pas cet accès : vérifier l'ID, le code secret, et le type « Périphériques d'entrée TV et limitée ». Un accès tout neuf peut mettre quelques minutes à marcher."],
   [/^the code expired/, "Le code a expiré : recommencer."],
   [/^refused at Google/, "L'accès a été refusé chez Google."],
   [/^Google gave no access to Drive/, "Google n'a pas donné accès à Drive : recommencer, en cochant la case Google Drive."],
@@ -733,7 +733,8 @@ function driveCard(d) {
   else {
     if (d.refused) html += '<p style="color:var(--danger-text)">' + esc(french(d.refused)) + '</p>';
     if (d.busy) html += '<p>Envoi d\'une copie en cours…</p>';
-    else if (d.problem) html += '<p style="color:var(--danger-text)">' + esc(d.problem[0]) + '.</p><p>' + esc(d.problem[1]) + '.</p>';
+    else if (d.problem) html += '<p style="color:var(--danger-text)">' + esc(d.problem[0]) + '.</p><p>' + esc(d.problem[1]) + '.</p>' +
+      (d.detail ? '<p style="font-size:13px;overflow-wrap:anywhere">Détail : ' + esc(d.detail) + '</p>' : '');
     if (d.last) html += '<p>À jour : <b>' + when(d.last) + '</b>. ' + plural(d.copies, "copie", "copies") + ' dans Drive' + (d.size ? ', la dernière de ' + size(d.size) : '') + '.</p>';
     else if (!d.busy && !d.problem) html += '<p>Pas encore de copie.</p>';
     html += '<div class="btns">' + (d.again ? '<button class="primary" id="drive-again">Reconnecter</button>' : '<button id="drive-now"' + (d.busy ? ' disabled' : '') + '>Envoyer maintenant</button>') +
@@ -772,8 +773,9 @@ function showDriveGuide() {
     '<li>' + to("projectcreate", "Créer un projet") + ' chez Google, nommé «\u00a0maOS\u00a0».</li>' +
     '<li>' + to("apis/library/drive.googleapis.com", "Activer Google Drive API") + ' dans ce projet.</li>' +
     '<li>' + to("auth/overview", "Configurer l\'accès") + ' : nom «\u00a0maOS\u00a0», son adresse e-mail, audience <b>Externe</b>.</li>' +
-    '<li>Dans ' + to("auth/audience", "Audience") + ', appuyer sur <b>Publier l\'application</b>. Sans cela, Google coupe l\'accès au bout de 7 jours.</li>' +
-    '<li>Dans ' + to("auth/clients", "Clients") + ', créer un client de type <b>Téléviseurs et appareils à saisie limitée</b> («\u00a0TVs and Limited Input devices\u00a0»).</li>' +
+    '<li>Dans ' + to("auth/branding", "Branding") + ', ajouter le domaine autorisé <code>github.com</code>, la page d\'accueil <code>https://github.com/maattisc/maos</code> et les règles de confidentialité <code>https://github.com/maattisc/maos/blob/main/server/README.md</code>. Pas de logo.</li>' +
+    '<li>Dans ' + to("auth/audience", "Audience") + ', appuyer sur <b>Publier l\'application</b>. Sans cela, Google coupe l\'accès au bout de 7 jours. Aucune validation n\'est à demander.</li>' +
+    '<li>Dans ' + to("auth/clients", "Clients") + ', créer un client de type <b>Périphériques d\'entrée TV et limitée</b> : le serveur n\'a pas d\'écran, il donne un code à taper ailleurs.</li>' +
     '<li>Copier ici l\'ID client et le code secret. Google ne montre le code secret qu\'une fois.</li></ol>' +
     '<input class="field" id="drive-client" placeholder="ID client : ….apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">' +
     '<input class="field" id="drive-secret" type="password" placeholder="Code secret du client" autocomplete="off" style="margin-bottom:12px">' +

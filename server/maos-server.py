@@ -107,7 +107,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote, unquote, urlencode
 
-VERSION = 38                       # maos-server update and the web page compare it with GitHub's
+VERSION = 39                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -2563,12 +2563,16 @@ def google_refusal(status, said):
         err = json.loads(said).get("error")
     except (ValueError, AttributeError):
         err = None
+    words = ""
     if isinstance(err, dict):
+        words = str(err.get("message") or "")
         reasons = [str(x.get("reason")) for x in err.get("errors") or [] if isinstance(x, dict)]
         reasons += [str(x.get("reason")) for x in err.get("details") or [] if isinstance(x, dict)]
         name = reasons[0] if reasons else str(err.get("status"))
     else:
         reasons, name = [], str(err or status)
+        if err:
+            words = str(json.loads(said).get("error_description") or "")
     why = "other"
     if status == 401 or name in ("invalid_grant", "invalid_client", "deleted_client", "unauthorized_client"):
         why = "access"
@@ -2578,7 +2582,7 @@ def google_refusal(status, said):
         why = "full"
     elif {"accessNotConfigured", "SERVICE_DISABLED"} & set(reasons):
         why = "api"
-    return DriveError(why, "Google refused: %s (%s)" % (name, status))
+    return DriveError(why, "Google refused: %s (%s)%s" % (name, status, " " + words[:300] if words else ""))
 
 
 def ask_drive(client, secret):
@@ -2660,7 +2664,7 @@ def make_copy(out):
                         data = f.read()
                 except FileNotFoundError:            # gone since
                     continue
-                info.size = len(data)
+                info.type, info.linkname, info.size = tarfile.REGTYPE, "", len(data)
                 tar.addfile(info, io.BytesIO(data))
                 if name not in RESTLESS:
                     mark.update(json.dumps([rel, hashlib.sha256(data).hexdigest()]).encode("ascii"))
@@ -2806,7 +2810,7 @@ def drive_state():
     problem = DRIVE_FR[d["error"][0] if d["error"][0] in DRIVE_FR else "other"] if d.get("error") else None
     return {"linked": bool(d.get("token")), "waiting": waiting, "refused": asked.get("error"), "busy": drive_busy.locked(),
             "last": d.get("last"), "size": d.get("size"), "copies": d.get("copies", 0),
-            "problem": list(problem) if problem else None, "again": bool(d.get("error") and d["error"][0] == "access"),
+            "problem": list(problem) if problem else None, "detail": d["error"][1] if problem else None, "again": bool(d.get("error") and d["error"][0] == "access"),
             "most": DRIVE_DAYS + DRIVE_WEEKS}
 
 
