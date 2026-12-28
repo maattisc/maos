@@ -1546,7 +1546,8 @@ class DriveTest(ServerCase):
         self.put_save(key, "leo/zelda.srm", b"level 3")
         mid = m.add_member("L\u00e9a", "pink")["id"]
         m.save_avatar(mid, PNG)
-        for path in ("library/tetris.mgame", "library-removed/20260101-000000/old.mgame", "cache/list.dat", "consoles/salon/saves/leo/.up-half"):
+        for path in ("library/tetris.mgame", "library-removed/20260101-000000/old.mgame", "cache/list.dat", "consoles/salon/saves/leo/.up-half",
+                     "library-before-fill/zelda.mgame", "aside/meteo.mapp"):
             m.write_atomic(os.path.join(self.data, path), b"x")
         os.makedirs(os.path.join(self.data, "consoles", "salon", "saves", "vide"))
         os.link(os.path.join(self.data, "consoles/salon/saves/leo/zelda.srm"), os.path.join(self.data, "zelda-too"))
@@ -1562,7 +1563,29 @@ class DriveTest(ServerCase):
         for there in ("maos-server", "maos-server/members.json", "maos-server/avatars/%s.png" % mid, "maos-server/consoles/salon/saves/vide"):
             self.assertIn(there, names)
         for n in names:
-            self.assertNotRegex(n, r"library|cache|drive\.json|\.up-")
+            self.assertNotRegex(n, r"library/|removed|mgame|mapp|cache|drive\.json|\.up-")
+
+    def test_a_file_it_cannot_read(self):
+        """Put there by another account: the rest leaves all the same, and it is told."""
+        self.put_save(self.console(), "leo/zelda.srm", b"level 3")
+        m.write_atomic(os.path.join(self.data, "notes", "mine.txt"), b"x")
+        self.linked()
+        real = open
+
+        def refused(path, *a, **k):
+            if str(path).endswith("mine.txt"):
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, *a, **k)
+        with mock.patch("builtins.open", refused):
+            self.assertIsNone(m.send_copy())
+        with self.archive() as tar:
+            self.assertIn("maos-server/consoles/salon/saves/leo/zelda.srm", tar.getnames())
+
+        def told():
+            return [r["fr"][0] for r in m.run_checks() if r["key"] == "drive-unread"]
+        self.assertIn("notes/mine.txt", told()[0])
+        self.assertIsNone(m.send_copy())
+        self.assertEqual(told(), [])                                            # readable again: no longer said
 
     @unittest.skipIf(os.name == "nt", "tar, sh")
     def test_put_back_on_another_machine(self):
