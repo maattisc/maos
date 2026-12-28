@@ -107,7 +107,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote, unquote, urlencode
 
-VERSION = 38                       # maos-server update and the web page compare it with GitHub's
+VERSION = 39                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -2490,8 +2490,10 @@ DRIVE_COPY = re.compile(r"^maos-server-(\d{8})-(\d{6})\.tar\.gz$")
 CLIENT_ID = re.compile(r"^[\w-]{5,150}\.apps\.googleusercontent\.com$")
 CLIENT_SECRET = re.compile(r"^[\w-]{10,100}$")
 # Not in a copy: the games (they can be added again), what can be made again;
-# nor drive.json, this very access.
+# nor drive.json, this very access. A game is known by its name, wherever it is:
+# a folder of them put aside by hand must not go to Drive.
 NOT_COPIED = {"library", "library-removed", "packs-removed", "cache", "update-request"}
+GAMES = (".mgame", ".mapp")
 # In a copy, but no reason to send one: they change without anything having happened.
 RESTLESS = {"seen.json", "check-state.json", "admin.json", "pairing.json", "update.log", "update.json"}
 
@@ -2563,12 +2565,16 @@ def google_refusal(status, said):
         err = json.loads(said).get("error")
     except (ValueError, AttributeError):
         err = None
+    words = ""
     if isinstance(err, dict):
+        words = str(err.get("message") or "")
         reasons = [str(x.get("reason")) for x in err.get("errors") or [] if isinstance(x, dict)]
         reasons += [str(x.get("reason")) for x in err.get("details") or [] if isinstance(x, dict)]
         name = reasons[0] if reasons else str(err.get("status"))
     else:
         reasons, name = [], str(err or status)
+        if err:
+            words = str(json.loads(said).get("error_description") or "")
     why = "other"
     if status == 401 or name in ("invalid_grant", "invalid_client", "deleted_client", "unauthorized_client"):
         why = "access"
@@ -2578,7 +2584,7 @@ def google_refusal(status, said):
         why = "full"
     elif {"accessNotConfigured", "SERVICE_DISABLED"} & set(reasons):
         why = "api"
-    return DriveError(why, "Google refused: %s (%s)" % (name, status))
+    return DriveError(why, "Google refused: %s (%s)%s" % (name, status, " " + words[:300] if words else ""))
 
 
 def ask_drive(client, secret):
@@ -2638,18 +2644,20 @@ def wait_drive(client, secret, device_code, asked, interval):
 
 
 def make_copy(out):
-    """Everything here but NOT_COPIED, as a .tar.gz in the open file out; returns
-    a mark that changes only when something worth a copy did."""
-    mark = hashlib.sha256()
+    """Everything here but NOT_COPIED and the games, as a .tar.gz in the open file
+    out. Returns a mark that changes only when something worth a copy did, and
+    what could not be read: a file put here by another account must not keep the
+    family's saves from leaving, but it is told."""
+    mark, unread = hashlib.sha256(), []
     with tarfile.open(fileobj=out, mode="w:gz") as tar:
         tar.add(DATA, "maos-server", recursive=False)
-        for base, dirs, files in os.walk(DATA):
+        for base, dirs, files in os.walk(DATA, onerror=lambda e: unread.append(os.path.relpath(e.filename, DATA))):
             here = os.path.relpath(base, DATA)
             dirs[:] = sorted(d for d in dirs if here != "." or d not in NOT_COPIED)
             for name in dirs + sorted(files):
                 path = os.path.join(base, name)
                 rel = os.path.normpath(os.path.join(here, name))
-                if rel in NOT_COPIED or rel.startswith("drive.json") or name.startswith(".up-") or os.path.islink(path):
+                if rel in NOT_COPIED or rel.startswith("drive.json") or name.startswith(".up-") or name.endswith(GAMES) or os.path.islink(path):
                     continue
                 try:
                     if name in dirs:                 # with its owner: unpacked, the service still writes in it
@@ -2660,11 +2668,14 @@ def make_copy(out):
                         data = f.read()
                 except FileNotFoundError:            # gone since
                     continue
-                info.size = len(data)
+                except PermissionError:
+                    unread.append(rel)
+                    continue
+                info.type, info.linkname, info.size = tarfile.REGTYPE, "", len(data)
                 tar.addfile(info, io.BytesIO(data))
                 if name not in RESTLESS:
                     mark.update(json.dumps([rel, hashlib.sha256(data).hexdigest()]).encode("ascii"))
-    return mark.hexdigest()
+    return mark.hexdigest(), unread
 
 
 def kept_copies(names):
@@ -2731,7 +2742,8 @@ def drive_copy(d):
     folders = drive_find(token, "appProperties has { key='maos' and value='backups' }")
     copies = [f for f in drive_find(token, "'%s' in parents" % folders[0]["id"]) if DRIVE_COPY.match(f["name"])] if folders else []
     with tempfile.TemporaryFile(dir=DATA) as f:      # nameless: nothing left behind by a power cut
-        mark = make_copy(f)
+        mark, unread = make_copy(f)
+        note_drive(d["token"], unread=unread[:20])
         if not copies or mark != d.get("mark"):
             folder = folders[0]["id"] if folders else google("POST", GOOGLE_API + "/drive/v3/files?fields=id", token, body={
                 "name": DRIVE_FOLDER, "mimeType": "application/vnd.google-apps.folder", "appProperties": {"maos": "backups"}})[1]["id"]
@@ -2806,8 +2818,19 @@ def drive_state():
     problem = DRIVE_FR[d["error"][0] if d["error"][0] in DRIVE_FR else "other"] if d.get("error") else None
     return {"linked": bool(d.get("token")), "waiting": waiting, "refused": asked.get("error"), "busy": drive_busy.locked(),
             "last": d.get("last"), "size": d.get("size"), "copies": d.get("copies", 0),
-            "problem": list(problem) if problem else None, "again": bool(d.get("error") and d["error"][0] == "access"),
+            "problem": list(problem) if problem else None, "detail": d["error"][1] if problem else None, "again": bool(d.get("error") and d["error"][0] == "access"),
             "most": DRIVE_DAYS + DRIVE_WEEKS}
+
+
+def unread_check(d):
+    """What the last copy lacks, as run_checks' line; None if nothing."""
+    unread = d.get("unread") if d.get("token") else None
+    if not unread:
+        return None
+    return ("WARN", "Google Drive copy without %d file(s) the server cannot read: %s" % (len(unread), ", ".join(unread[:3])),
+            "sudo chown -R maos-server:maos-server %s" % DATA,
+            ("Pas dans la sauvegarde Google Drive, car illisible : %s%s" % (unread[0], " et %d autres" % (len(unread) - 1) if len(unread) > 1 else ""),
+             "Sur le serveur : sudo chown -R maos-server:maos-server %s" % DATA))
 
 
 def drive_check():
@@ -3119,6 +3142,9 @@ def run_checks():
         fr=("Alertes : " + ("dans Discord" if url else "coupées (Réglages › Alertes)"), ""))
     level, what, hint, fr = drive_check()
     say(level, what, hint, key="drive", fr=fr)
+    lacks = unread_check(read_drive())
+    if lacks:
+        say(*lacks[:3], key="drive-unread", fr=lacks[3])
     timer = systemd_state("maos-server-check.timer")
     if timer is not None and timer != "active":
         say("WARN", "hourly check timer: %s" % timer, "sudo systemctl enable --now maos-server-check.timer",

@@ -180,7 +180,7 @@ again at the next run. Alerts are in French.
 ## A copy on Google Drive
 
 The server can be lost too. Each night, from 4:00, it sends a copy of
-everything but the games (they can be added again) to the owner's Google
+everything but the games (`.mgame`, `.mapp`: they can be added again) to the owner's Google
 Drive, folder "Sauvegardes maOS": `maos-server-<date>.tar.gz`. Nothing is sent
 when nothing changed. **11 copies at most** stay: the last one of each of the 7
 newest days, then one a week for 4 weeks; the others are erased for good (not
@@ -188,7 +188,8 @@ in Drive's trash), and only once the new one has arrived whole.
 
 Set it in maOS Admin, Réglages › Sauvegarde sur Google Drive: the page says
 what to do once at Google (a project, the Google Drive API, an access of type
-"TVs and Limited Input devices", published: Google cuts an access left in
+"TVs and Limited Input devices" ("Périphériques d'entrée TV et limitée"),
+published: Google cuts an access left in
 "Testing" after 7 days), then shows a code to type on google.com/device. The
 access opens only the files the server made, never the rest of the Drive. It
 stays on the server (`drive.json`, which is not in the copies); the page only
@@ -196,6 +197,8 @@ knows there is one. The folder can be renamed or moved in Drive.
 
 A copy that fails is tried again every hour; `check` (so the alerts) says when
 Google refuses the access, the Drive is full, or none arrived for 36 hours.
+A file the server cannot read (put in its folder by another account) is left
+out, and `check` names it.
 
 The copies are not encrypted: whoever opens that Google account can read them
 (the family's names, photos and saves; the consoles' keys only as hashes; the

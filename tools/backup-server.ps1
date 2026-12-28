@@ -18,7 +18,7 @@ New-Item -ItemType Directory -Force $Folder | Out-Null
 $file = Join-Path $Folder ("maos-server-{0:yyyyMMdd-HHmmss}.tar.gz" -f (Get-Date))
 $part = "$file.part"
 # cmd's redirection: PowerShell 5's own would change the bytes.
-cmd /c "ssh -n -o BatchMode=yes $Server ""sudo tar czf - --exclude=maos-server/library -C /var/lib maos-server"" > ""$part"""
+cmd /c "ssh -n -o BatchMode=yes $Server ""sudo tar czf - --exclude=*.mgame --exclude=*.mapp -C /var/lib maos-server"" > ""$part"""
 $code = $LASTEXITCODE
 # Read whole before it counts: tar goes through every file.
 $names = & "$env:SystemRoot\System32\tar.exe" -tzf $part
