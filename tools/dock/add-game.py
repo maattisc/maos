@@ -60,15 +60,36 @@ def number(rvz):
     return head[:6], head[6]
 
 
+def change(packages, a):
+    """A game already there: its right stick only."""
+    if not a.id or not a.invert or any((a.name, a.title, a.year, a.players, a.controller)):
+        sys.exit("without a file: --id ID --invert x|y|xy|none")
+    here = {g["file"].rsplit(".", 1)[0]: g for g in packages.games(HOME) if g["file"].endswith((".rvz", ".iso"))}
+    if a.id not in here:
+        sys.exit(f"{a.id}: not a GameCube or Wii game of this console (there: {', '.join(here) or 'none'})")
+    info = {k: v for k, v in here[a.id].get("info", {}).items() if k != "invert"}
+    if not info:
+        sys.exit(f"{a.id}: its info cannot be read: add the game again")
+    if info.get("controller") == "wiimote":
+        sys.exit(f"{a.id}: played with the Wii Remote, its right stick points")
+    if a.invert != "none":
+        info["invert"] = a.invert
+    packages.write(HOME / "info" / (a.id + ".json"), json.dumps(info, ensure_ascii=False).encode())
+    print(f"{info.get('name', a.id)}: right stick inverted: {a.invert}. From its next start.")
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("files", nargs="+")
+    p.add_argument("files", nargs="*")
     for o in ("--id", "--name", "--title", "--year", "--players"):
         p.add_argument(o)
     p.add_argument("--controller", choices=["wiimote"], help="a Wii game that does not take the GameCube's")
+    p.add_argument("--invert", choices=["x", "y", "xy", "none"], help="the right stick the other way round: left/right, up/down, both")
     a = p.parse_args()
     sys.path.insert(0, str(MAOS))
     import packages
+    if not a.files:
+        return change(packages, a)
     spec = importlib.util.spec_from_file_location("maos_server", HERE / "server/maos-server.py")
     server = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(server)
@@ -89,7 +110,7 @@ def main():
     except ValueError as e:
         sys.exit(str(e))
     packages.open_game(HOME, package)
-    more = {k: v for k, v in (("year", a.year), ("players", a.players), ("controller", a.controller)) if v}
+    more = {k: v for k, v in (("year", a.year), ("players", a.players), ("controller", a.controller), ("invert", a.invert)) if v and v != "none"}
     if more:                                         # what the lists do not say of a disc
         packages.write(HOME / "info" / (info["id"] + ".json"), json.dumps(dict(info, **more), ensure_ascii=False).encode())
     packages.keep_discs(HOME, info["rom"], [d[0] for d in discs[1:]])

@@ -107,6 +107,9 @@ the Kubb is offered it: the portable console is too slow for it.
   A Wii game that does not take those, added with `--controller wiimote`, has a Wii
   Remote and its Nunchuk imitated: right stick to point, left stick the Nunchuk's, Cross A,
   R2 B, L1 C, L2 Z, Square 1, Triangle 2, Circle and R1 to swing, Options + and Share −.
+- **A camera that turns the wrong way**: `sh tools/dock/add-game.sh --id <game> --invert x`
+  (left/right; `y` up/down, `xy` both, `none` as before) turns the right stick round
+  for that game alone, from its next start. Also when adding it, beside the file.
 - **The pause menu**: Dolphin is stopped where it is and its window put away
   (`dock/xwindow.py`). No save states: the game's own saves only.
 

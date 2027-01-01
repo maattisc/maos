@@ -156,6 +156,16 @@ if [ "$1" = verify ]; then grep -q BROKEN "$5" && echo "Problems Found: Yes" || 
             self.assertNotEqual(got.returncode, 0)
             self.assertIn(why, got.stderr)
         self.assertEqual(len(packages.games(home)), 1)
+        # Its right stick, later and without its discs: the rest of its info stays.
+        before = packages.info(home, "matrix.rvz")
+        for invert, want in (("x", {"invert": "x"}), ("xy", {"invert": "xy"}), ("none", {})):
+            got = self.add({}, "--id", "matrix", "--invert", invert)
+            self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+            self.assertEqual(packages.info(home, "matrix.rvz"), dict(before, **want))
+        for more, why in ((("--id", "tak", "--invert", "x"), "there: matrix"), (("--id", "matrix"), "without a file")):
+            got = self.add({}, *more)
+            self.assertNotEqual(got.returncode, 0)
+            self.assertIn(why, got.stderr)
 
 
 class WifiTest(unittest.TestCase):

@@ -191,6 +191,32 @@ class WiiRemote(unittest.TestCase):
         self.assertNotIn("Source = 1", (home / "Config/WiimoteNew.ini").read_text())
 
 
+class RightStick(unittest.TestCase):
+    """A game whose camera turns the wrong way: its right stick alone is turned round, in that game alone."""
+
+    def lines(self, info):
+        home = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home)
+        (home / "info").mkdir()
+        (home / "info/tak.json").write_text(info)
+        g = dolphin.Dolphin(None, types.SimpleNamespace(home=home), "tak.rvz", "p-lola", "Tak")
+        g.user = home
+        g.setup()
+        return (home / "Config/GCPadNew.ini").read_text().splitlines()
+
+    def test_it(self):
+        plain = self.lines("{}")
+        for invert, ways in (("x", ("Left", "Right")), ("y", ("Up", "Down")), ("xy", ("Up", "Down", "Left", "Right"))):
+            got = self.lines('{"invert": "%s"}' % invert)
+            self.assertEqual(len(got), len(plain))
+            changed = [(a, b) for a, b in zip(plain, got, strict=True) if a != b]
+            self.assertEqual([a.split(" =")[0] for a, _ in changed], ["C-Stick/" + w for w in ways] * 4)
+            for a, b in changed:
+                self.assertEqual(b, a.translate(str.maketrans("+-", "-+")).replace("C+Stick", "C-Stick"))
+        for other in ('{"invert": "none"}', '{"invert": ["x"]}', '{"invert": 1}'):
+            self.assertEqual(self.lines(other), plain)
+
+
 class Retro(Scenes, unittest.TestCase):
     def start(self):
         g = self.dock.game = shell.Game(self.dock, None, "fceumm", "game.nes", "p-lola", "Game")
