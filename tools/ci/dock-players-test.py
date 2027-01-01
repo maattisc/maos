@@ -171,6 +171,21 @@ class Speed(unittest.TestCase):
         speed.game(False)
         self.assertEqual(now(), ("300", "balance_performance"))
 
+    def test_a_steady_pace_in_dolphin_alone(self):
+        was, speed.SYS = speed.SYS, pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(setattr, speed, "SYS", was)
+        fastest = speed.SYS / "devices/system/cpu/intel_pstate/max_perf_pct"
+        fastest.parent.mkdir(parents=True)
+        seen = []
+        dock = shell.Dock()
+        dock.local = types.SimpleNamespace(before_game=lambda *a: None, after_game=lambda: None)
+        for game in (dolphin.Dolphin(dock, None, "tak.rvz", "p-lola", "Tak"),
+                     shell.Game(dock, None, "fceumm", "game.nes", "p-lola", "Game")):
+            game.run = lambda: seen.append(fastest.read_text())
+            dock.play(game)
+            seen.append(fastest.read_text())                           # let go after it
+        self.assertEqual(seen, ["70", "100", "100", "100"])
+
 
 class WiiRemote(unittest.TestCase):
     """A game said to be for the Wii Remote: a Remote and its Nunchuk in every seat, no GameCube pad."""

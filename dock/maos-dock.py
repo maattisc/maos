@@ -42,7 +42,7 @@ import speed
 import updates
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.15"          # this shell, shown next to the interface's version
+VERSION = "0.7.16"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
@@ -249,7 +249,7 @@ class Dock:
         if choice:                               # two consoles moved on: the page asks which one
             game.done = True
             return self.to_pages("maosSaveChoice", [json.dumps(choice)])
-        speed.game(True)
+        speed.game(True, steady=isinstance(game, dolphin.Dolphin))
         try:
             game.run()
         finally:
