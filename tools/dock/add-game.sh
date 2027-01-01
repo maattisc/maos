@@ -3,7 +3,9 @@
 # "GameCube and Wii"): it never goes through the family's server, which has no room
 # for discs. From a copy of this repository, the Kubb on:
 #   sh tools/dock/add-game.sh <file> [<disc 2>] [--id ID] [--name NAME] [--title TITLE]
-#      [--year YEAR] [--players "1 à 2"] [--controller wiimote]
+#      [--year YEAR] [--players "1 à 2"] [--controller wiimote] [--invert x|y|xy]
+# A game already there whose camera turns the wrong way (x: left/right, y: up/down; none: as before):
+#   sh tools/dock/add-game.sh --id ID --invert x
 # A file: .rvz, .iso, .gcm, .ciso, .gcz, .wbfs or .wia, or a .zip or .7z holding one.
 # Cut on the way, it goes on from there, by itself or run again the same way.
 # KUBB: its name for ssh (kubb). Keep the original: the Kubb has the only copy.
@@ -19,7 +21,7 @@ else
   here() { printf %s "$1"; }
 fi
 HERE=$(cd "$(dirname "$0")/../.." && pwd)
-[ $# -gt 0 ] || { sed -n '2,8p' "$0"; exit 2; }
+[ $# -gt 0 ] || { sed -n '2,10p' "$0"; exit 2; }
 T=.cache/maos-add                                # in its home; kept after a cut
 ssh "$KUBB" "mkdir -p $T"
 quoted() { printf "'%s' " "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }

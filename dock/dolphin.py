@@ -69,6 +69,17 @@ D-Pad/Left = `Button D_LEFT`
 D-Pad/Right = `Button D_RIGHT`
 """
 
+
+def pipe(invert):
+    """A GameCube controller; a game whose camera turns the wrong way ("invert" in its
+    game.json: x, y or xy) has its right stick the other way round."""
+    out = PIPE
+    for a in "XY":
+        if a.lower() in invert:
+            out = out.replace(f"`Axis C {a} -`", "`was -`").replace(f"`Axis C {a} +`", f"`Axis C {a} -`").replace("`was -`", f"`Axis C {a} +`")
+    return out
+
+
 # A game for the Wii Remote and its Nunchuk ("controller": "wiimote" in its game.json): the right
 # stick points, East and R1 swing the Remote; the left stick is the Nunchuk's, and leans it too.
 WII_BUTTONS = {"south": "A", "west": "X", "north": "Y", "east": "B", "r1": "Z", "l1": "L", "select": "R", "start": "START",
@@ -222,7 +233,9 @@ class Dolphin:
     def __init__(self, dock, local, rom, profile, name):
         self.dock, self.local, self.rom, self.profile = dock, local, rom, profile
         self.name = name
-        self.wiimote = packages.info(local.home, rom).get("controller") == "wiimote" if local else False
+        info = packages.info(local.home, rom) if local else {}
+        self.wiimote = info.get("controller") == "wiimote"
+        self.invert = info["invert"] if info.get("invert") in ("x", "y", "xy") else ""
         self.buttons = WII_BUTTONS if self.wiimote else BUTTONS
         self.card = {}                           # the memory card as last saved
         self.failed = None                       # the one that could not be
@@ -251,7 +264,7 @@ class Dolphin:
             if not p.is_fifo():
                 p.unlink(missing_ok=True)
                 os.mkfifo(p, 0o600)
-            ini += f"[GCPad{i}]\n" + PIPE % i
+            ini += f"[GCPad{i}]\n" + pipe(self.invert) % i
             wii += f"[Wiimote{i}]\n" + WIIMOTE % i
         (self.user / "Config/GCPadNew.ini").write_text(ini)
         # Most of the Wii's games take the GameCube's controllers too: no Wii Remote beside them.

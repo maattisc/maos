@@ -4,6 +4,14 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-01 — The right stick the other way round, game by game
+
+**Decided** (Dock 0.7.15): a GameCube game says `"invert": "x"`, `"y"` or `"xy"` in its info
+(`add-game.sh --invert`, also for a game already there), and its right stick is turned round
+in Dolphin. The other games keep theirs.
+**Why:** Tak's camera turns the opposite way to today's games. maOS writes Dolphin's controllers
+again at each start, so a change made in Dolphin itself is lost.
+
 ## 2026-12-28 — The server sends its own copy to Google Drive
 
 **Decided** (server 38): each night the server sends everything but the games to the
