@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-01 — A GameCube game at a pace the Kubb can keep
+
+**Decided** (Dock 0.7.16): for the time of a game in Dolphin, the processor is held at 70 % of
+its fastest (3.2 GHz), then let go. The other games, cooler, keep it all.
+`tools/dock/speed.sh` gives the right to, run once more on a Kubb already installed.
+**Why:** in Tak it stayed between 91 and 100 °C and slowed itself down 464 times in 10 s; held, 71
+to 80 °C and never, its busiest thread at 75 % at most. Tak's fights still seem slow to the
+owner: another cause, not found yet.
+
 ## 2027-01-01 — The right stick the other way round, game by game
 
 **Decided** (Dock 0.7.15): a GameCube game says `"invert": "x"`, `"y"` or `"xy"` in its info

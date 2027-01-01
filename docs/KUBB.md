@@ -146,6 +146,16 @@ Ocarina of Time on the Kubb, 1239 pictures:
 | And the processor faster | 2 | 7 ms | 66 °C |
 | Graphics chip at 1000 MHz instead | 2 | 6 ms | 68 °C |
 
+In Dolphin, the processor is also held at 70 % of its fastest (3.2 GHz). Tak on the
+Kubb, 10 s each:
+
+| | Processor | Slowed down by the heat |
+|---|---|---|
+| Before | 91 to 100 °C, 3.5 to 4.5 GHz | 464 times |
+| At 70 % | 71 to 80 °C, 3.2 GHz | 0 |
+
+A Kubb installed before Dock 0.7.16 needs `sudo sh tools/dock/speed.sh` once more for that.
+
 ## Sleep and power
 
 `tools/dock/power.sh` (run by `install-dock.sh`) lets maOS ask for sleep, off and
