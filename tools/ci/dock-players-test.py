@@ -5,13 +5,18 @@ Each engine (a GameCube game, a retro game, an app) goes through the same
 scenes, up to what the game itself receives: someone who comes late, a
 controller cut and back, one replaced, a fifth one. A new engine is one more class here. No controller nor game needed.
 """
+import hashlib
 import importlib.util
+import io
+import json
 import os
 import pathlib
 import queue
 import shutil
 import sys
+import tarfile
 import tempfile
+import time
 import types
 import unittest
 
@@ -23,6 +28,7 @@ sys.path.insert(0, str(ROOT / "dock"))
 import dolphin  # noqa: E402
 import pads  # noqa: E402
 import speed  # noqa: E402
+import youtube  # noqa: E402
 
 
 def load(name, file):
@@ -171,6 +177,81 @@ class Speed(unittest.TestCase):
         self.assertEqual(now(), ("700", "performance", str(speed.PROCESSOR_MHZ * 1000)))
         speed.game(False)
         self.assertEqual(now(), ("300", "balance_performance", "4500000"))
+
+
+class YouTube(unittest.TestCase):
+    """dock/youtube.py, with a made-up program in its place."""
+
+    def setUp(self):
+        for d in (youtube.CACHE, youtube.USER):
+            shutil.rmtree(d, ignore_errors=True)
+            d.mkdir(parents=True)
+        self.dock, self.said, self.lent = shell.Dock(), [], []
+        self.dock.to_pages = lambda name, args: self.said.append(json.loads(args[0])) if name == "maosDockGame" else None
+        self.dock.pads.lend = self.lent.append
+
+    def put(self, does):
+        f = youtube.CACHE / f"youtube-{youtube.VERSION}/vacuumtube"
+        f.parent.mkdir()
+        f.write_text(f'#!/bin/sh\necho "$@" > "$HOME/asked"\n{does}\n')
+        f.chmod(0o755)
+
+    def until(self, what):
+        end = time.monotonic() + 10
+        while not what() and time.monotonic() < end:
+            time.sleep(0.02)
+        self.assertTrue(what())
+
+    def test_home_closes_it(self):
+        self.put("exec sleep 30")
+        (youtube.USER / "config.json").write_text('{"volume": 40, "auto_update": true}')
+        self.assertEqual(self.dock.screen_openProgram("other"), "none")
+        self.assertEqual(self.dock.screen_openProgram("youtube"), "ok")
+        it = self.dock.game
+        self.until(it.playing)
+        self.dock.screen_openProgram("youtube")
+        self.assertIs(self.dock.game, it)                # one at a time
+        self.assertTrue(self.dock.in_use())              # no update meanwhile
+        self.until((pathlib.Path(HOME) / "asked").is_file)
+        self.dock.button("maosPad", ["home"])
+        self.until(lambda: it.done)
+        self.assertEqual([s["state"] for s in self.said], ["loading", "playing", "ended"])
+        self.assertTrue(all(s["program"] and "error" not in s for s in self.said))
+        self.assertEqual(self.lent, [True, False])
+        kept = json.loads((youtube.USER / "config.json").read_text())
+        self.assertEqual((kept["volume"], kept["auto_update"], kept["adblock"]), (40, False, True))
+
+    def test_left_from_its_own_menu_or_broken(self):
+        self.put("exit 0")
+        self.dock.screen_openProgram("youtube")
+        self.until(lambda: self.dock.game.done)
+        self.assertNotIn("error", self.said[-1])
+        shutil.rmtree(youtube.CACHE)
+        youtube.CACHE.mkdir()
+        self.put("exit 3")
+        self.dock.screen_openProgram("youtube")
+        self.until(lambda: self.dock.game.done and self.said[-1]["state"] == "ended")
+        self.assertIn("error", self.said[-1])
+
+    def test_only_the_pinned_one(self):
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w:gz") as t:
+            f = tarfile.TarInfo("VacuumTube-x64/vacuumtube")
+            f.size, f.mode = 4, 0o755
+            t.addfile(f, io.BytesIO(b"prog"))
+        old = youtube.CACHE / "youtube-1.0"
+        old.mkdir()
+        was = youtube.server.ask, youtube.SHA256
+        self.addCleanup(lambda: (setattr(youtube.server, "ask", was[0]), setattr(youtube, "SHA256", was[1])))
+        youtube.server.ask = lambda url: io.BytesIO(out.getvalue())
+        with self.assertRaises(OSError):
+            youtube.program()
+        self.assertTrue(old.is_dir())
+        youtube.SHA256 = hashlib.sha256(out.getvalue()).hexdigest()
+        place = youtube.program()
+        self.assertEqual((place / "vacuumtube").read_bytes(), b"prog")
+        self.assertTrue(os.access(place / "vacuumtube", os.X_OK))
+        self.assertEqual([p.name for p in youtube.CACHE.iterdir()], [place.name])
 
 
 class WiiRemote(unittest.TestCase):

@@ -149,6 +149,10 @@
    "kind": "dock",
    "key": true
   },
+  "openProgram": {
+   "kind": "dock",
+   "key": true
+  },
   "pairController": {
    "kind": "both",
    "key": true
