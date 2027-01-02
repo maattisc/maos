@@ -188,9 +188,9 @@ public class MainActivity extends Activity {
         }
         if (Pads.isPad(event.getSource()) && event.getKeyCode() != KeyEvent.KEYCODE_BACK) {
             String word = Pads.menuWord(event.getKeyCode());
-            boolean direction = word != null && (word.equals("up") || word.equals("down") || word.equals("left") || word.equals("right"));
-            // Directions repeat while held; the other buttons act once.
-            if (word != null && event.getAction() == KeyEvent.ACTION_DOWN && (event.getRepeatCount() == 0 || direction)) padWord(word);
+            boolean held = word != null && (word.equals("up") || word.equals("down") || word.equals("left") || word.equals("right") || word.equals("erase"));
+            // Directions and erasing repeat while held; the other buttons act once.
+            if (word != null && event.getAction() == KeyEvent.ACTION_DOWN && (event.getRepeatCount() == 0 || held)) padWord(word);
             return true;
         }
         boolean handled = super.dispatchKeyEvent(event);   // Android changes the volume (and shows its panel)

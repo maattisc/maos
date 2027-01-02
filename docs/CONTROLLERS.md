@@ -131,7 +131,7 @@ messages (`postMessage`) in its frame; the app checks they come from
 `parent` (their origin reads `null`: maOS's page is a file):
 
 - **`"pad": "menu"`**: maOS's words, `{ maos: 'pad', word }`: up, down,
-  left, right (held: repeat), ok, back, menu, prev, next. Home is not
+  left, right (held: repeat), ok, back, menu, prev, next, erase (held: repeat), space. Home is not
   passed: it closes the app. For an app such as MCU Visions (maplay
   `docs/MCU-VISIONS.md`).
 - **`"pad": "game"`**: **every button of every controller, pressed and
@@ -215,4 +215,14 @@ One rule for every game and app, on the portable console (`Seats.java`) and on t
 A text field (a player's name, a code, the Wi-Fi's password) takes the ring
 like a button. OK on it opens maOS's own keyboard (`ui/js/keys.js`), on the
 console and on the TV: Android's only answers a finger. Back, or its OK,
-closes it; what is written stays.
+closes it; what is written stays. It is drawn and driven in one place,
+`ui/js/keyboard.js`, for the pages of Internet too (`docs/KUBB.md`):
+
+| While writing | |
+|---|---|
+| Square (X), held too | Erases |
+| Triangle (Y) | A space |
+| L1, R1 | Capital, signs |
+| Options (Start) | OK |
+
+Its ring goes round the edges. An address or a password has `@ / - .` among its letters.

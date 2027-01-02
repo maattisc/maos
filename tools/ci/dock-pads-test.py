@@ -119,6 +119,31 @@ class Order(unittest.TestCase):
         self.dock.game.done = True
         self.assertEqual(self.order(), [("dock AA:02", 1)])
 
+    def test_square_held_and_what_closes_a_menu(self):
+        said, gaming = [], [False]
+        self.dock.button, self.dock.in_game = lambda name, args: said.append(args), lambda: gaming[0]
+        p = self.pads.pads["/dev/input/event90"]
+        self.pads.settle()
+
+        def key(code, value):
+            self.pads.said(p, p.take(pads.EVENT.pack(0, 0, pads.EV_KEY, code, value)))
+        square, options = (next(k for k, b in p.keys.items() if b == w) for w in ("west", "start"))
+        key(square, 1)
+        for _ in range(2):
+            p.again = 0
+            self.pads.repeat()
+        key(square, 0)
+        p.again = 0
+        self.pads.repeat()
+        self.assertEqual(said, [["erase"]] * 3)
+        key(options, 1)                                                # it closes the menu: not the game's
+        gaming[0] = True
+        self.pads.said(p, [])
+        self.assertNotIn([0, "start", True], said)
+        key(options, 0)
+        key(options, 1)
+        self.assertEqual(said[-1], [0, "start", True])
+
 
 class Pairing(unittest.TestCase):
     def setUp(self):

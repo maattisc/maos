@@ -253,6 +253,7 @@
     // An app for menus (MCU Visions...): its words, but home (docs/CONTROLLERS.md, "In apps").
     if (!root && M.openAppPad() === 'menu' && word !== 'home') { M.toApp({ maos: 'pad', word: word }); return; }
     document.body.classList.add('pad-mode');
+    if (M.isKeysOpen() && word !== 'home') { M.keysWord(word); return; }   // it has its own ring
     switch (word) {
       case 'up': move(0, -1); break;
       case 'down': move(0, 1); break;

@@ -45,7 +45,7 @@ import updates
 import youtube
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.20"          # this shell, shown next to the interface's version
+VERSION = "0.7.21"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
@@ -132,6 +132,9 @@ class Dock:
     def button(self, name, args):
         """A controller's word or button (pads.py). A game has it all; Home opens the pause menu."""
         game = self.game
+        if name == "maosPad" and args and getattr(game, "typing", False) and not game.done:
+            game.word(args[0])                   # the keyboard over its page (internet.py)
+            return
         if game and game.playing():
             if name == "maosAppPad" and len(args) == 3:
                 game.pad(args[0], args[1], args[2])
@@ -259,11 +262,6 @@ class Dock:
                 self.game = PROGRAMS[name](self)
                 threading.Thread(target=self.game.run, daemon=True).start()
         return "ok"
-
-    def screen_writeText(self, text, ok):
-        """What maOS's keyboard wrote for the program that asked ("writing")."""
-        written = getattr(self.game, "written", None)
-        return bool(written and isinstance(text, str) and written(text, ok is True))
 
     def play(self, game):
         """The game, from its save made the newest to its last one sent."""

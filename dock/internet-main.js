@@ -1,40 +1,83 @@
 // internet-main.js: the Kubb's browser does what the controller asks (internet.py).
 'use strict';
 const SEARCH = 'https://www.google.com/search?q=';
+const BLANK = browser.runtime.getURL('internet.html');      // where a page cannot be written over
 const dock = browser.runtime.connectNative('maos');
-let field = null;                        // the page that waits for a text
-let moved = 0;                           // when a page last changed, by tab
+let typing = null;                       // { tab, frame, enter }, or { tab, text } for an address
+let moved = 0;                           // the pages that changed
 
 const now = async () => (await browser.tabs.query({ active: true, currentWindow: true }))[0];
-for (const on of ['onCommitted', 'onHistoryStateUpdated', 'onReferenceFragmentUpdated']) {
-  browser.webNavigation[on].addListener(() => { moved += 1; });
+const keys = (tab, m) => browser.tabs.sendMessage(tab, m, { frameId: 0 }).catch(() => null);
+
+async function write(where, field) {
+  await stop(false);
+  if (await keys(where.tab, { open: field })) {
+    typing = where;
+    dock.postMessage({ typing: true });
+    return true;
+  }
+  return false;
 }
+async function stop(ok) {
+  const was = typing;
+  if (!was) return;
+  typing = null;
+  dock.postMessage({ typing: false });
+  await keys(was.tab, { shut: true });
+  if (ok && was.text !== undefined) await open(was.text);
+  else if (ok && was.enter) dock.postMessage({ enter: true });
+}
+let queue = Promise.resolve();           // the letters, one after the other
+const put = (letter) => {
+  queue = queue.then(async () => {
+    const t = typing;
+    if (!t) return;
+    let show;
+    if (t.text !== undefined) show = t.text = letter === null ? t.text.slice(0, -1) : t.text + letter;
+    else show = await browser.tabs.sendMessage(t.tab, { write: letter }, { frameId: t.frame });
+    if (show === null) await stop(false); else await keys(t.tab, { show });
+  }).catch(() => stop(false));
+};
 
 browser.runtime.onMessage.addListener((m, from) => {
-  if (!m.field || !from.tab.active) return;
-  field = { tab: from.tab.id, frame: from.frameId };
-  dock.postMessage(m);
+  if (m.field && from.tab.active) write({ tab: from.tab.id, frame: from.frameId, enter: m.field.enter }, m.field);
+  else if ('put' in m) put(m.put);
+  else if ('done' in m) queue = queue.then(() => stop(m.done));
 });
+
+// The page changed, or another is shown: its keyboard is gone with it.
+for (const on of ['onCommitted', 'onHistoryStateUpdated', 'onReferenceFragmentUpdated']) {
+  browser.webNavigation[on].addListener((e) => {
+    moved += 1;
+    if (on === 'onCommitted' && e.frameId === 0 && typing && typing.tab === e.tabId) stop(false);
+  });
+}
+browser.tabs.onActivated.addListener((e) => { if (typing && typing.tab !== e.tabId) stop(false); });
 
 const address = (text) => {
   const t = text.trim();
   if (/^(https?|about):/i.test(t)) return t;
   return /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/\S*)?$/i.test(t) ? 'https://' + t : SEARCH + encodeURIComponent(t);
 };
+async function open(text) { if (text.trim()) await browser.tabs.update((await now()).id, { url: address(text) }); }
 
 const DO = {
-  async open(text) { if (text.trim()) await browser.tabs.update((await now()).id, { url: address(text) }); },
-  async address() { dock.postMessage({ field: { address: true, label: 'Adresse ou recherche' } }); },
-  async close() { for (const w of await browser.windows.getAll()) await browser.windows.remove(w.id); },
-  async write({ text, more, enter }) {
-    const done = field && await browser.tabs.sendMessage(field.tab, { write: text, more }, { frameId: field.frame });
-    if (done && enter) dock.postMessage({ enter: true });
+  word(w) { if (typing) keys(typing.tab, { word: w }); },
+  async address() {
+    const field = { label: 'Adresse ou recherche', signs: true };
+    const { id } = await now();
+    if (await write({ tab: id, text: '' }, field)) return;
+    await browser.tabs.update(id, { url: BLANK });               // a page that could not open
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => { setTimeout(r, 100); });
+      if (await write({ tab: id, text: '' }, field)) return;
+    }
   },
   async edit() { await browser.tabs.sendMessage((await now()).id, { edit: true }); },
   // Out of a full screen, else the page before, else this page closed when another is open.
   async back() {
     const tab = await now();
-    if (await browser.tabs.sendMessage(tab.id, { leave: true }, { frameId: 0 }).catch(() => false)) return;
+    if (await keys(tab.id, { leave: true })) return;
     const was = moved;
     await browser.tabs.goBack(tab.id).catch(() => {});
     setTimeout(async () => {
@@ -51,9 +94,10 @@ const DO = {
     const z = await browser.tabs.getZoom(tab.id) + way * 0.1;
     await browser.tabs.setZoom(tab.id, Math.min(2, Math.max(0.5, z)));
   },
+  async close() { for (const w of await browser.windows.getAll()) await browser.windows.remove(w.id); },
 };
 dock.onMessage.addListener((m) => {
-  for (const [what, value] of Object.entries(m)) if (DO[what]) DO[what](value).catch(() => {});
+  for (const [what, value] of Object.entries(m)) if (DO[what]) Promise.resolve(DO[what](value)).catch(() => {});
 });
 
 // Nothing is kept on the Kubb: no file to open from the sofa.

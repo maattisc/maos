@@ -248,10 +248,6 @@
   "vibrate": {
    "kind": "hand",
    "key": false
-  },
-  "writeText": {
-   "kind": "dock",
-   "key": true
   }
  },
  "events": {

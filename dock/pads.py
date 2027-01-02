@@ -31,7 +31,8 @@ SONY, NINTENDO = 0x054C, 0x057E
 KEYS = {0x130: "south", 0x131: "east", 0x133: "north", 0x134: "west", 0x136: "l1", 0x137: "r1",
         0x138: "l2", 0x139: "r2", 0x13A: "select", 0x13B: "start", 0x13C: "home", 0xAC: "home", 0x9E: "select", 0x13D: "l3", 0x13E: "r3",
         0x220: "up", 0x221: "down", 0x222: "left", 0x223: "right"}
-WORDS = {"south": "ok", "east": "back", "start": "menu", "l1": "prev", "r1": "next"}   # Pads.menuWord
+WORDS = {"south": "ok", "east": "back", "start": "menu", "l1": "prev", "r1": "next",   # Pads.menuWord
+         "north": "space"}                   # the keyboard's; "erase" is held like a way (menu_way)
 WAYS = ("up", "down", "left", "right")
 FIRST, NEXT = 0.3, 0.09                    # a way held repeats
 
@@ -180,7 +181,7 @@ class Pad:
         return out
 
     def menu_way(self):
-        """The way in the menus: the cross, else the stick (Pads.Repeater.way)."""
+        """The way in the menus: the cross, else the stick (Pads.Repeater.way); Square erases, held too."""
         for w in WAYS:
             if w in self.cross():
                 return w
@@ -190,7 +191,7 @@ class Pad:
         if self.way and along > 35 and across < along + 20:
             return self.way
         if max(abs(x), abs(y)) < 55:
-            return None
+            return "erase" if "west" in self.down else None
         if abs(y) > abs(x):
             return "up" if y < 0 else "down"
         return "left" if x < 0 else "right"
@@ -377,7 +378,7 @@ class Pads:
                 self.dock.button("maosAppPad", [player, b, True])
             p.told, p.way = held, None
             return
-        p.told, p.sent = set(), None
+        p.told, p.sent = p.held() - set(WAYS), None      # what closes a menu is not the game's
         for b in pressed:
             if b in WORDS:
                 self.dock.button("maosPad", [WORDS[b]])

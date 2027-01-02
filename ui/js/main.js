@@ -181,17 +181,14 @@
   window.maosDockGame = function (json) {
     var g;
     try { g = JSON.parse(json); } catch (e) { return; }
-    var paused = g.state === 'paused', writing = g.state === 'writing';
-    if (g.state === 'ended' && !gameEl.hidden) M.closeKeys();
+    var paused = g.state === 'paused';
     gameEl.hidden = g.state === 'ended';
     $('dockgame-load').hidden = g.state !== 'loading';
-    $('dockgame-menu').hidden = !paused && !writing;
-    gameEl.classList.toggle('writing', writing);
+    $('dockgame-menu').hidden = !paused;
     $('dockgame-name').textContent = $('dockgame-menu-name').textContent = g.name || '';
     var frame = $('dockgame-frame');
-    var behind = (paused || writing) && g.frame;
-    if (behind) frame.src = g.frame; else if (!paused) frame.removeAttribute('src');
-    frame.hidden = !behind;
+    if (paused && g.frame) frame.src = g.frame; else if (!paused) frame.removeAttribute('src');
+    frame.hidden = !(paused && g.frame);
     if (g.state === 'loading') $('dockgame-text').textContent = g.program ? 'Ouverture…' : 'Préparation du jeu…';
     if (paused) {
       $('dockgame-reload').hidden = !g.has_state;
@@ -200,15 +197,6 @@
       if (g.save_failed || g.state_saved) M.showSave(g.save_failed ? 'failed' : 'saved');
       document.body.classList.add('pad-mode');         // the TV is played with the controller
       M.padSettle($('dockgame-menu').querySelector('.dockgame-btn'));
-    }
-    // A text for the program (dock/internet.py), written with maOS's keyboard.
-    if (writing) {
-      var field = $('dockgame-field');
-      field.type = g.password ? 'password' : 'text';
-      field.value = g.value || '';
-      $('dockgame-label').textContent = g.label || '';
-      document.body.classList.add('pad-mode');
-      M.openKeys(field, function (text, ok) { bridge.writeText(window.maosKey, text, ok); });
     }
     if (g.state === 'ended' && lockLater) { lockLater = false; lockNow(false); }
     if (g.state === 'ended' && g.error) M.showToast('<span>' + M.esc(g.error) + '</span>');

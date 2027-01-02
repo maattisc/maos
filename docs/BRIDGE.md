@@ -81,7 +81,6 @@ the Kubb does not answer.
 | `getStorage` | `key` → JSON `{name: value}` | dock | The interface's own storage (`localStorage` on the portable console): profiles, settings |
 | `setStorage` | `key, name, value` (`null`: removes it) → bool | dock | Writes one entry of it |
 | `openProgram` | `key, id` → `ok`, `none` | dock | Opens a program over maOS (`youtube`, `internet`), said as a game is (`maosDockGame`); Home closes it |
-| `writeText` | `key, text, ok` → bool | dock | What the keyboard wrote for the program that asked (`"writing"`); `ok`: closed by OK, not by back (Dock 0.7.20+) |
 | `gameMenu` | `key, action` → bool | dock | The TV's pause menu: `resume`, `save`, `load` (the pause menu's save), `quit` |
 | `listSaves` | `profile` → JSON | both | A profile's saves |
 | `deleteSave` | `key, profile, path` → bool | both | Deletes one |
@@ -158,4 +157,4 @@ the Kubb does not answer.
 | `maosRemotePad` | `state` (`pairing`, `connecting`, `connected`, `error`, `off`) | hand | The Manette app: how the link is; `off`: left with Home held |
 | `maosRootState` | `state` | both | Root's state, checked at start |
 | `maosMaintenanceEnded` | | hand | Maintenance ended |
-| `maosDockGame` | `json` | dock | A game on the TV: `{"state": "loading"}`, `playing`, `paused` (with `"name"`, `"state_saved"`, `"save_failed"`), `ended` (with `"error"` when it could not start); `"program"`: not a game (`openProgram`); `writing`: it asks for a text (`"value"`, `"label"`, `"password"`, `"frame"`), given back by `writeText` |
+| `maosDockGame` | `json` | dock | A game on the TV: `{"state": "loading"}`, `playing`, `paused` (with `"name"`, `"state_saved"`, `"save_failed"`), `ended` (with `"error"` when it could not start); `"program"`: not a game (`openProgram`) |

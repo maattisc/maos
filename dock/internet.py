@@ -1,14 +1,15 @@
 """maOS on the Kubb: Internet without ads, with the controller (docs/KUBB.md, "Internet").
 
 Debian's Firefox, full screen over maOS's page like the games, with uBlock
-Origin and a small extension of ours (internet-main.js, internet-page.js). The
-left stick is a mouse (pointer.py), the right one scrolls; a text is written
-with maOS's own keyboard, the page put away meanwhile (xwindow.py). Home closes
-it: the pages open are there again the next time."""
+Origin and a small extension of ours (internet-*.js). The left stick is a mouse
+(pointer.py), the right one scrolls; a text is written with maOS's own keyboard
+(ui/js/keyboard.js), drawn by the extension over the page. Home closes it: the
+pages open are there again the next time."""
 import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import signal
 import socket
@@ -23,7 +24,6 @@ import zipfile
 import pointer
 import saves
 import server
-import xwindow
 
 HERE = pathlib.Path(__file__).resolve().parent
 FIREFOX = pathlib.Path("/usr/lib/firefox-esr/firefox-esr")
@@ -59,9 +59,13 @@ MANIFEST = {
     "browser_specific_settings": {"gecko": {"id": OURS}},
     "permissions": ["<all_urls>", "tabs", "webNavigation", "nativeMessaging", "downloads"],
     "background": {"scripts": ["internet-main.js"]},
-    "content_scripts": [{"matches": ["<all_urls>"], "js": ["internet-page.js"], "all_frames": True, "match_about_blank": True,
-                         "run_at": "document_start"}],
+    "content_scripts": [{"matches": ["<all_urls>"], "js": js, "all_frames": frames, "match_about_blank": True, "run_at": "document_start"}
+                        for js, frames in ((["internet-page.js"], True), (["keyboard.js", "internet-keys.js"], False))],
+    "web_accessible_resources": ["internet.css"],
 }
+# A page of ours, where the keyboard can be when it cannot be over the one shown (a site not found).
+BLANK = """<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>maOS</title><body style="background: #f4f5f8">
+<script src="keyboard.js"></script><script src="internet-keys.js"></script></body></html>"""
 FASTEST, SCROLL = 1700, 1500              # pixels a second, the stick all the way
 TICK = 1 / 120
 CROSS = ("up", "down", "left", "right")
@@ -87,16 +91,29 @@ def blocker():
             pathlib.Path(out.name).unlink(missing_ok=True)
 
 
-def settings(line):
+def dress(ui):
+    """The keyboard's styles, for a place of its own in a page: maOS's sizes and colours (the :root ones), and its own."""
+    css = [(ui / "css" / f"{n}.css").read_text(encoding="utf-8") for n in ("brand", "maos", "keyboard")]
+    return "\n".join(rule for sheet in css[:2] for rule in re.findall(r"^:root.*?\}", sheet, re.S | re.M)) \
+        .replace(':root[data-place="dock"]', ":host").replace(":root", ":host") + "\n" + css[2]
+
+
+def settings(line, ui):
     """Its profile, and what Firefox reads in its home: the blocker's lists, the way to this shell."""
     profile = USER / "profile"
     (profile / "extensions").mkdir(parents=True, exist_ok=True)
     saves.write(profile / "user.js", "".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in PREFS.items()).encode())
     with zipfile.ZipFile(USER / "ours.new", "w") as z:
         z.writestr("manifest.json", json.dumps(MANIFEST))
-        for n in ("internet-main.js", "internet-page.js"):
-            z.write(HERE / n, n)
+        z.writestr("internet.css", dress(ui))
+        z.writestr("internet.html", BLANK)
+        for f in (*(HERE / f"internet-{n}.js" for n in ("main", "page", "keys")), ui / "js/keyboard.js"):
+            z.write(f, f.name)
     os.replace(USER / "ours.new", profile / "extensions" / f"{OURS}.xpi")
+    fonts = USER / ".local/share/fonts"                              # maOS's, for the keyboard
+    if not fonts.is_symlink():
+        fonts.parent.mkdir(parents=True, exist_ok=True)
+        fonts.symlink_to(pathlib.Path.home() / ".local/share/fonts")
     relay = USER / "relay.sh"
     saves.write(relay, f'#!/bin/sh\nexec "{sys.executable}" "{HERE / "internet.py"}" "{line}"\n'.encode())
     relay.chmod(0o700)
@@ -128,15 +145,14 @@ class Internet:
 
     def __init__(self, dock):
         self.dock = dock
-        self.proc = self.line = self.mouse = self.windows = None
+        self.proc = self.line = self.mouse = None
         self.state = "loading"
         self.done = self.stopping = False
         self.sticks = (0, 0, 0, 0)
         self.open = threading.Event()     # Firefox is there, our extension with it
-        self.back = 0.0                   # when the keyboard closed
-        self.field = None                 # what is being written
-        self.frame = None                 # the page behind the keyboard (BMP)
-        self.frames = 0
+        self.typing = False               # the keyboard is there: the buttons are as in the menus
+        self.held = set()                 # what the page was told is pressed
+        self.frame = None                 # the games' pause picture: none
         self.tmp = None
 
     def tell(self, state, **more):
@@ -146,7 +162,7 @@ class Internet:
         self.dock.to_pages("maosDockGame", [self.last])
 
     def playing(self):
-        return self.state == "playing"
+        return self.state == "playing" and not self.typing
 
     def run(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="maos-internet-", dir=os.environ.get("XDG_RUNTIME_DIR")))
@@ -155,7 +171,7 @@ class Internet:
             if not FIREFOX.is_file():
                 raise OSError("Firefox is not here")
             USER.mkdir(parents=True, exist_ok=True)
-            settings(self.tmp / "line")
+            settings(self.tmp / "line", self.dock.ui_dir)
             blocker()
             listen = socket.socket(socket.AF_UNIX)
             listen.bind(str(self.tmp / "line"))
@@ -169,7 +185,6 @@ class Internet:
                        DBUS_SESSION_BUS_ADDRESS="disabled:")
             self.proc = subprocess.Popen([FIREFOX, "--no-remote", "--profile", USER / "profile", "--kiosk"],
                                          env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            self.windows = xwindow.Windows(self.proc.pid, display)
             threading.Thread(target=self.hear, args=(listen,), daemon=True).start()
             threading.Thread(target=self.glide, daemon=True).start()
             for _ in range(200):
@@ -203,8 +218,10 @@ class Internet:
             with self.line.makefile("rb") as f:
                 while head := f.read(4):
                     m = json.loads(f.read(struct.unpack("=I", head)[0]))
-                    if m.get("field") and self.playing():
-                        self.write(m["field"])
+                    if "typing" in m:
+                        self.typing = m["typing"] is True
+                        if self.typing:
+                            self.release()
                     elif m.get("enter"):
                         self.mouse.press("enter")
         except (OSError, ValueError, struct.error) as e:
@@ -220,42 +237,13 @@ class Internet:
         except OSError:
             pass                          # it is closing
 
-    # --------------------------------------------------------- To write -------
-    def write(self, field):
-        """maOS's keyboard, over the page as it was."""
-        self.sticks = (0, 0, 0, 0)
-        self.field = field
-        self.frame = self.windows.picture()
-        self.frames += 1
-        self.tell("writing", value=field.get("value", ""), label=field.get("label", ""), password=bool(field.get("password")),
-                  frame=f"/dock/game-frame?{self.frames}" if self.frame else "")
-        self.windows.hide()
-
-    def written(self, text, sent):
-        """The keyboard closed: the text, and whether it was OK or only back."""
-        field, self.field = self.field, None
-        if self.state != "writing" or field is None:
-            return False
-        self.windows.show()
-        self.back = time.monotonic()
-        self.tell("playing")
-        self.frame = None
-        if field.get("address"):
-            if sent:
-                self.ask(open=text)
-        elif text != field.get("value", "") or sent:
-            # The page has the keyboard's keys again a moment after it is back.
-            threading.Timer(.3, lambda: self.ask(write={"text": text, "more": bool(field.get("more")),
-                                                        "enter": bool(sent and field.get("enter"))})).start()
-        return True
-
     # ------------------------------------------------------ The controller ----
     def glide(self):
         """The mouse and the page follow the sticks."""
         was = time.monotonic()
         while not self.done:
             lx, ly, rx, ry = self.sticks
-            if not (lx or ly or rx or ry):
+            if self.typing or not (lx or ly or rx or ry):
                 time.sleep(.01)
                 was = time.monotonic()
                 continue
@@ -275,15 +263,33 @@ class Internet:
     def axes(self, _, lx, ly, rx, ry, *__):
         self.sticks = (lx, ly, rx, ry)
 
+    def say(self, what, down):
+        """The mouse's button or a key, for the page; let go only if it was pressed."""
+        if down == (what in self.held):
+            return
+        (self.held.add if down else self.held.discard)(what)
+        if what == "south":
+            self.mouse.button(down)
+        else:
+            self.mouse.key(what, down)
+
+    def release(self):
+        for what in list(self.held):
+            self.say(what, False)
+
+    def word(self, w):
+        """The menus' words, for the keyboard over the page."""
+        if w == "home":
+            self.pause()
+        else:
+            self.ask(word=w)
+
     def pad(self, _, button, pressed):
-        if pressed and time.monotonic() - self.back < .4:
-            return                        # the button that closed the keyboard
         try:
-            if button == "south":
-                self.mouse.button(pressed)
-            elif button in CROSS:         # the left stick is said as the cross too
-                if not pressed or max(map(abs, self.sticks[:2])) < 30:
-                    self.mouse.key(button, pressed)
+            if button == "south" or button in CROSS:
+                # The left stick is said as the cross too.
+                if not pressed or button == "south" or max(map(abs, self.sticks[:2])) < 30:
+                    self.say(button, bool(pressed))
             elif pressed:
                 what = {"east": {"back": True}, "north": {"address": True}, "west": {"edit": True}, "l1": {"turn": -1},
                         "r1": {"turn": 1}, "l2": {"zoom": -1}, "r2": {"zoom": 1}}.get(button)

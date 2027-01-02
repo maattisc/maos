@@ -272,9 +272,9 @@ def say(m):
 while head := p.stdout.read(4):
     m = json.loads(p.stdout.read(struct.unpack("=I", head)[0]))
     with open(home / "asked", "a") as f: print(json.dumps(m), file=f)
-    if "edit" in m: say({"field": {"value": "avant", "label": "Nom", "password": False, "enter": True, "more": False}})
-    if "address" in m: say({"field": {"address": True, "label": "Adresse"}})
-    if "write" in m: say({"enter": m["write"]["enter"]})
+    if "edit" in m or "address" in m: say({"typing": True})
+    if m.get("word") == "menu": say({"typing": False}); say({"enter": True})
+    if m.get("word") == "back": say({"typing": False})
     if "close" in m: sys.exit(0)
 """ % sys.executable
 
@@ -291,23 +291,17 @@ while head := p.stdout.read(4):
             def __getattr__(self, what):
                 return lambda *a: did.append((what, *a))
 
-        class Windows:
-            def __init__(self, *_):
-                pass
-
-            def picture(self):
-                return b"BM"
-
-            def hide(self):
-                did.append(("hidden",))
-
-            def show(self):
-                did.append(("shown",))
-        for where, name, other in ((internet, "FIREFOX", fox), (internet.pointer, "Pointer", Mouse), (internet.xwindow, "Windows", Windows)):
+        for where, name, other in ((internet, "FIREFOX", fox), (internet.pointer, "Pointer", Mouse)):
             self.addCleanup(setattr, where, name, getattr(where, name))
             setattr(where, name, other)
         self.dock, self.said = shell.Dock(), []
-        self.dock.to_pages = lambda name, args: self.said.append(json.loads(args[0])) if name == "maosDockGame" else None
+        self.to_page = []
+
+        def to_pages(name, args):
+            self.to_page.append(name)
+            if name == "maosDockGame":
+                self.said.append(json.loads(args[0]))
+        self.dock.to_pages = to_pages
 
     until = YouTube.until
 
@@ -320,7 +314,6 @@ while head := p.stdout.read(4):
             self.dock.button("maosAppPad", [0, button, on])
 
     def test_all_of_it(self):
-        self.assertFalse(self.dock.screen_writeText("rien", True))           # nobody asked
         self.assertEqual(self.dock.screen_openProgram("internet"), "ok")
         it = self.dock.game
         self.until(it.playing)
@@ -332,25 +325,25 @@ while head := p.stdout.read(4):
         self.press("south")
         self.press("down")
         self.assertEqual([d for d in self.did if d[0] in ("button", "key")],
-                         [("key", "left", False), ("button", True), ("button", False), ("key", "down", True), ("key", "down", False)])
-        # A text: the page put away, maOS's keyboard, then the page and its text.
+                         [("button", True), ("button", False), ("key", "down", True), ("key", "down", False)])
+        # A text: the keyboard is over the page, and the controller is its own, as in the menus.
+        for button, way, closes, after in (("west", "left", "menu", [("press", "enter")]), ("north", "erase", "back", [])):
+            self.dock.button("maosAppPad", [0, "down", True])
+            self.press(button)
+            self.until(lambda: it.typing)
+            self.until(lambda: [d for d in self.did if d[0] == "key"][-1] == ("key", "down", False))       # nothing stays pressed in the page
+            self.assertFalse(self.dock.in_game())
+            self.dock.button("maosPad", [way])
+            self.did.clear()
+            self.dock.button("maosPad", [closes])
+            self.until(lambda: self.dock.in_game())
+            self.dock.button("maosPad", ["ok"])                              # a menu's word: nothing in the page
+            self.until(lambda wanted=after: self.did == wanted)
+        self.assertEqual(self.asked(), [{"edit": True}, {"word": "left"}, {"word": "menu"},
+                                        {"address": True}, {"word": "erase"}, {"word": "back"}])
+        self.assertNotIn("maosPad", self.to_page)
         self.press("west")
-        self.until(lambda: it.state == "writing" and ("hidden",) in self.did)
-        self.assertEqual([self.said[-1][k] for k in ("value", "label", "password")], ["avant", "Nom", False])
-        self.assertEqual(it.frame, b"BM")
-        self.assertFalse(self.dock.in_game())                                # the controller writes
-        self.assertTrue(self.dock.screen_writeText("après l'été", True))
-        self.assertIn(("shown",), self.did)
-        self.press("north")                                                  # too soon: what closed the keyboard
-        self.until(lambda: ("press", "enter") in self.did)
-        self.assertEqual(self.asked(), [{"edit": True}, {"write": {"text": "après l'été", "more": False, "enter": True}}])
-        # An address, left by back: nothing opens; then by OK.
-        for ok in (False, True):
-            self.until(lambda: time.monotonic() - it.back > .4)
-            self.press("north")
-            self.until(lambda: it.state == "writing")
-            self.assertTrue(self.dock.screen_writeText("maos.space", ok))
-        self.until(lambda: self.asked()[2:] == [{"address": True}, {"address": True}, {"open": "maos.space"}])
+        self.until(lambda: it.typing)
         self.dock.button("maosPad", ["home"])
         self.until(lambda: it.done)
         self.assertEqual(self.asked()[-1], {"close": True})
@@ -358,7 +351,11 @@ while head := p.stdout.read(4):
         prefs = (internet.USER / "profile/user.js").read_text()
         self.assertIn('user_pref("browser.startup.page", 3);', prefs)
         with zipfile.ZipFile(internet.USER / "profile/extensions" / f"{internet.OURS}.xpi") as z:
-            self.assertEqual(sorted(z.namelist()), ["internet-main.js", "internet-page.js", "manifest.json"])
+            self.assertEqual(sorted(z.namelist()), ["internet-keys.js", "internet-main.js", "internet-page.js", "internet.css", "internet.html",
+                                                    "keyboard.js", "manifest.json"])
+            css = z.read("internet.css").decode()
+        self.assertNotIn(":root {", css)
+        self.assertEqual([w for w in ("--accent:", "--fs-m:", "--px: calc", ".key.at") if w not in css], [])
 
     def test_only_the_pinned_blocker(self):
         f = internet.USER / "profile/extensions" / f"{internet.BLOCKER}.xpi"
