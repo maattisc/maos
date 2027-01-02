@@ -59,7 +59,7 @@ MANIFEST = {
     "manifest_version": 2, "name": "maOS", "version": "1.0",
     "browser_specific_settings": {"gecko": {"id": OURS}},
     "permissions": ["<all_urls>", "tabs", "webNavigation", "nativeMessaging", "downloads"],
-    "background": {"scripts": ["internet-main.js"]},
+    "background": {"scripts": ["internet-words.js", "internet-main.js"]},
     "content_scripts": [{"matches": ["<all_urls>"], "js": js, "all_frames": frames, "match_about_blank": True, "run_at": "document_start"}
                         for js, frames in ((["internet-page.js"], True), (["keyboard.js", "internet-keys.js"], False))]
     + [{"matches": ["*://www.google.com/*", "*://www.google.fr/*"], "js": ["internet-google.js"], "run_at": "document_start"}],
@@ -109,7 +109,7 @@ def settings(line, ui):
         z.writestr("manifest.json", json.dumps(MANIFEST))
         z.writestr("internet.css", dress(ui))
         z.writestr("internet.html", BLANK)
-        for f in (*(HERE / f"internet-{n}.js" for n in ("main", "page", "keys", "google")), ui / "js/keyboard.js"):
+        for f in (*(HERE / f"internet-{n}.js" for n in ("words", "main", "page", "keys", "google")), ui / "js/keyboard.js"):
             z.write(f, f.name)
     os.replace(USER / "ours.new", profile / "extensions" / f"{OURS}.xpi")
     fonts = USER / ".local/share/fonts"                              # maOS's, for the keyboard

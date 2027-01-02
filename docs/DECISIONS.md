@@ -4,6 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — A low keyboard that offers words
+
+**Decided** (UI 0.9.135, Dock 0.7.24): three rows of letters. The digits, the signs and the accents come in their
+place with R1; erasing, the space, the capital and OK are buttons of the controller, said on the sides. What is
+written is said in the keyboard only when its field is not seen above it. In Internet, three words are offered
+for the one being written, each taken with one button (L2, R3, R2): 15,000 French words, kept in the console.
+**Why:** the owner found that it took the whole screen: 57 % of its height; now 24 %, 31 % with the words.
+Steps and presses for a letter, over the 20,000 most used French words: AZERTY in three rows 3.99; with the digits
+beside the letters 4.56 to 4.69, above them 4.32; in two rows 4.51; alphabetical 4.22; with three words offered 2.08
+(2.57 for what one searches, 3.59 without).
+**Not done:** words learnt from what is written: everyone in the house shares Internet.
+
 ## 2027-01-02 — Google without its AI Mode
 
 **Decided** (Dock 0.7.23): in Internet, our extension hides Google's AI Mode: its button, tab, history, and the

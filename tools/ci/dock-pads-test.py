@@ -144,6 +144,24 @@ class Order(unittest.TestCase):
         key(options, 1)
         self.assertEqual(said[-1], [0, "start", True])
 
+    def test_the_words_offered(self):
+        """A trigger that is no button (Xbox), while writing only, and not the one held since the game."""
+        said = []
+        self.dock.button, self.dock.in_game = lambda name, args: said.append(args), lambda: False
+        p = self.pads.pads["/dev/input/event90"]
+        p.ranges, p.triggers = {2: (0, 255), 5: (0, 255)}, (2, 5)
+
+        def pull(code, value):
+            self.pads.said(p, p.take(pads.EVENT.pack(0, 0, pads.EV_ABS, code, value)))
+        pull(2, 255)
+        self.dock.game = types.SimpleNamespace(done=False, typing=True)
+        pull(2, 250)
+        self.assertEqual(said, [])
+        for v in (0, 255, 250):
+            pull(2, v)
+        pull(5, 255)
+        self.assertEqual(said, [["word1"], ["word3"]])
+
 
 class Pairing(unittest.TestCase):
     def setUp(self):

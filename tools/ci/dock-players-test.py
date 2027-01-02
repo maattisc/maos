@@ -351,7 +351,7 @@ while head := p.stdout.read(4):
         prefs = (internet.USER / "profile/user.js").read_text()
         self.assertIn('user_pref("browser.startup.page", 3);', prefs)
         with zipfile.ZipFile(internet.USER / "profile/extensions" / f"{internet.OURS}.xpi") as z:
-            self.assertEqual(sorted(z.namelist()), ["internet-google.js", "internet-keys.js", "internet-main.js", "internet-page.js", "internet.css", "internet.html",
+            self.assertEqual(sorted(z.namelist()), ["internet-google.js", "internet-keys.js", "internet-main.js", "internet-page.js", "internet-words.js", "internet.css", "internet.html",
                                                     "keyboard.js", "manifest.json"])
             css = z.read("internet.css").decode()
         self.assertNotIn(":root {", css)

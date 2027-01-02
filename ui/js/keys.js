@@ -26,8 +26,11 @@
     field = input;
     var label = document.querySelector('label[for="' + field.id + '"]');
     var as = field.getAttribute('autocapitalize'), code = field.type === 'password' || as === 'none';
+    // The field stays in sight above the keyboard; else what is written is said in it, and a password's last letter.
+    if (field.getBoundingClientRect().bottom > innerHeight * 0.7) field.scrollIntoView({ block: 'center', behavior: 'instant' });
+    var unseen = field.type === 'password' || field.getBoundingClientRect().bottom > innerHeight * 0.74;
     board = window.maosKeyboard(box, {
-      label: label ? label.textContent : '',
+      label: unseen ? (label ? label.textContent : '') : undefined,
       signs: code,
       capitals: as === 'characters',
       upper: !code && !field.value,    // a name starts with a capital

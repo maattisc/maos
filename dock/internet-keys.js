@@ -30,14 +30,15 @@
     board = window.maosKeyboard(box, {
       label: o.label, signs: o.signs,
       put: (c) => say({ put: c }), erase: () => say({ put: null }), done: (ok) => say({ done: ok }),
+      take: o.words && ((w) => say({ take: w })),
     });
-    board.show(o.shown || '');
+    board.show(o.shown || '', o.offers);
   };
   browser.runtime.onMessage.addListener((m) => {
     if (m.open) { open(m.open); return Promise.resolve(true); }
     if (!board) return;
     if (m.word) board.word(m.word);
-    if ('show' in m) board.show(m.show);
+    if ('show' in m) board.show(m.show, m.offers);
     if (m.shut) close();
   });
 })();

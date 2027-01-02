@@ -222,7 +222,11 @@ closes it; what is written stays. It is drawn and driven in one place,
 |---|---|
 | Square (X), held too | Erases |
 | Triangle (Y) | A space |
-| L1, R1 | Capital, signs |
+| L1 | Capital |
+| R1 | The next keys: letters, digits and signs, accents and rare signs |
 | Options (Start) | OK |
+| L2, R3, R2 | In Internet: the word offered there |
 
+These are said on the sides, in place of keys: three rows are enough, and the page stays in sight. What is written
+is said in the keyboard only when its field is not seen, and for a password.
 Its ring goes round the edges. An address or a password has `@ / - .` among its letters.
