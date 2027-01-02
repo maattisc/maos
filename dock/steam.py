@@ -24,6 +24,8 @@ FILES = USER / ".steam/debian-installation"
 CLOSE_S = 9                                                      # the time it has to end by itself
 SEND_S = 30                                                      # after a game: its saves go to Steam's servers
 START_S = 180                                                    # a game without a window by then does not start
+# 60 images a second at most: a game without a limit of its own heats the Kubb until it slows down.
+CALM = {"DXVK_CONFIG": "dxgi.maxFrameRate=60;d3d9.maxFrameRate=60", "VKD3D_FRAME_RATE": "60"}
 GAP_S = 20                                                       # between the steps Steam takes before a game's window
 TOOLS = re.compile(r"Proton|Steam(works| Linux)")                # what Steam installs for the games
 
@@ -129,7 +131,7 @@ class Steam:
             # Debian's script asks with a window, which no controller answers, whether to install Steam: yes.
             (tmp / "zenity").write_text("#!/bin/sh\nexit 0\n")
             (tmp / "zenity").chmod(0o700)
-            self.env = dict(os.environ, HOME=str(USER), LANG="fr_FR.UTF-8", DISPLAY=os.environ.get("DISPLAY", ":0"),
+            self.env = dict(os.environ, **CALM, HOME=str(USER), LANG="fr_FR.UTF-8", DISPLAY=os.environ.get("DISPLAY", ":0"),
                             PATH=f"{tmp}:{os.environ.get('PATH', '/usr/bin:/bin')}")
             if self.stopping:
                 return self.tell("ended")
