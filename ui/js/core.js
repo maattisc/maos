@@ -40,6 +40,14 @@
   // On the Kubb, the storage is the shell's: read once, every change written to it.
   var onDock = M.place === 'dock';
   document.documentElement.classList.toggle('on-dock', onDock);
+  if (onDock) {                         // the mouse's arrow, put back by the display: hidden again (maos.css)
+    var hiddenAt = 0;
+    document.addEventListener('mousemove', function () {
+      if (Date.now() - hiddenAt < 200) return;
+      hiddenAt = Date.now();
+      document.documentElement.classList.toggle('no-mouse');
+    }, true);
+  }
   if (onDock) {
     // A console always has profiles: without them it did not answer, it is not
     // a new one. Asked again; never started with nothing, which would be

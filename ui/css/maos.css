@@ -37,8 +37,10 @@
   --h-btn-s: 8.4vh;                   /* a button inside a row or a card */
 }
 
-/* No mouse pointer in maOS on the TV: the PS4 controller's touchpad is a mouse for the display. */
+/* No mouse pointer in maOS on the TV: the PS4 controller's touchpad is a mouse for the display. Two ways of
+   showing none, one after the other (core.js): Chromium says it to the display only when it changes. */
 .on-dock, .on-dock * { cursor: none !important; }
+.on-dock.no-mouse, .on-dock.no-mouse * { cursor: url(data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7), none !important; }
 
 /* On the TV, 1080 px high and more: the same share of the screen as on the console. */
 :root[data-place="dock"] { --px: calc(100vh / 393); }

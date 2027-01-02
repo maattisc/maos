@@ -178,7 +178,7 @@ class Internet:
             listen = socket.socket(socket.AF_UNIX)
             listen.bind(str(self.tmp / "line"))
             listen.listen(1)
-            self.mouse = pointer.Pointer()
+            self.mouse = pointer.kept()
             if self.stopping:
                 return self.tell("ended")
             # Without the session's bus it would not leave the service's group: it ends with maOS's shell.
@@ -207,10 +207,9 @@ class Internet:
             self.done = True
             if self.mouse:
                 try:
-                    self.mouse.place(1, 1)
+                    self.release()            # it stays plugged in (pointer.kept)
                 except OSError:
                     pass
-                self.mouse.close()
             shutil.rmtree(self.tmp, ignore_errors=True)
 
     # ------------------------------------------------------ The extension ----

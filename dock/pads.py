@@ -335,6 +335,7 @@ class Pads:
             self.settle()
             print("controller: one more", flush=True)
             self.tell("connected", name)
+            self.dock.mouse_aside()                  # its touchpad is a mouse for the display
 
     def lend(self, on):
         """To a game that reads the controllers itself (soh.py); still read here, for Home."""

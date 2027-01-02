@@ -352,7 +352,7 @@ while head := p.stdout.read(4):
             def __getattr__(self, what):
                 return lambda *a: did.append((what, *a))
 
-        for where, name, other in ((internet, "FIREFOX", fox), (internet.pointer, "Pointer", Mouse)):
+        for where, name, other in ((internet, "FIREFOX", fox), (internet.pointer, "Pointer", Mouse), (internet.pointer, "_kept", None)):
             self.addCleanup(setattr, where, name, getattr(where, name))
             setattr(where, name, other)
         self.dock, self.said = shell.Dock(), []
@@ -478,6 +478,28 @@ class Pointer(unittest.TestCase):
                          [(5, 0), (6, 0), (keys, 0), (mouse, 0), (mouse, 4), (mouse, 2), (mouse, 4), (keys, 1), (keys, 1)])
         self.assertEqual(struct.unpack("<Iii", said[-6][2])[1:], (384, -512))
         self.assertEqual(struct.unpack("<III", said[-1][2])[1:], (28, 0))
+
+    def test_aside(self):
+        did = []
+
+        class Mouse:
+            def __getattr__(self, what):
+                return lambda *a: did.append((what, *a))
+        for name in ("Pointer", "_kept"):
+            self.addCleanup(setattr, pointer, name, getattr(pointer, name))
+        pointer.Pointer, pointer._kept = Mouse, None
+        dock = shell.Dock()
+        dock.program(type("Program", (), {"run": lambda self: did.append("run")})())
+        away = [("place", .98, .98), ("place", .999, .999)]
+        self.assertEqual(did, [away[0], ("press", "none"), "run", *away])    # never unplugged
+        first = pointer._kept
+
+        def gone(*_):
+            raise OSError("the display is gone")
+        first.place = gone
+        self.assertIsNot(pointer.kept(), first)                              # the display started again: a new one
+        pointer.Pointer, pointer._kept = gone, None
+        pointer.aside()                                                      # without a display: nothing
 
     def test_without_what_it_needs(self):
         with self.assertRaises(OSError):

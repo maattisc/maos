@@ -37,6 +37,7 @@ import dolphin
 import internet
 import local
 import pads
+import pointer
 import power
 import saves
 import soh
@@ -46,7 +47,7 @@ import steam
 import youtube
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.26"          # this shell, shown next to the interface's version
+VERSION = "0.7.27"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
@@ -261,8 +262,17 @@ class Dock:
         with self.lock:
             if not self.game or self.game.done:
                 self.game = PROGRAMS[name](self)
-                threading.Thread(target=self.game.run, daemon=True).start()
+                threading.Thread(target=self.program, args=(self.game,), daemon=True).start()
         return "ok"
+
+    def program(self, program):
+        pointer.here()
+        program.run()
+        pointer.aside()
+
+    def mouse_aside(self):
+        if not self.game or self.game.done:
+            threading.Timer(1, pointer.aside).start()
 
     def play(self, game):
         """The game, from its save made the newest to its last one sent."""
@@ -276,6 +286,7 @@ class Dock:
         finally:
             speed.game(False)
             self.local.after_game()
+            pointer.aside()
 
     def screen_powerOptions(self):
         return json.dumps(self.power.options())
@@ -620,6 +631,7 @@ def handler(dock, port):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             dock.pages.append(q)
+            dock.mouse_aside()                   # once it is drawn
             if not self.path.endswith("?run=" + dock.run):   # it was open before this start: every call of its would be refused
                 q.put({"name": "__reload", "args": []})
             game = dock.game
