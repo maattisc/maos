@@ -121,6 +121,30 @@ own page for televisions, its ads left out, driven by the controller.
 
 On the Kubb: 1080p at 60, 1 picture lost in 14 s.
 
+## Internet
+
+Its tile opens Firefox (`dock/internet.py`; Debian's, updated with the system), full screen, with
+[uBlock Origin](https://github.com/gorhill/uBlock): its usual lists, and those for French ads and cookie notices.
+
+| The controller | |
+|---|---|
+| Left stick, Cross | The mouse, its click (held: drag) |
+| Right stick, the cross | Scrolls, the arrow keys |
+| Triangle | An address, or words to search for |
+| Square | Writes again in the field chosen; a click on a field opens the keyboard by itself |
+| Circle | Out of a full screen, else the page before, else closes the tab |
+| L1, R1 | The other tabs |
+| L2, R2 | Smaller, bigger |
+| Home | Closes it; the pages open are there the next time |
+
+- **How**: the mouse and a few keys are said to the display (cage) in Wayland's words (`dock/pointer.py`); a text
+  is written with maOS's keyboard, Firefox put away meanwhile. A small extension (`dock/internet-main.js`,
+  `internet-page.js`) says when a field is chosen and does the rest. It speaks to the shell over a socket of
+  its own: no site reaches maOS, and the blocker refuses sites the home network.
+- **Where**: all in `~/.local/share/maos-internet` (accounts, pages open), one for the whole home; erased, it starts anew.
+  The blocker is downloaded once (4.4 MB, one version, checked by its SHA-256), then Firefox keeps it up to date.
+- **Not there**: downloads (cancelled), the camera, the microphone, notifications, kept passwords.
+
 ## GameCube and Wii
 
 A GameCube or Wii game (`.rvz`, `.iso`) is played in Dolphin, by `dock/dolphin.py`. Only

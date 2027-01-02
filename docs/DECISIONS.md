@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — Internet on the Kubb, without ads, with the controller
+
+**Decided** (Dock 0.7.20, UI 0.9.133): an Internet tile on the Kubb: Debian's Firefox with uBlock Origin, a
+program over maOS's page. The left stick is the mouse; texts are written with maOS's own keyboard.
+One browser for the whole home, closed by Home, its pages kept.
+**Why:** the owner wants to browse from the sofa, without ads. Chrome now limits what its blockers may do;
+Firefox takes the whole uBlock Origin, and was on the Kubb already.
+**Not done:** the portable console: Firefox there would be another program, and it has a touch screen.
+
 ## 2027-01-02 — maOS's own icons, one family; four covers in a row
 
 **Decided** (UI 0.9.131): the same drawings, one size to the eye, centred: three equal books, a taller

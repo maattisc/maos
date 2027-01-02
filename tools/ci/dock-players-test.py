@@ -13,12 +13,16 @@ import os
 import pathlib
 import queue
 import shutil
+import socket
+import struct
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 import types
 import unittest
+import zipfile
 
 HOME = tempfile.mkdtemp(prefix="maos-players-")
 os.environ["HOME"] = HOME
@@ -28,6 +32,8 @@ sys.path.insert(0, str(ROOT / "dock"))
 import dolphin  # noqa: E402
 import pads  # noqa: E402
 import speed  # noqa: E402
+import internet  # noqa: E402
+import pointer  # noqa: E402
 import youtube  # noqa: E402
 
 
@@ -252,6 +258,167 @@ class YouTube(unittest.TestCase):
         self.assertEqual((place / "vacuumtube").read_bytes(), b"prog")
         self.assertTrue(os.access(place / "vacuumtube", os.X_OK))
         self.assertEqual([p.name for p in youtube.CACHE.iterdir()], [place.name])
+
+
+class Internet(unittest.TestCase):
+    """dock/internet.py, with a made-up Firefox: it finds our extension's way here as the real one does."""
+    FIREFOX = """#!%s
+import json, os, pathlib, struct, subprocess, sys
+home = pathlib.Path(os.environ["HOME"])
+at = json.loads((home / ".mozilla/native-messaging-hosts/maos.json").read_text())
+p = subprocess.Popen([at["path"], "maos.json", "internet@maos.invalid"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+def say(m):
+    d = json.dumps(m).encode(); p.stdin.write(struct.pack("=I", len(d)) + d); p.stdin.flush()
+while head := p.stdout.read(4):
+    m = json.loads(p.stdout.read(struct.unpack("=I", head)[0]))
+    with open(home / "asked", "a") as f: print(json.dumps(m), file=f)
+    if "edit" in m: say({"field": {"value": "avant", "label": "Nom", "password": False, "enter": True, "more": False}})
+    if "address" in m: say({"field": {"address": True, "label": "Adresse"}})
+    if "write" in m: say({"enter": m["write"]["enter"]})
+    if "close" in m: sys.exit(0)
+""" % sys.executable
+
+    def setUp(self):
+        shutil.rmtree(internet.USER, ignore_errors=True)
+        (internet.USER / "profile/extensions").mkdir(parents=True)
+        (internet.USER / "profile/extensions" / f"{internet.BLOCKER}.xpi").write_bytes(b"there already")
+        fox = pathlib.Path(HOME) / "firefox"
+        fox.write_text(self.FIREFOX)
+        fox.chmod(0o755)
+        self.did = did = []
+
+        class Mouse:
+            def __getattr__(self, what):
+                return lambda *a: did.append((what, *a))
+
+        class Windows:
+            def __init__(self, *_):
+                pass
+
+            def picture(self):
+                return b"BM"
+
+            def hide(self):
+                did.append(("hidden",))
+
+            def show(self):
+                did.append(("shown",))
+        for where, name, other in ((internet, "FIREFOX", fox), (internet.pointer, "Pointer", Mouse), (internet.xwindow, "Windows", Windows)):
+            self.addCleanup(setattr, where, name, getattr(where, name))
+            setattr(where, name, other)
+        self.dock, self.said = shell.Dock(), []
+        self.dock.to_pages = lambda name, args: self.said.append(json.loads(args[0])) if name == "maosDockGame" else None
+
+    until = YouTube.until
+
+    def asked(self):
+        f = internet.USER / "asked"
+        return [json.loads(x) for x in f.read_text().splitlines()] if f.is_file() else []
+
+    def press(self, button):
+        for on in (True, False):
+            self.dock.button("maosAppPad", [0, button, on])
+
+    def test_all_of_it(self):
+        self.assertFalse(self.dock.screen_writeText("rien", True))           # nobody asked
+        self.assertEqual(self.dock.screen_openProgram("internet"), "ok")
+        it = self.dock.game
+        self.until(it.playing)
+        self.dock.button("maosAppAxes", [0, 100, 0, 0, 50, 0, 0])
+        self.until(lambda: {"move", "scroll"} <= {d[0] for d in self.did})
+        self.press("left")                                                   # the stick said as the cross
+        self.assertNotIn(("key", "left", True), self.did)
+        self.dock.button("maosAppAxes", [0, 0, 0, 0, 0, 0, 0])
+        self.press("south")
+        self.press("down")
+        self.assertEqual([d for d in self.did if d[0] in ("button", "key")],
+                         [("key", "left", False), ("button", True), ("button", False), ("key", "down", True), ("key", "down", False)])
+        # A text: the page put away, maOS's keyboard, then the page and its text.
+        self.press("west")
+        self.until(lambda: it.state == "writing" and ("hidden",) in self.did)
+        self.assertEqual([self.said[-1][k] for k in ("value", "label", "password")], ["avant", "Nom", False])
+        self.assertEqual(it.frame, b"BM")
+        self.assertFalse(self.dock.in_game())                                # the controller writes
+        self.assertTrue(self.dock.screen_writeText("après l'été", True))
+        self.assertIn(("shown",), self.did)
+        self.press("north")                                                  # too soon: what closed the keyboard
+        self.until(lambda: ("press", "enter") in self.did)
+        self.assertEqual(self.asked(), [{"edit": True}, {"write": {"text": "après l'été", "more": False, "enter": True}}])
+        # An address, left by back: nothing opens; then by OK.
+        for ok in (False, True):
+            self.until(lambda: time.monotonic() - it.back > .4)
+            self.press("north")
+            self.until(lambda: it.state == "writing")
+            self.assertTrue(self.dock.screen_writeText("maos.space", ok))
+        self.until(lambda: self.asked()[2:] == [{"address": True}, {"address": True}, {"open": "maos.space"}])
+        self.dock.button("maosPad", ["home"])
+        self.until(lambda: it.done)
+        self.assertEqual(self.asked()[-1], {"close": True})
+        self.assertEqual(self.said[-1], {"state": "ended", "name": "Internet", "program": True})
+        prefs = (internet.USER / "profile/user.js").read_text()
+        self.assertIn('user_pref("browser.startup.page", 3);', prefs)
+        with zipfile.ZipFile(internet.USER / "profile/extensions" / f"{internet.OURS}.xpi") as z:
+            self.assertEqual(sorted(z.namelist()), ["internet-main.js", "internet-page.js", "manifest.json"])
+
+    def test_only_the_pinned_blocker(self):
+        f = internet.USER / "profile/extensions" / f"{internet.BLOCKER}.xpi"
+        f.unlink()
+        self.addCleanup(setattr, internet.server, "ask", internet.server.ask)
+        internet.server.ask = lambda url: io.BytesIO(b"another one")
+        self.dock.screen_openProgram("internet")
+        self.until(lambda: self.dock.game.done)
+        self.assertEqual(self.said[-1]["error"], "Internet ne peut pas démarrer")
+        self.assertFalse(f.exists())
+        self.assertEqual(sorted(p.suffix for p in internet.USER.iterdir() if p.is_file()), [".sh"])
+
+
+class Pointer(unittest.TestCase):
+    """dock/pointer.py's words, heard by a made-up display."""
+
+    def test_it(self):
+        here = pathlib.Path(HOME) / "display"
+        listen = socket.socket(socket.AF_UNIX)
+        listen.bind(str(here))
+        listen.listen(1)
+        self.addCleanup(listen.close)
+        offered = [b"wl_shm", b"wl_seat", b"zwp_virtual_keyboard_manager_v1", b"zwlr_virtual_pointer_manager_v1"]
+        heard = bytearray()
+
+        def display():
+            c, _ = listen.accept()
+            while len(heard) < 24:
+                heard.extend(c.recv(4096))
+            out = b""
+            for n, name in enumerate(offered, 1):
+                body = struct.pack("<I", n) + pointer.text(name) + struct.pack("<I", 1)
+                out += struct.pack("<IHH", 2, 0, 8 + len(body)) + body
+            c.sendall(out + struct.pack("<IHHI", 3, 0, 12, 0))
+            while got := c.recv(4096):
+                heard.extend(got)
+        t = threading.Thread(target=display)
+        t.start()
+        self.addCleanup(setattr, pointer, "keymap", pointer.keymap)
+        pointer.keymap = lambda: b"keys\0"
+        p = pointer.Pointer(str(here))                                       # a whole path stays one
+        p.move(1.5, -2)
+        p.button(True)
+        p.press("enter")
+        p.close()
+        t.join(5)
+        said, b = [], bytes(heard)
+        while b:
+            who, what, size = struct.unpack_from("<IHH", b)
+            said.append((who, what, b[8:size]))
+            b = b[size:]
+        mouse, keys = p.mouse, p.keys
+        self.assertEqual([m[:2] for m in said[-9:]],
+                         [(5, 0), (6, 0), (keys, 0), (mouse, 0), (mouse, 4), (mouse, 2), (mouse, 4), (keys, 1), (keys, 1)])
+        self.assertEqual(struct.unpack("<Iii", said[-6][2])[1:], (384, -512))
+        self.assertEqual(struct.unpack("<III", said[-1][2])[1:], (28, 0))
+
+    def test_without_what_it_needs(self):
+        with self.assertRaises(OSError):
+            pointer.Pointer(str(pathlib.Path(HOME) / "nobody"))
 
 
 class WiiRemote(unittest.TestCase):

@@ -34,6 +34,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import bluetooth                          # these, beside this file
 import dolphin
+import internet
 import local
 import pads
 import power
@@ -44,7 +45,7 @@ import updates
 import youtube
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.19"          # this shell, shown next to the interface's version
+VERSION = "0.7.20"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
@@ -52,7 +53,7 @@ SAFE = re.compile(r"^[A-Za-z0-9_.()\[\] -]+$")   # as Games.safeName (Android)
 BUTTON = re.compile(r"^[a-z0-9]{1,8}$")
 BRIDGE = json.loads((HERE / "bridge.json").read_text(encoding="utf-8"))
 
-PROGRAMS = {"youtube": youtube.YouTube}            # what the page may open besides the games
+PROGRAMS = {"youtube": youtube.YouTube, "internet": internet.Internet}            # what the page may open besides the games
 
 # The portable console's own methods: what this one says, having none of it.
 HAND = {
@@ -258,6 +259,11 @@ class Dock:
                 self.game = PROGRAMS[name](self)
                 threading.Thread(target=self.game.run, daemon=True).start()
         return "ok"
+
+    def screen_writeText(self, text, ok):
+        """What maOS's keyboard wrote for the program that asked ("writing")."""
+        written = getattr(self.game, "written", None)
+        return bool(written and isinstance(text, str) and written(text, ok is True))
 
     def play(self, game):
         """The game, from its save made the newest to its last one sent."""

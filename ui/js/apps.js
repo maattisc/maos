@@ -1,4 +1,4 @@
-// apps.js: maOS's own apps (YouTube, Bibliothèque, Manettes, Manette), the same on
+// apps.js: maOS's own apps (YouTube, Internet, Bibliothèque, Manettes, Manette), the same on
 // every console.
 //
 // The games and the other apps belong to each console and are not written
@@ -16,6 +16,7 @@
 //   open         'library' -> opens the Bibliothèque page
 //                'controllers' -> opens the Manettes page (on the Kubb only)
 //                'program' -> a program of the Kubb's shell, by its id (on the Kubb only)
+//   needs        what that shell must know for it
 //                'remote' -> this console becomes a controller (on the portable one only)
 //   library      true -> on the console already, in the Bibliothèque as any app; taken off the home there
 //   system       true -> always installed, cannot be uninstalled, not listed
@@ -33,6 +34,19 @@ window.MAOS_APPS = [
     colors: ['#ffffff', '#ffffff'],
     icon: `<svg viewBox="0 0 24 24">
       <path fill="#ff0033" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+    </svg>`,
+  },
+  {
+    id: 'internet',
+    name: 'Internet',
+    category: 'Application',
+    library: true,
+    open: 'program',                   // Firefox without ads (dock/internet.py)
+    needs: 'writeText',                // shell 0.7.20+
+    colors: ['#8f8bff', '#5b54e6'],
+    icon: `<svg viewBox="1 1 46 46" fill="none">
+      <circle cx="24" cy="24" r="19.5" fill="white"/>
+      <path d="M5 17.2h38M5 30.8h38M24 4.5c-11 11.5 -11 27.5 0 39M24 4.5c11 11.5 11 27.5 0 39" stroke="#5b54e6" stroke-width="3"/>
     </svg>`,
   },
   {

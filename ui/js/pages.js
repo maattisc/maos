@@ -100,8 +100,8 @@
   // knows what is over what.
 
   var ORDER = [
-    'game',                            // a game on the TV, and its pause menu
     'keys',                            // the keyboard
+    'game',                            // a game on the TV, and its pause menu
     'code',                            // the admin's code, over the lock
     'sleep',                           // black, or the lock
     'remote',                          // the portable console as a controller
