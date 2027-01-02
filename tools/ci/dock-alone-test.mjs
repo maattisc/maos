@@ -210,28 +210,31 @@ try {
     return [without, window.opened.join(), text, document.getElementById('dockgame').hidden].join();
   });
   check(youtube === '0,youtube,Ouverture…,true', 'YouTube on the home, opened by its tile (' + youtube + ')');
-  // Internet asks for a text: maOS's keyboard over the page; what is written goes back, with OK or not.
+  // The keyboard, with the controller: its own ring, its shortcuts, round the edges.
   const wrote = await page.evaluate(() => {
     const out = [];
-    const was = window.MaOS.writeText;
-    window.MaOS.writeText = (key, text, ok) => { out.push(text + ' ' + ok); return true; };
-    const ask = (more) => window.maosDockGame(JSON.stringify({ state: 'writing', name: 'Internet', program: true, value: '', label: 'Nom', ...more }));
+    const field = document.body.appendChild(Object.assign(document.createElement('input'), { id: 'essai' }));
     const keys = document.getElementById('keys');
-    ask({});
-    out.push(document.getElementById('keys-label').textContent + ' ' + keys.hidden);
-    for (const k of ['1-0', '1-1', 'done']) keys.querySelector(`[data-key="${k}"]`).click();
-    out.push(keys.hidden);
-    window.maosDockGame(JSON.stringify({ state: 'playing', name: 'Internet', program: true }));
-    ask({ value: 'secret', password: true });
-    out.push(document.getElementById('keys-value').textContent);
-    window.maosPad('back');
-    ask({ value: 'x' });
-    window.maosDockGame(JSON.stringify({ state: 'ended', name: 'Internet', program: true }));
-    out.push(keys.hidden, document.getElementById('dockgame').hidden);
-    window.MaOS.writeText = was;
+    const words = (...w) => w.forEach((x) => window.maosPad(x));
+    const at = () => keys.querySelector('.at').dataset.key;
+    window.maos.openKeys(field);
+    words('ok', 'right', 'ok', 'space', 'up', 'ok', 'next', 'ok', 'next', 'erase');
+    out.push(field.value, at());
+    words('up');
+    out.push(at());
+    words('left', 'prev', 'down', 'down');
+    out.push(at());
+    words('ok', 'menu');
+    out.push(field.value, keys.hidden);
+    field.type = 'password';
+    window.maos.openKeys(field);
+    out.push(keys.querySelector('b').textContent);
+    words('back');
+    out.push(keys.hidden, !!document.querySelector('.key'));
+    field.remove();
     return out.join();
   });
-  check(wrote === 'Nom false,az true,true,•••••t,secret false,x false,true,true', 'a text asked by Internet, on the keyboard (' + wrote + ')');
+  check(wrote === 'Az 2,0-1,upper,1-9,Az 2P,true,••••P,true,false', 'writing with the controller (' + wrote + ')');
   // Its network, asked each time: it says nothing when it comes back.
   check(await page.evaluate(() => {
     const was = window.MaOS.getWifiStatus;

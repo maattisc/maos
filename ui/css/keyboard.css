@@ -1,0 +1,43 @@
+/* keyboard.css: the keyboard for a controller (js/keyboard.js), over the bottom,
+   the page still seen above. In the pages of the Kubb's browser too, which have
+   nothing else of maOS's (dock/internet.py): nothing here counts on another file but the :root ones. */
+.keys {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 47;                         /* above every page, under the notices */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 1.6vh var(--s4) var(--s2);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+}
+.keys[hidden] { display: none; }
+.keys-text { display: flex; align-items: baseline; width: 112vh; height: 6.4vh; white-space: pre; overflow: hidden; }
+.keys-text span { margin-right: var(--s2); color: var(--text-3); font-size: var(--fs-s); }
+.keys-text b { padding-right: 0.3vh; border-right: 0.3vh solid var(--accent); font-size: var(--fs-l); font-weight: 500; line-height: 1.15; }
+.keys-row { display: flex; width: 112vh; margin-top: 1.1vh; }
+.key {
+  flex: 1 1 0;
+  box-sizing: border-box;
+  height: 6.6vh;
+  margin: 0 1.1vh 0 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 1.6vh;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-m);
+  font-weight: 500;
+  cursor: pointer;
+}
+.key:last-child { margin-right: 0; }
+.key.word { flex-grow: 1.6; font-size: var(--fs-s); }
+.key.space { flex-grow: 3; }
+.key.on { background: var(--surface-2); border-color: var(--accent); }
+.key.done { border-color: transparent; background: var(--accent); color: #fff; }
+.key.at { outline: calc(3 * var(--px)) solid var(--accent); outline-offset: calc(1 * var(--px)); }

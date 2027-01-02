@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — One keyboard, for maOS and for Internet's pages
+
+**Decided** (Dock 0.7.21, UI 0.9.134, shell 0.4.103): `ui/js/keyboard.js` draws and drives the keyboard. maOS
+uses it for its fields; the browser's extension draws the same one over the page. Square erases,
+held too, Triangle is a space, L1 and R1 the capital and the signs, Options is OK; the ring goes round.
+**Why:** the owner found it tiresome. And for Internet, Firefox was put away to show maOS's page behind:
+on the TV the display stopped once in doing so, and maOS with it.
+**Also:** a button that closes a menu is no longer given to the game behind it while it stays down.
+
 ## 2027-01-02 — Internet on the Kubb, without ads, with the controller
 
 **Decided** (Dock 0.7.20, UI 0.9.133): an Internet tile on the Kubb: Debian's Firefox with uBlock Origin, a

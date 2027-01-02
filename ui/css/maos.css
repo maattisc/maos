@@ -5,6 +5,7 @@
 /* Colours, Inter (SIL Open Font License, see fonts/LICENSE-Inter.txt) and motion:
    brand.css. */
 @import url("brand.css");
+@import url("keyboard.css");
 
 :root {
   --tile-shadow: 0 14px 28px -14px rgba(29, 32, 40, 0.30), 0 2px 5px rgba(29, 32, 40, 0.05);
@@ -536,7 +537,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .dockgame-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .dockgame-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); }        /* 0x99000000 */
-.dockgame.writing .dockgame-dim, .dockgame.writing .dockgame-card { display: none; }
 .dockgame-card {
   position: relative;
   display: flex;
@@ -1180,38 +1180,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 #controllers .row-btn + .row-value { margin-left: var(--s3); }
 #controllers .row > :first-child { margin-right: auto; }   /* its state and buttons together, on the right */
 
-/* Writing with a controller (keys.js): over the bottom, the page still seen above. */
-.keys {
-  position: fixed;
-  left: 0; right: 0; bottom: 0;
-  z-index: 61;                         /* above every page, and a program on the TV */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--s2) var(--s4) var(--s3);
-  border-top: 1px solid var(--line);
-  background: var(--bg);
-}
-.keys-text { display: flex; align-items: baseline; width: 112vh; height: 7vh; margin-bottom: 1vh; white-space: nowrap; overflow: hidden; }
-.keys-text span { margin-right: var(--s2); color: var(--text-3); font-size: var(--fs-s); }
-.keys-text b { font-size: var(--fs-l); font-weight: 500; }
-.keys-row { display: flex; width: 112vh; margin-top: 1.4vh; }
-.key {
-  flex: 1 1 0;
-  height: 7.8vh;
-  margin-right: 1.4vh;
-  border: 1px solid var(--line-strong);
-  border-radius: 1.8vh;
-  background: var(--surface);
-  font-size: var(--fs-m);
-  font-weight: 500;
-}
-.key:last-child { margin-right: 0; }
-.key.word { flex-grow: 1.6; font-size: var(--fs-s); }
-.key.space { flex-grow: 3; }
-.key.on { background: var(--surface-2); border-color: var(--accent); }
-.key.done { border-color: transparent; background: var(--accent); color: #fff; }
-.pad-mode .key.pad-focus { outline-offset: calc(1 * var(--px)); }
 .text-field::placeholder { color: var(--text-3); }
 .swatches { display: flex; margin-bottom: var(--s5); padding: var(--s2) 0 0 6px; }   /* padding: room for the ring */
 .swatch {

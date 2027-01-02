@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *  - in a game: the button at the same place as the console's (bottom = B,
  *    right = A, as on Nintendo pads), and a player number per controller;
  *  - in maOS's menus: a few words (up, down, left, right, ok, back, home,
- *    menu, prev, next), held directions repeating like a keyboard.
+ *    menu, prev, next, erase, space), held directions repeating like a keyboard.
  */
 final class Pads {
 
@@ -148,6 +148,8 @@ final class Pads {
             case KeyEvent.KEYCODE_BUTTON_START: return "menu";                                // Options, Start
             case KeyEvent.KEYCODE_BUTTON_L1: return "prev";
             case KeyEvent.KEYCODE_BUTTON_R1: return "next";
+            case KeyEvent.KEYCODE_BUTTON_X: return "erase";                                   // left: Square, X (the keyboard)
+            case KeyEvent.KEYCODE_BUTTON_Y: return "space";                                   // top: Triangle, Y
             default: return null;
         }
     }

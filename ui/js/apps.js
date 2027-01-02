@@ -16,7 +16,6 @@
 //   open         'library' -> opens the Bibliothèque page
 //                'controllers' -> opens the Manettes page (on the Kubb only)
 //                'program' -> a program of the Kubb's shell, by its id (on the Kubb only)
-//   needs        what that shell must know for it
 //                'remote' -> this console becomes a controller (on the portable one only)
 //   library      true -> on the console already, in the Bibliothèque as any app; taken off the home there
 //   system       true -> always installed, cannot be uninstalled, not listed
@@ -42,7 +41,6 @@ window.MAOS_APPS = [
     category: 'Application',
     library: true,
     open: 'program',                   // Firefox without ads (dock/internet.py)
-    needs: 'writeText',                // shell 0.7.20+
     colors: ['#8f8bff', '#5b54e6'],
     icon: `<svg viewBox="1 1 46 46" fill="none">
       <circle cx="24" cy="24" r="19.5" fill="white"/>
