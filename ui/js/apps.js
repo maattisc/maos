@@ -17,6 +17,7 @@
 //                'controllers' -> opens the Manettes page (on the Kubb only)
 //                'program' -> a program of the Kubb's shell, by its id (on the Kubb only)
 //                'remote' -> this console becomes a controller (on the portable one only)
+//   library      true -> on the console already, in the Bibliothèque as any app; taken off the home there
 //   system       true -> always installed, cannot be uninstalled, not listed
 //                in the Bibliothèque, shown after the other apps
 //
@@ -27,7 +28,7 @@ window.MAOS_APPS = [
     id: 'youtube',
     name: 'YouTube',
     category: 'Application',
-    system: true,
+    library: true,
     open: 'program',                   // a program of the Kubb, over this page (dock/youtube.py)
     colors: ['#ffffff', '#ffffff'],
     icon: `<svg viewBox="0 0 24 24">

@@ -108,7 +108,7 @@ On the TV: 60.0 pictures a second, 11 % of one core, no wait over 42 ms in 45 s.
 
 ## YouTube
 
-Its tile opens [VacuumTube](https://github.com/shy1132/VacuumTube) (`dock/youtube.py`): YouTube's
+Its tile (in the Bibliothèque too, where it can be taken off the home) opens [VacuumTube](https://github.com/shy1132/VacuumTube) (`dock/youtube.py`): YouTube's
 own page for televisions, its ads left out, driven by the controller.
 
 - **Where it comes from**: its release on GitHub, one version, checked by its SHA-256,
