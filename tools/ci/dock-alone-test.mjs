@@ -191,16 +191,24 @@ try {
   check(await until(async () => !(await lock()) && await page.isVisible('#sleep')) && await page.evaluate(() => window.asked.length === 0),
     'the lock left alone: black, and the Kubb does not sleep');
   // YouTube, a program of the shell's: opened by its id, closed without the games' words.
-  check(await page.evaluate(() => {
+  const youtube = await page.evaluate(() => {
     window.opened = [];
+    const was = window.MaOS.getWifiStatus;
+    let connected = false;                       // without a network it does not open
+    window.MaOS.getWifiStatus = () => JSON.stringify({ connected, ssid: 'Maison', level: 3 });
     window.MaOS.openProgram = (key, id) => { window.opened.push(id); return 'ok'; };
     const tile = window.maos.installedApps().find((a) => a.id === 'youtube');
     window.maos.openApp(tile, document.body);
+    const without = window.opened.length;
+    connected = true;
+    window.maos.openApp(tile, document.body);
+    window.MaOS.getWifiStatus = was;
     window.maosDockGame(JSON.stringify({ state: 'loading', name: 'YouTube', program: true }));
     const text = document.getElementById('dockgame-text').textContent;
     window.maosDockGame(JSON.stringify({ state: 'ended', name: 'YouTube', program: true }));
-    return window.opened.join() + text + document.getElementById('dockgame').hidden;
-  }) === 'youtubeOuverture…true', 'YouTube on the home, opened by its tile');
+    return [without, window.opened.join(), text, document.getElementById('dockgame').hidden].join();
+  });
+  check(youtube === '0,youtube,Ouverture…,true', 'YouTube on the home, opened by its tile (' + youtube + ')');
   // Its network, asked each time: it says nothing when it comes back.
   check(await page.evaluate(() => {
     const was = window.MaOS.getWifiStatus;
