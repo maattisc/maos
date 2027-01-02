@@ -17,6 +17,7 @@ while :; do
   timeout 5 python3 "$D/full-range.py" >"$D/full-range.log" 2>&1
   # -d: no window decorations; -s: the other consoles (Ctrl+Alt+F2) stay reachable.
   # If it crashes, the last time's trace and log stay in ~/dock/crash.
+  # shellcheck disable=SC3045  # dash has ulimit -S
   ( mkdir -p "$D/crash" && cd "$D/crash" && ulimit -Sc unlimited; exec cage -d -s -- sh "$D/kiosk.sh" ) >"$D/kiosk.log" 2>&1
   if [ $? -gt 128 ]; then
     ls -t "$D"/crash/core* 2>/dev/null | tail -n +2 | while read -r f; do rm -f "$f"; done
