@@ -4,6 +4,13 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — The Kubb no longer sleeps by itself
+
+**Decided** (UI 0.9.128): the lock screen left alone for 5 minutes goes black on the Kubb, and no
+longer puts it to sleep. Sleep comes from its button or from maOS's. The console keeps its 10 seconds.
+**Why:** the owner works on it with the TV off. Nobody unlocks it then, so it went to sleep 5 minutes
+after each start and each wake, over an update or a measure.
+
 ## 2027-01-02 — The processor held at 3.0 GHz during games
 
 **Decided** (Dock 0.7.18): for the time of a game the Kubb's processor still wakes up at once,

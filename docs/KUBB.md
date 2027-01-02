@@ -187,6 +187,8 @@ restart, makes the button sleep, and lets a controller wake the Kubb. Before it
 sleeps, the game goes behind its menu; before it goes off, the game ends; its
 save is on the disk and sent in both cases (`dock/power.py`, 20 s at most).
 
+It never sleeps by itself: a lock screen left alone for 5 minutes only goes black.
+
 By itself: a game that no longer answers ends 6 s after Home; a TV page that
 crashed comes back in about 90 s; maOS's shell that no longer answers starts
 again after 90 s. After a power cut, the PC starts by itself only if its BIOS
