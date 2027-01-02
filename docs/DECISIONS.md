@@ -4,6 +4,14 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — The processor held at 3.0 GHz during games
+
+**Decided** (Dock 0.7.18): for the time of a game the Kubb's processor still wakes up at once,
+but goes no faster than 3.0 GHz. `tools/dock/speed.sh` gives the right to (run again once, with sudo).
+**Why:** the owner saw small jerks in Double Dash. The processor ran at 4.4 GHz for half a core of
+work, reached 100 °C and held itself back. Held at 3.0, 53 °C and pictures as even.
+**Tried instead:** waking up slower: cooler too, but more pictures came late.
+
 ## 2027-01-02 — GameCube games at 60, wide where it suits them
 
 **Decided** (Dock 0.7.17): 60 pictures a second is the aim for every game; 120 is not

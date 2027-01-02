@@ -164,12 +164,13 @@ class Speed(unittest.TestCase):
         for d in (card, cpu):
             d.mkdir(parents=True)
         (card / "gt_RPn_freq_mhz").write_text("300\n")
-        now = lambda: ((card / "gt_min_freq_mhz").read_text(), (cpu / "energy_performance_preference").read_text())  # noqa: E731
+        (cpu / "cpuinfo_max_freq").write_text("4500000\n")
+        now = lambda: tuple(f.read_text() for f in (card / "gt_min_freq_mhz", cpu / "energy_performance_preference", cpu / "scaling_max_freq"))  # noqa: E731
         (cpu / "energy_performance_preference").write_text("")
         speed.game(True)
-        self.assertEqual(now(), ("700", "performance"))
+        self.assertEqual(now(), ("700", "performance", str(speed.PROCESSOR_MHZ * 1000)))
         speed.game(False)
-        self.assertEqual(now(), ("300", "balance_performance"))
+        self.assertEqual(now(), ("300", "balance_performance", "4500000"))
 
 
 class WiiRemote(unittest.TestCase):
