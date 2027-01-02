@@ -38,11 +38,12 @@ import local
 import pads
 import power
 import saves
+import soh
 import speed
 import updates
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.15"          # this shell, shown next to the interface's version
+VERSION = "0.7.16"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
@@ -108,10 +109,11 @@ class Dock:
 
     def start(self):
         speed.game(False)                        # a shell stopped mid-game left it so
-        try:
-            dolphin.recover(self.local)          # a game cut short
-        except (OSError, ValueError) as e:
-            print(f"game: dolphin: {e}", flush=True)
+        for kind in (dolphin.Dolphin, soh.Soh):
+            try:
+                dolphin.recover(self.local, kind)    # a game cut short
+            except (OSError, ValueError) as e:
+                print(f"game: {kind.core}: {e}", flush=True)
         self.local.start()
         self.updates.start()
         threading.Timer(20, self.updates.started).start()
@@ -238,6 +240,8 @@ class Dock:
             name = name or rom.rsplit(".", 1)[0]
             if core == "dolphin":                # a GameCube or Wii disc
                 self.game = dolphin.Dolphin(self, self.local, rom, profile, name)
+            elif soh.plays(self.local, rom):     # Ocarina of Time, at 60 pictures a second
+                self.game = soh.Soh(self, self.local, rom, profile, name)
             else:
                 self.game = Game(self, self.local, core, rom, profile, name)
         threading.Thread(target=self.play, args=(self.game,), daemon=True).start()

@@ -204,6 +204,7 @@ class Pads:
         self.wanted = self.remembered()    # the order chosen, even of those away
         self.lock = threading.RLock()
         self.gaming = False
+        self.lent = False                  # a game reads the controllers itself (soh.py)
         self.said_seats = None             # as last written in the journal
 
     def start(self):
@@ -323,7 +324,8 @@ class Pads:
             except OSError:
                 continue                                 # not ours to read (yet)
             try:
-                fcntl.ioctl(fd, GRAB, 1)                 # for maOS alone: no app sees it twice
+                if not self.lent:
+                    fcntl.ioctl(fd, GRAB, 1)             # for maOS alone: no app sees it twice
             except OSError:
                 os.close(fd)
                 continue
@@ -331,6 +333,15 @@ class Pads:
             self.settle()
             print("controller: one more", flush=True)
             self.tell("connected", name)
+
+    def lend(self, on):
+        """To a game that reads the controllers itself (soh.py); still read here, for Home."""
+        self.lent = on
+        for p in list(self.pads.values()):
+            try:
+                fcntl.ioctl(p.fd, GRAB, 0 if on else 1)
+            except OSError:
+                pass                                     # gone meanwhile
 
     def gone(self, path):
         p = self.pads[path]
