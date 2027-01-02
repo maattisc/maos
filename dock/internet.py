@@ -51,6 +51,7 @@ PREFS = {
     "privacy.popups.showBrowserMessage": False, "full-screen-api.warning.timeout": 0,
     "permissions.default.desktop-notification": 2, "permissions.default.geo": 2, "permissions.default.camera": 2,
     "permissions.default.microphone": 2, "permissions.default.xr": 2,
+    "print.enabled": False,
     "datareporting.policy.dataSubmissionEnabled": False, "datareporting.healthreport.uploadEnabled": False,
     "toolkit.telemetry.reportingpolicy.firstRun": False, "app.normandy.enabled": False,
 }
@@ -179,9 +180,10 @@ class Internet:
             self.mouse = pointer.Pointer()
             if self.stopping:
                 return self.tell("ended")
-            display = os.environ.get("DISPLAY") or ":0"
             # Without the session's bus it would not leave the service's group: it ends with maOS's shell.
-            env = dict(os.environ, HOME=str(USER), LANG="fr_FR.UTF-8", DISPLAY=display, GDK_BACKEND="x11", MOZ_ENABLE_WAYLAND="0",
+            # Straight to cage, not through X11: there, each menu is a window for cage, which stops (0.2.0,
+            # press_cursor_button) at a click after one that had the keyboard is hidden.
+            env = dict(os.environ, HOME=str(USER), LANG="fr_FR.UTF-8", GDK_BACKEND="wayland", MOZ_ENABLE_WAYLAND="1",
                        DBUS_SESSION_BUS_ADDRESS="disabled:")
             self.proc = subprocess.Popen([FIREFOX, "--no-remote", "--profile", USER / "profile", "--kiosk"],
                                          env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -143,7 +143,7 @@ Its tile opens Firefox (`dock/internet.py`; Debian's, updated with the system), 
   its own: no site reaches maOS, and the blocker refuses sites the home network.
 - **Where**: all in `~/.local/share/maos-internet` (accounts, pages open), one for the whole home; erased, it starts anew.
   The blocker is downloaded once (4.4 MB, one version, checked by its SHA-256), then Firefox keeps it up to date.
-- **Not there**: downloads (cancelled), the camera, the microphone, notifications, kept passwords.
+- **Not there**: downloads (cancelled), sending a file, printing, the camera, the microphone, notifications, kept passwords.
 
 ## GameCube and Wii
 
@@ -240,7 +240,7 @@ says so ("AC power recovery").
 | The home Wi-Fi, before the script (if it was there) | `/etc/network/interfaces.before-maos` |
 | maOS's shell (updates itself; the one before, to come back) | `~/maos/dock/`, `~/maos/dock-before/` |
 | What the console has: players, games, saves, the server's key (secret) | `~/.local/share/maos-console/` |
-| The kiosk | `~/dock/session.sh`, `~/dock/kiosk.sh`, `~/dock/full-range.py` (the TV's colours) |
+| The kiosk | `~/dock/session.sh`, `~/dock/kiosk.sh`, `~/dock/full-range.py` (the TV's colours); its last crash in `~/dock/crash` |
 | Its service | `~/.config/systemd/user/maos-dock.service` |
 | The emulators | `~/.cache/maos-dock/cores/` |
 | Logs | `journalctl --user -u maos-dock`, `~/dock/kiosk.log` |

@@ -2,6 +2,7 @@
 # maOS Dock (docs/KUBB.md): inside cage, the TV's mode and sound, then
 # Chromium on the Dock's page (~/dock/url, else maOS's shell on this machine).
 D="$HOME/dock"
+ulimit -Sc 0                                     # the traces are for cage's own crashes (session.sh)
 # The mode: ~/dock/mode if set, else 1920x1080 when the screen offers it
 # (some TVs announce a wrong preferred mode; a 4K TV at 1080p keeps games smooth).
 out=$(wlr-randr 2>/dev/null | sed -n 's/^\([^ ]*\) .*/\1/p' | head -1)
