@@ -80,7 +80,7 @@ the Kubb does not answer.
 | `playGame` | `key, core, rom, profile, name` → `ok`, `no-rom`, `denied` | both | Starts a game with the profile's saves; its name is for the pause menu |
 | `getStorage` | `key` → JSON `{name: value}` | dock | The interface's own storage (`localStorage` on the portable console): profiles, settings |
 | `setStorage` | `key, name, value` (`null`: removes it) → bool | dock | Writes one entry of it |
-| `openProgram` | `key, id` → `ok`, `none` | dock | Opens a program over maOS (`youtube`, `internet`), said as a game is (`maosDockGame`); Home closes it |
+| `openProgram` | `key, id` → `ok`, `none` | dock | Opens a program over maOS (`youtube`, `internet`, `steam`), said as a game is (`maosDockGame`); Home closes it (not `steam` while a game of its own is played) |
 | `gameMenu` | `key, action` → bool | dock | The TV's pause menu: `resume`, `save`, `load` (the pause menu's save), `quit` |
 | `listSaves` | `profile` → JSON | both | A profile's saves |
 | `deleteSave` | `key, profile, path` → bool | both | Deletes one |

@@ -430,7 +430,7 @@
   // first.
   function isGame(a) { return a.open === 'game'; }
   function groups() {
-    var mine = M.installedApps().filter(function (a) { return !a.system; });
+    var mine = M.installedApps().filter(function (a) { return !a.system && M.canRun(a); });
     var fromServer = serverApps.filter(function (a) { return M.canRun(a) && (!M.isInstalled(a.id) || installing[a.id] != null); });
     var apps = mine.concat(fromServer, M.CATALOG.filter(function (a) { return !a.system && !M.isInstalled(a.id); }))
       .filter(function (a) { return !isGame(a); });
