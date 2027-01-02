@@ -4,6 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — Ocarina of Time rebuilt for computers, not emulated
+
+**Decided** (Dock 0.7.16): on the Kubb, this one game runs in Ship of Harkinian, at 60
+pictures a second, in place of the emulator. Same game in the library, same rom.
+- Found by the rom's checksum: no new field in the packages, nothing for the server to know.
+- Run by Dolphin's own code (`dolphin.py`): a program with a window, a save made of files.
+- Fetched from its own release, never copied in ours: it has no licence that allows it.
+- The emulator's save cannot follow: put aside, the game begins again.
+**Why:** the owner found it jerky. The Kubb was not late: the game itself draws 17 pictures
+a second. No setting of the emulator changes that.
+**Cost:** one more program, for one game. Worth it only for games this much played.
+
 ## 2027-01-01 — The right stick the other way round, game by game
 
 **Decided** (Dock 0.7.15): a GameCube game says `"invert": "x"`, `"y"` or `"xy"` in its info

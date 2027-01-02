@@ -87,6 +87,25 @@ must be the default). Another resolution than 1920×1080: in `~/dock/mode` (e.g.
   written is put aside in `~/.local/share/maos-dock/kept`, never erased. One
   that cannot be read is not "no save": the game does not start.
 
+## Ocarina of Time
+
+Played by Ship of Harkinian (`dock/soh.py`), the game rebuilt for computers, and not by
+the emulator: on the Nintendo 64 it draws 17 to 20 pictures a second whatever the machine;
+here 60, those in between made up. Only for the European cartridge 1.1, in French.
+
+- **Where it comes from**: its own release on GitHub, one version, checked by its SHA-256,
+  downloaded at the first start (28 MB) to `~/.cache/maos-dock`. maOS gives no copy of it:
+  it says no licence of its own.
+- **The game** is still the profile's `.z64`: made ready once (9 s) into
+  `~/.local/share/maos-soh/oot.o2r`. Without it nothing starts.
+- **The save**: its files (`file1.sav`...) in a zip, as `<game>.srm`. One of the emulator's is
+  put aside in `~/.local/share/maos-dock/kept`: the two cannot be exchanged.
+- **The controllers**: read by the game itself; maOS lends them (`Pads.lend`) and keeps
+  hearing Home. No save state: the pause menu resumes or quits.
+- Its settings are written again at each start (French, 60 pictures a second); the rest is its own.
+
+On the TV: 60.0 pictures a second, 11 % of one core, no wait over 42 ms in 45 s.
+
 ## GameCube and Wii
 
 A GameCube or Wii game (`.rvz`, `.iso`) is played in Dolphin, by `dock/dolphin.py`. Only

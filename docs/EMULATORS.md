@@ -2,7 +2,8 @@
 
 Retro games run in maOS itself, with the libretro cores embedded: on the
 portable console through LibretroDroid (GPL-3.0, the library behind the Lemuroid
-app), on the Kubb through its own player (`docs/KUBB.md`, "Games"). Why:
+app), on the Kubb through its own player (`docs/KUBB.md`, "Games"; Ocarina of Time
+apart). Why:
 docs/DECISIONS.md, "Emulators built into maOS".
 
 ## Pieces
