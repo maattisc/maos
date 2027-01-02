@@ -121,7 +121,7 @@ own page for televisions, its ads left out, driven by the controller.
 
 On the Kubb: 1080p at 60, 1 picture lost in 14 s.
 
-## Internet
+## Navigateur
 
 Its tile opens Firefox (`dock/internet.py`; Debian's, updated with the system), full screen, with
 [uBlock Origin](https://github.com/gorhill/uBlock): its usual lists, and those for French ads and cookie notices.

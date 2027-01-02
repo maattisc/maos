@@ -216,7 +216,7 @@ A text field (a player's name, a code, the Wi-Fi's password) takes the ring
 like a button. OK on it opens maOS's own keyboard (`ui/js/keys.js`), on the
 console and on the TV: Android's only answers a finger. Back, or its OK,
 closes it; what is written stays. It is drawn and driven in one place,
-`ui/js/keyboard.js`, for the pages of Internet too (`docs/KUBB.md`):
+`ui/js/keyboard.js`, for the pages of the Navigateur too (`docs/KUBB.md`):
 
 | While writing | |
 |---|---|
@@ -225,7 +225,7 @@ closes it; what is written stays. It is drawn and driven in one place,
 | L1 | Capital |
 | R1 | The next keys: letters, digits and signs, accents and rare signs |
 | Options (Start) | OK |
-| L2, R3, R2 | In Internet: the word offered there |
+| L2, R3, R2 | In the Navigateur: the word offered there |
 
 These are said on the sides, in place of keys: three rows are enough, and the page stays in sight. What is written
 is said in the keyboard only when its field is not seen, and for a password.

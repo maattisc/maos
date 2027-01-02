@@ -347,7 +347,7 @@ while head := p.stdout.read(4):
         self.dock.button("maosPad", ["home"])
         self.until(lambda: it.done)
         self.assertEqual(self.asked()[-1], {"close": True})
-        self.assertEqual(self.said[-1], {"state": "ended", "name": "Internet", "program": True})
+        self.assertEqual(self.said[-1], {"state": "ended", "name": "Navigateur", "program": True})
         prefs = (internet.USER / "profile/user.js").read_text()
         self.assertIn('user_pref("browser.startup.page", 3);', prefs)
         with zipfile.ZipFile(internet.USER / "profile/extensions" / f"{internet.OURS}.xpi") as z:
@@ -364,7 +364,7 @@ while head := p.stdout.read(4):
         internet.server.ask = lambda url: io.BytesIO(b"another one")
         self.dock.screen_openProgram("internet")
         self.until(lambda: self.dock.game.done)
-        self.assertEqual(self.said[-1]["error"], "Internet ne peut pas démarrer")
+        self.assertEqual(self.said[-1]["error"], "Le navigateur ne peut pas démarrer")
         self.assertFalse(f.exists())
         self.assertEqual(sorted(p.suffix for p in internet.USER.iterdir() if p.is_file()), [".sh"])
 
@@ -400,6 +400,8 @@ class Pointer(unittest.TestCase):
         p.move(1.5, -2)
         p.button(True)
         p.press("enter")
+        p.scroll(0, 0)                                                       # nothing to say
+        p.scroll(1, -2)                                                      # each way in its own frame, or cage stops
         p.close()
         t.join(5)
         said, b = [], bytes(heard)
@@ -408,6 +410,9 @@ class Pointer(unittest.TestCase):
             said.append((who, what, b[8:size]))
             b = b[size:]
         mouse, keys = p.mouse, p.keys
+        said, ways = said[:-6], said[-6:]
+        self.assertEqual([m[:2] for m in ways], [(mouse, 3), (mouse, 5), (mouse, 4)] * 2)
+        self.assertEqual([struct.unpack("<IIi", ways[i][2])[1:] for i in (0, 3)], [(0, -512), (1, 256)])
         self.assertEqual([m[:2] for m in said[-9:]],
                          [(5, 0), (6, 0), (keys, 0), (mouse, 0), (mouse, 4), (mouse, 2), (mouse, 4), (keys, 1), (keys, 1)])
         self.assertEqual(struct.unpack("<Iii", said[-6][2])[1:], (384, -512))

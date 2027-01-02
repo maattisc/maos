@@ -4,6 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — Internet is called Navigateur
+
+**Decided** (UI 0.9.136, Dock 0.7.25): its tile is mint green instead of violet. Its place on the home stays.
+**Why:** asked for by the owner, who wanted a fresher, happier colour; no other app of maOS is green.
+
+## 2027-01-02 — A page scrolled aslant no longer stops the display
+
+**Decided** (Dock 0.7.25): Internet's mouse says one way of scrolling at a time.
+**Why:** the display stopped, and maOS with it, when the right stick went aslant. Its kept trace names the check that
+failed (`wlr_seat_pointer_send_axis`): wlroots 0.18 gives the source of a scroll to one way only, and refuses two ways
+from two sources in the same frame.
+
 ## 2027-01-02 — A low keyboard that offers words
 
 **Decided** (UI 0.9.135, Dock 0.7.24): three rows of letters. The digits, the signs and the accents come in their

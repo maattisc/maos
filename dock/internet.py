@@ -1,4 +1,4 @@
-"""maOS on the Kubb: Internet without ads, with the controller (docs/KUBB.md, "Internet").
+"""maOS on the Kubb: Internet without ads, with the controller (docs/KUBB.md, "Navigateur").
 
 Debian's Firefox, full screen over maOS's page like the games, with uBlock
 Origin and a small extension of ours (internet-*.js). The left stick is a mouse
@@ -160,7 +160,7 @@ class Internet:
     def tell(self, state, **more):
         print(f"internet: {state}", flush=True)
         self.state = state
-        self.last = json.dumps(dict(state=state, name="Internet", program=True, **more))
+        self.last = json.dumps(dict(state=state, name="Navigateur", program=True, **more))
         self.dock.to_pages("maosDockGame", [self.last])
 
     def playing(self):
@@ -199,10 +199,10 @@ class Internet:
             if self.proc.wait() == 0 or self.stopping:
                 self.tell("ended")
             else:
-                self.tell("ended", error="Internet s'est arrêté")
+                self.tell("ended", error="Le navigateur s'est arrêté")
         except (OSError, struct.error) as e:
             print(f"internet: {e}", flush=True)
-            self.tell("ended", error="Internet ne peut pas démarrer")
+            self.tell("ended", error="Le navigateur ne peut pas démarrer")
         finally:
             self.done = True
             if self.mouse:
