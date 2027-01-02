@@ -155,6 +155,9 @@ Its tile, in the admin's profile only, opens Steam's own full-screen interface (
   Steam then keeps itself up to date.
 - **The account**: signed in on the TV, with the code to scan from Steam's app on a phone. One for the whole home.
 - **Home** closes it, and its downloads with it: they go on the next time. In a game, Home is Steam's own menu.
+- **Its games**, once installed, are in maOS's library by themselves, for every profile. Opened there, Steam stays out of
+  sight and does not read the controllers: Home is maOS's pause menu, and nobody reaches the store. Leaving the game
+  closes Steam, once the saves are sent. The saves are the account's: one for the whole home, whatever the profile.
 - **Where**: all in `~/.local/share/maos-steam` (the account, the games, their saves).
 - The Kubb's graphics are for light games; Windows' ones go through Proton, which Steam brings.
 

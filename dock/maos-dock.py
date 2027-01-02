@@ -47,7 +47,7 @@ import steam
 import youtube
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.27"          # this shell, shown next to the interface's version
+VERSION = "0.7.28"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
@@ -256,12 +256,16 @@ class Dock:
         threading.Thread(target=self.play, args=(self.game,), daemon=True).start()
         return "ok"
 
+    def screen_listSteam(self):
+        return json.dumps(steam.games())
+
     def screen_openProgram(self, name):
-        if name not in PROGRAMS:
+        game = next((g for g in steam.games() if name == "steam-" + g["id"]), None) if name not in PROGRAMS else None
+        if name not in PROGRAMS and not game:
             return "none"
         with self.lock:
             if not self.game or self.game.done:
-                self.game = PROGRAMS[name](self)
+                self.game = steam.Game(self, game["id"], game["name"]) if game else PROGRAMS[name](self)
                 threading.Thread(target=self.program, args=(self.game,), daemon=True).start()
         return "ok"
 
@@ -595,6 +599,9 @@ def handler(dock, port):
                 if not game or not game.frame:
                     return self.reply(404, b"", "text/plain")
                 return self.reply(200, game.frame, "image/bmp")
+            if path.startswith("/dock/steam/"):           # a game of Steam's: its picture
+                got = steam.cover(path[len("/dock/steam/"):])
+                return self.reply(200 if got else 404, got or b"", "image/jpeg")
             if path == "/events":
                 return self.events()
             if path.startswith("/files/"):

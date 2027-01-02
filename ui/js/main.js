@@ -183,13 +183,14 @@
     try { g = JSON.parse(json); } catch (e) { return; }
     var paused = g.state === 'paused';
     gameEl.hidden = g.state === 'ended';
-    $('dockgame-load').hidden = g.state !== 'loading';
+    $('dockgame-load').hidden = g.state !== 'loading' && g.state !== 'closing';
     $('dockgame-menu').hidden = !paused;
     $('dockgame-name').textContent = $('dockgame-menu-name').textContent = g.name || '';
     var frame = $('dockgame-frame');
     if (paused && g.frame) frame.src = g.frame; else if (!paused) frame.removeAttribute('src');
     frame.hidden = !(paused && g.frame);
     if (g.state === 'loading') $('dockgame-text').textContent = g.program ? 'Ouverture…' : 'Préparation du jeu…';
+    if (g.state === 'closing') $('dockgame-text').textContent = 'Fermeture…';
     if (paused) {
       $('dockgame-reload').hidden = !g.has_state;
       $('dockgame-menu').querySelector('[data-game="save"]').hidden = g.can_save === false;   // it saves by itself (GameCube)
@@ -199,6 +200,7 @@
       M.padSettle($('dockgame-menu').querySelector('.dockgame-btn'));
     }
     if (g.state === 'ended' && lockLater) { lockLater = false; lockNow(false); }
+    if (g.state === 'ended' && g.program) { M.refreshCatalog(); M.renderShelf(); }      // what Steam installed or removed
     if (g.state === 'ended' && g.error) M.showToast('<span>' + M.esc(g.error) + '</span>');
     if (g.state === 'ended' && cloud) serverHas(cloud);
   };

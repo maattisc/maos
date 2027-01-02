@@ -149,13 +149,24 @@
     }).filter(Boolean);
   }
 
+  // The games Steam has installed on the Kubb (dock/steam.py), for every profile.
+  function steamGames(builtIn) {
+    if (M.place !== 'dock' || !M.bridge.listSteam) return [];           // shell 0.7.28+
+    var store = builtIn.filter(function (a) { return a.id === 'steam'; })[0], list;
+    try { list = JSON.parse(M.bridge.listSteam()) || []; } catch (e) { return []; }
+    return list.map(function (g) {
+      return { id: 'steam-' + g.id, name: g.name, category: 'Steam', size: sizeLabel(g.size || 0), library: true,
+        open: 'program', steam: true, dock: true, cover: '/dock/steam/' + g.id, colors: store.colors, icon: store.icon };
+    });
+  }
+
   var builtIn = (window.MAOS_APPS || []).filter(function (a) {
     if (a.open === 'program') return M.place === 'dock' && !!M.bridge.openProgram;   // shell 0.7.19+
     if (a.open === 'controllers') return M.place === 'dock' && !!M.bridge.movePlayer;
     if (a.open === 'remote') return M.place !== 'dock' && !!(M.bridge && M.bridge.startRemotePad);   // shell 0.4.94+
     return true;
   });
-  M.CATALOG = builtIn.concat(personalApps(builtIn), library(builtIn));
+  M.CATALOG = builtIn.concat(personalApps(builtIn), library(builtIn), steamGames(builtIn));
   M.appById = function (id) { return M.CATALOG.filter(function (a) { return a.id === id; })[0]; };
   // A game or an app for the Kubb only: not on the portable console's home, nor offered to it.
   // One for the admin: in that profile only.
@@ -173,7 +184,7 @@
   // A package just arrived (installed from the server): the console's games
   // and apps are read again, the new ones installed (last on the shelf).
   M.refreshCatalog = function () {
-    M.CATALOG = builtIn.concat(personalApps(builtIn), library(builtIn));
+    M.CATALOG = builtIn.concat(personalApps(builtIn), library(builtIn), steamGames(builtIn));
     M.CATALOG.forEach(function (a) { if (a.library && installed.indexOf(a.id) === -1) installed.push(a.id); });
     installed = installed.filter(isUserApp);
     M.setGlobal('installed', installed);
