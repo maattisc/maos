@@ -7,6 +7,9 @@ import pathlib
 
 SYS = pathlib.Path("/sys")
 GRAPHICS_MHZ = 700
+# The processor wakes up at once, but not to its 4.5 GHz: a game needs half a core of it, and
+# the Kubb reached 100 °C and held itself back.
+PROCESSOR_MHZ = 3000
 
 
 def tell(file, value):
@@ -25,3 +28,8 @@ def game(on):
         tell(card / "gt_min_freq_mhz", GRAPHICS_MHZ if on else slowest)
     for cpu in SYS.glob("devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference"):
         tell(cpu, "performance" if on else "balance_performance")
+        try:
+            fastest = int((cpu.parent / "cpuinfo_max_freq").read_text())
+        except (OSError, ValueError):
+            continue
+        tell(cpu.parent / "scaling_max_freq", min(fastest, PROCESSOR_MHZ * 1000) if on else fastest)

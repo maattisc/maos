@@ -157,8 +157,8 @@ stays in `/boot/before-maos.initrd`. A disk moved to another machine needs
 
 ## Speed
 
-For the time of a game, maOS keeps the graphics chip at 700 MHz at least and has the
-processor wake up faster (`dock/speed.py`); at the home, both rest as before.
+For the time of a game, maOS keeps the graphics chip at 700 MHz at least, has the
+processor wake up faster, and holds it at 3.0 GHz (`dock/speed.py`); at the home, all rest as before.
 `tools/dock/speed.sh` (run by `install-dock.sh`; `undo`) gives it the right to.
 Ocarina of Time on the Kubb, 1239 pictures:
 
@@ -168,6 +168,17 @@ Ocarina of Time on the Kubb, 1239 pictures:
 | Graphics chip at 700 MHz | 38 | 18 ms | 50 °C |
 | And the processor faster | 2 | 7 ms | 66 °C |
 | Graphics chip at 1000 MHz instead | 2 | 6 ms | 68 °C |
+
+Without the limit, the processor goes to 4.4 GHz for half a core of work, and holds itself back
+at 100 °C. The start of a race in Double Dash, 1140 pictures, without the TV:
+
+| | Late pictures | Hottest | Held back by heat |
+|---|---|---|---|
+| No limit, after a long play | 2 | 100 °C | 168 ms |
+| No limit, started cold | 0, then 3 | 89, then 92 °C | 0, then 32 ms |
+| No limit, but waking up slower (`balance_performance`) | 6 | 78 °C | 0 |
+| **3.0 GHz** | 2 | 53 °C | 0 |
+| 2.6 GHz | 4 | 53 °C | 0 |
 
 ## Sleep and power
 
