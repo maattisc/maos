@@ -204,31 +204,44 @@ def whole(card):
                for name, b in card.items() if not name.startswith("Wii/"))
 
 
-def aside(card, rom, profile):
+def aside(card, rom, profile, core="dolphin"):
     """A damaged card never goes over a good one: put aside, not erased."""
     saves.write(saves.KEPT / f"{time.strftime('%Y%m%d-%H%M%S')}-{profile}-{rom}.damaged", pack(card))
-    print("game: dolphin: a damaged memory card, put aside", flush=True)
+    print(f"game: {core}: a damaged memory card, put aside", flush=True)
 
 
-def recover(local):
+def recover(local, kind=None):
     """This shell stopped during a game: what the game wrote last was not saved."""
+    kind = kind or Dolphin
     try:
-        out = json.loads(OUT.read_text())
-        card = cards()
-        if card and look(card) != out["look"] and not whole(card):
-            aside(card, out["rom"], out["profile"])
+        out = json.loads(kind.out.read_text())
+        card = kind.cards()
+        if card and look(card) != out["look"] and not kind.whole(card):
+            aside(card, out["rom"], out["profile"], kind.core)
         elif card and look(card) != out["look"]:
-            what = ("srm", "dolphin", out["rom"], out["profile"], pack(card))
+            what = ("srm", kind.core, out["rom"], out["profile"], pack(card))
             if not saves.put(local, *what) and not saves.aside(*what):
                 raise OSError("no room for the last game's save")      # it stays here: no other game over it
-            print("game: dolphin: the save of a game cut short is found again", flush=True)
-        OUT.unlink()
+            print(f"game: {kind.core}: the save of a game cut short is found again", flush=True)
+        kind.out.unlink()
     except FileNotFoundError:
         pass
 
 
 class Dolphin:
-    """The same face as maos-dock's Game: playing, pad, axes, pause, stop, menu."""
+    """The same face as maos-dock's Game: playing, pad, axes, pause, stop, menu.
+    What soh.py does its own way: the names and the small methods just below, and command()."""
+
+    core, out = "dolphin", OUT
+    cards, whole, place = staticmethod(cards), staticmethod(whole), staticmethod(place)
+
+    def unpack(self, data):
+        return unpack(data)
+
+    def clear(self):
+        shutil.rmtree(self.user / "GC", ignore_errors=True)
+        for kind in KINDS:
+            shutil.rmtree(WII / "title" / kind, ignore_errors=True)
 
     def __init__(self, dock, local, rom, profile, name):
         self.dock, self.local, self.rom, self.profile = dock, local, rom, profile
@@ -276,30 +289,28 @@ class Dolphin:
 
     def insert_card(self):
         """The profile's memory card, in place of the last one."""
-        recover(self.local)
-        got = self.local.read("srm", "dolphin", self.rom, self.profile)
-        self.card = unpack(got[0]) if got else {}
-        shutil.rmtree(self.user / "GC", ignore_errors=True)
-        for kind in KINDS:
-            shutil.rmtree(WII / "title" / kind, ignore_errors=True)
+        recover(self.local, type(self))
+        got = self.local.read("srm", self.core, self.rom, self.profile)
+        self.card = self.unpack(got[0]) if got else {}
+        self.clear()
         for name, data in self.card.items():
-            saves.write(place(name), data)
+            saves.write(self.place(name), data)
         self.note()
 
     def note(self):
-        saves.write(OUT, json.dumps({"rom": self.rom, "profile": self.profile, "look": look(self.card)}).encode())
+        saves.write(self.out, json.dumps({"rom": self.rom, "profile": self.profile, "look": look(self.card)}).encode())
 
     def save(self):
         """What the game wrote."""
         with self.saving:
-            card = cards()
+            card = self.cards()
             if not card or card == self.card:
                 return
-            if not whole(card):
+            if not self.whole(card):
                 if self.proc.poll() is not None:     # else it is still being written
-                    aside(card, self.rom, self.profile)
+                    aside(card, self.rom, self.profile, self.core)
                 return
-            what = (self.local, "srm", "dolphin", self.rom, self.profile, pack(card))
+            what = (self.local, "srm", self.core, self.rom, self.profile, pack(card))
             # Put aside once, then tried again as long as the game goes on.
             if (saves.put if card == self.failed else saves.give)(*what):
                 self.card, self.failed = card, None
@@ -313,38 +324,42 @@ class Dolphin:
         while self.proc.poll() is None:
             time.sleep(4)
             try:
-                now = cards()
+                now = self.cards()
                 if now == last and now != self.card:
                     self.save()
                 last = now
             except OSError as e:
-                print(f"game: dolphin: save: {e}", flush=True)
+                print(f"game: {self.core}: save: {e}", flush=True)
 
     def tell(self, state, **more):
         if state != self.state or not self.last:
-            print(f"game: dolphin {state}", flush=True)
+            print(f"game: {self.core} {state}", flush=True)
         self.state = state
         self.last = json.dumps(dict(state=state, name=self.name, can_save=False, **more))
         self.dock.to_pages("maosDockGame", [self.last])
+
+    def command(self, game):
+        """(what to start, its environment)"""
+        kinds = self.setup()
+        args = [DOLPHIN, "-b", "-u", str(self.user), "-v", "Vulkan"]
+        for f in (game, *packages.discs(self.local.home, self.rom)):
+            args += ["-e", str(f)]
+        for k, v in (("Dolphin.Analytics.PermissionAsked", True), ("Dolphin.Analytics.Enabled", False),
+                     ("Dolphin.Display.Fullscreen", True), ("Dolphin.Interface.ConfirmStop", False),
+                     ("Dolphin.Input.BackgroundInput", True),
+                     ("Dolphin.Interface.SkipNKitWarning", True),              # a question no controller answers
+                     ("Dolphin.Core.SelectedLanguage", 2),              # games in several languages: French
+                     ("Dolphin.Core.AutoDiscChange", True),             # the next disc, when the game asks for it
+                     *((f"Dolphin.Core.SIDevice{i}", k) for i, k in enumerate(kinds))):
+            args += ["-C", f"{k}={v}"]
+        return args, dict(os.environ, QT_QPA_PLATFORM="xcb", DISPLAY=os.environ.get("DISPLAY", ":0"))
 
     def run(self):
         try:
             self.tell("loading", progress=0)
             game = self.local.rom(self.rom)
             self.insert_card()
-            kinds = self.setup()
-            args = [DOLPHIN, "-b", "-u", str(self.user), "-v", "Vulkan"]
-            for f in (game, *packages.discs(self.local.home, self.rom)):
-                args += ["-e", str(f)]
-            for k, v in (("Dolphin.Analytics.PermissionAsked", True), ("Dolphin.Analytics.Enabled", False),
-                         ("Dolphin.Display.Fullscreen", True), ("Dolphin.Interface.ConfirmStop", False),
-                         ("Dolphin.Input.BackgroundInput", True),
-                         ("Dolphin.Interface.SkipNKitWarning", True),          # a question no controller answers
-                         ("Dolphin.Core.SelectedLanguage", 2),          # games in several languages: French
-                         ("Dolphin.Core.AutoDiscChange", True),         # the next disc, when the game asks for it
-                         *((f"Dolphin.Core.SIDevice{i}", k) for i, k in enumerate(kinds))):
-                args += ["-C", f"{k}={v}"]
-            env = dict(os.environ, QT_QPA_PLATFORM="xcb", DISPLAY=os.environ.get("DISPLAY", ":0"))
+            args, env = self.command(game)
             self.proc = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL,
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self.tell("playing")
@@ -352,15 +367,15 @@ class Dolphin:
             self.proc.wait()
             self.save()                          # the last of it
             if self.failed is None:
-                OUT.unlink(missing_ok=True)
+                self.out.unlink(missing_ok=True)
                 self.tell("ended")
             else:                                # found again at the next start (recover)
                 self.tell("ended", error="Sauvegarde impossible")
         except FileNotFoundError as e:
-            print(f"game: dolphin: not there: {e}", flush=True)
+            print(f"game: {self.core}: not there: {e}", flush=True)
             self.tell("ended", error="Ce jeu n'est pas sur la console")
         except (OSError, zipfile.BadZipFile, zlib.error) as e:
-            print(f"game: dolphin: {e}", flush=True)
+            print(f"game: {self.core}: {e}", flush=True)
             self.tell("ended", error="Ce jeu ne peut pas démarrer sur la télé")
         finally:
             self.done = True
@@ -434,7 +449,7 @@ class Dolphin:
                 self.frame = w.picture()
                 w.hide()
             except (OSError, AttributeError) as e:
-                print(f"game: dolphin: pause: {e}", flush=True)
+                print(f"game: {self.core}: pause: {e}", flush=True)
                 self.proc.send_signal(signal.SIGCONT)
                 return
             self.frames += 1

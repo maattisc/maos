@@ -2,14 +2,18 @@
 """The Kubb never loses a save (dock/saves.py), nor a GameCube game's (dock/dolphin.py):
 a disk that cannot read or write; a made-up Dolphin that writes its memory
 card. Run: python3 tools/ci/dock-saves-test.py"""
+import hashlib
 import importlib.util
 import os
 import pathlib
+import shutil
 import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
+import zipfile
 
 HOME = tempfile.mkdtemp(prefix="maos-saves-")
 os.environ["HOME"] = HOME
@@ -18,6 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "dock"))
 import dolphin  # noqa: E402
 import saves  # noqa: E402
+import soh  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("maos_dock", ROOT / "dock/maos-dock.py")
 shell = importlib.util.module_from_spec(spec)
@@ -226,6 +231,104 @@ class SavesTest(unittest.TestCase):
         g.heard(["state-saved"], tmp)
         told = dolphin.json.loads(self.dock.told[-1])
         self.assertEqual((told["state_saved"], told["save_failed"], told["has_state"]), (False, True, False))
+
+
+SHIP_RUNS = """#!/bin/sh
+echo "$SDL_VIDEODRIVER $*" >> "$HOME/ship-runs"
+if [ "$SDL_VIDEODRIVER" = offscreen ]; then cp "$HOME/made.zip" "$SHIP_HOME/oot.o2r"; exec sleep 30; fi
+mkdir -p "$SHIP_HOME/Save"; cat "$SHIP_HOME"/Save/file1.sav > "$HOME/ship-seen" 2>/dev/null
+echo '{"language": 2}' > "$SHIP_HOME/Save/global.sav"
+[ -f "$HOME/ship-write" ] && cp "$HOME/ship-write" "$SHIP_HOME/Save/file1.sav"
+exec sleep 0.3
+"""
+
+
+class ShipTest(unittest.TestCase):
+    """Ocarina of Time at 60 pictures a second (dock/soh.py): which game, made ready once, its saves."""
+
+    WHAT = ("srm", "soh", "zelda.z64", "p-lola")
+
+    def setUp(self):
+        for d in (saves.HOME, soh.USER, soh.CACHE):
+            shutil.rmtree(d, ignore_errors=True)
+        for f in ("ship-runs", "ship-seen", "ship-write"):
+            (pathlib.Path(HOME) / f).unlink(missing_ok=True)
+        self.local, self.dock, self.lent = Local(), Dock(), []
+        self.dock.pads = types.SimpleNamespace(lend=self.lent.append)
+        game = bytes(0x20) + soh.TITLE + b"the game"
+        (pathlib.Path(HOME) / "zelda.z64").write_bytes(game)
+        with zipfile.ZipFile(pathlib.Path(HOME) / "made.zip", "w") as z:
+            z.writestr("version", b"1")
+        was = soh.GAMES
+        soh.GAMES = {hashlib.sha1(game).hexdigest()}
+        self.addCleanup(setattr, soh, "GAMES", was)
+        elf = soh.CACHE / f"soh-{soh.VERSION}/usr/bin/soh.elf"
+        elf.parent.mkdir(parents=True)
+        elf.write_text(SHIP_RUNS)
+        elf.chmod(0o755)
+
+    def play(self, wrote=None):
+        f = pathlib.Path(HOME) / "ship-write"
+        f.write_bytes(wrote) if wrote else f.unlink(missing_ok=True)
+        g = soh.Soh(self.dock, self.local, "zelda.z64", "p-lola", "Zelda")
+        g.run()
+        self.assertEqual((g.done, g.state), (True, "ended"))
+        return dolphin.json.loads(self.dock.told[-1]).get("error")
+
+    def runs(self):
+        return [r.split()[0] for r in (pathlib.Path(HOME) / "ship-runs").read_text().splitlines()]
+
+    def test_which_game(self):
+        self.assertTrue(soh.plays(self.local, "zelda.z64"))
+        (pathlib.Path(HOME) / "other.z64").write_bytes(bytes(0x20) + soh.TITLE + b"another edition")
+        for other in ("other.z64", "none.z64", "zelda.rvz"):
+            self.assertFalse(soh.plays(self.local, other))
+
+    def test_made_ready_once_and_saved(self):
+        self.assertIsNone(self.play())
+        self.assertNotIn(self.WHAT, self.local.saves)                    # nothing begun: nothing to keep
+        self.assertIsNone(self.play(b'{"hearts": 3}'))
+        self.assertEqual(self.runs(), ["offscreen", "x11", "x11"])
+        self.assertEqual(self.lent, [True, False] * 2)
+        self.assertIsNone(self.play())
+        self.assertEqual((pathlib.Path(HOME) / "ship-seen").read_bytes(), b'{"hearts": 3}')
+        self.assertFalse(soh.Soh.out.exists())
+        # Another profile: not this one's game.
+        soh.Soh(self.dock, self.local, "zelda.z64", "p-zoe", "Zelda").run()
+        self.assertEqual((pathlib.Path(HOME) / "ship-seen").read_bytes(), b"")
+
+    def test_the_emulators_save_is_kept(self):
+        self.local.saves[self.WHAT] = b"raw" * 100
+        self.assertIsNone(self.play(b'{"hearts": 3}'))
+        self.assertEqual([f.read_bytes() for f in saves.KEPT.glob("*")], [b"raw" * 100])
+        self.assertTrue(zipfile.is_zipfile(dolphin.io.BytesIO(self.local.saves[self.WHAT])))
+
+    def test_a_damaged_save(self):
+        self.play(b'{"hearts": 3}')
+        good = self.local.saves[self.WHAT]
+        self.play(b'{"hearts": ')                                        # cut short: aside, the good one stays
+        self.assertEqual(self.local.saves[self.WHAT], good)
+        self.assertEqual(len(list(saves.KEPT.glob("*.damaged"))), 1)
+
+    def test_cut_short(self):
+        saves.write(soh.USER / "Save/file1.sav", b'{"hearts": 4}')
+        saves.write(soh.Soh.out, dolphin.json.dumps({"rom": "zelda.z64", "profile": "p-lola", "look": ""}).encode())
+        dolphin.recover(self.local, soh.Soh)
+        with zipfile.ZipFile(dolphin.io.BytesIO(self.local.saves[self.WHAT])) as z:
+            self.assertEqual(z.read("file1.sav"), b'{"hearts": 4}')
+
+    def test_its_own_settings_stay(self):
+        soh.settings()
+        f = soh.USER / "shipofharkinian.json"
+        mine = dolphin.json.loads(f.read_text())
+        mine["CVars"]["gSettings"].update(Controllers={"A": 1}, InterpolationFPS=20)
+        f.write_text(dolphin.json.dumps(mine))
+        soh.settings()
+        got = dolphin.json.loads(f.read_text())["CVars"]["gSettings"]
+        self.assertEqual((got["Controllers"], got["InterpolationFPS"], got["Languages"]), ({"A": 1}, 60, 2))
+        f.write_text("{")
+        soh.settings()
+        self.assertEqual(dolphin.json.loads(f.read_text())["CVars"]["gSettings"]["Languages"], 2)
 
 
 if __name__ == "__main__":
