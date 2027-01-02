@@ -17,21 +17,21 @@
     try { lastUpdate = JSON.parse(bridge.getUpdateStatus()); } catch (e) { /* ignore */ }
   }
 
-  // Under its button: one line, whatever it says.
+  // One or two words: neither the version nor the reason, which change nothing for who reads.
   function updateLabel(u) {
     switch (u.state) {
       case 'checking': return 'Recherche…';
-      case 'downloading': return 'Téléchargement de ' + u.version + '…';
-      case 'installing': return 'Installation de ' + u.version + '…';
+      case 'downloading': return 'Téléchargement…';
+      case 'installing': return 'Installation…';
       // A new shell, downloaded: installed (and maOS restarted) once no game or app is open.
-      case 'waiting': return 'Installation après le jeu';
+      case 'waiting': return 'En attente';
       case 'ready':                  // downloaded: running once maOS restarts
-        return u.version === M.VERSION ? 'À jour' : 'Version ' + u.version + ' prête';
+        return u.version === M.VERSION ? 'À jour' : 'Redémarrage nécessaire';
       case 'up-to-date': return 'À jour';
       case 'unavailable': return 'Indisponible';
-      case 'error': return 'Vérification impossible';
+      case 'error': return 'Échec';
       // A new version did not start: the shell went back to this one (Updater, "Trial").
-      case 'rolled-back': return 'Version précédente remise';
+      case 'rolled-back': return 'Échec';
       default: return '—';
     }
   }
