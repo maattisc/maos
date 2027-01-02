@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — Steam on the Kubb
+
+**Decided** (Dock 0.7.26, UI 0.9.137): Steam's own full-screen interface behind a tile of the admin's profile, run as
+YouTube is. Debian's package, installed by hand once. Home closes it, except in one of its games.
+**Why:** the owner wants their Steam games from maOS. Steam's interface signs in by a phone and installs with the
+controller: nothing of it to remake.
+**Next:** the games it has installed in the Bibliothèque, for everyone, started without passing by Steam.
+**Not done:** gamescope, Valve's own display: not in Debian 13, and cage shows Steam well. Epic Games: put off by the owner.
+
 ## 2027-01-02 — Internet is called Navigateur
 
 **Decided** (UI 0.9.136, Dock 0.7.25): its tile is mint green instead of violet. Its place on the home stays.

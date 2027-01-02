@@ -158,7 +158,8 @@
   M.CATALOG = builtIn.concat(personalApps(builtIn), library(builtIn));
   M.appById = function (id) { return M.CATALOG.filter(function (a) { return a.id === id; })[0]; };
   // A game or an app for the Kubb only: not on the portable console's home, nor offered to it.
-  M.canRun = function (a) { return !a.dock || M.place === 'dock'; };
+  // One for the admin: in that profile only.
+  M.canRun = function (a) { return (!a.dock || M.place === 'dock') && (!a.admin || !!M.currentProfile().admin); };
   function isUserApp(id) { var a = M.appById(id); return !!a && !a.system; }
   var systemApps = M.CATALOG.filter(function (a) { return a.system; });
 

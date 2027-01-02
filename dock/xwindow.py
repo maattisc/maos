@@ -28,7 +28,7 @@ _quiet = ERROR(lambda *_: 0)               # a window gone meanwhile: never the 
 
 
 class Windows:
-    """The windows of one process."""
+    """The windows of one process; of all of them, without one."""
 
     def __init__(self, pid, display):
         x = self.x = ctypes.CDLL("libX11.so.6")
@@ -70,7 +70,7 @@ class Windows:
         for w in [kids[i] for i in range(n.value)]:
             a = Attributes()
             if self.x.XGetWindowAttributes(self.d, ctypes.c_ulong(w), ctypes.byref(a)) and a.map_state == VIEWABLE \
-                    and a.width > 100 and self.owner(w) == self.pid:
+                    and a.width > 100 and self.pid in (None, self.owner(w)):
                 out.append((w, a.width, a.height))
         if kids:
             self.x.XFree(kids)

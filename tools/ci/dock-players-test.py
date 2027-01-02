@@ -34,6 +34,7 @@ import pads  # noqa: E402
 import speed  # noqa: E402
 import internet  # noqa: E402
 import pointer  # noqa: E402
+import steam  # noqa: E402
 import youtube  # noqa: E402
 
 
@@ -258,6 +259,66 @@ class YouTube(unittest.TestCase):
         self.assertEqual((place / "vacuumtube").read_bytes(), b"prog")
         self.assertTrue(os.access(place / "vacuumtube", os.X_OK))
         self.assertEqual([p.name for p in youtube.CACHE.iterdir()], [place.name])
+
+
+class Steam(unittest.TestCase):
+    """dock/steam.py, with a made-up Steam in its place."""
+    until = YouTube.until
+
+    def setUp(self):
+        self.dock, self.said, self.lent = shell.Dock(), [], []
+        self.dock.to_pages = lambda name, args: self.said.append(json.loads(args[0])) if name == "maosDockGame" else None
+        self.dock.pads.lend = self.lent.append
+        self.here = pathlib.Path(tempfile.mkdtemp())
+        self.real = steam.in_game
+        for name, other in (("STEAM", self.here / "steam"), ("CLOSE_S", 3), ("in_game", lambda: self.gaming)):
+            self.addCleanup(setattr, steam, name, getattr(steam, name))
+            setattr(steam, name, other)
+        self.gaming = False
+        shutil.rmtree(steam.USER, ignore_errors=True)
+
+    def put(self, open_, shutdown="touch \"$HOME/asked\""):
+        f = self.here / "steam"
+        f.write_text(f'#!/bin/sh\n[ "$1" = -shutdown ] && {{ {shutdown}; exit 0; }}\nzenity --question || exit 9\n{open_}\n')
+        f.chmod(0o755)
+
+    def test_home_closes_it_but_not_in_a_game(self):
+        language = steam.USER / ".steam/registry.vdf"
+        language.parent.mkdir(parents=True)
+        language.write_text('"language"\t\t"english"\n"Other"\t"english"\n')
+        self.put('while [ ! -f "$HOME/asked" ]; do sleep .05; done')
+        self.assertEqual(self.dock.screen_openProgram("steam"), "ok")
+        it = self.dock.game
+        self.until(it.playing)
+        self.assertEqual(language.read_text(), '"language"\t\t"french"\n"Other"\t"english"\n')
+        self.gaming = True
+        self.dock.button("maosPad", ["home"])
+        self.assertFalse(it.stopping)
+        self.gaming = False
+        self.dock.button("maosPad", ["home"])
+        self.until(lambda: it.done)
+        self.assertEqual([s["state"] for s in self.said], ["loading", "playing", "ended"])
+        self.assertTrue(all(s["program"] and "error" not in s for s in self.said))
+        self.assertEqual(self.lent, [True, False])
+
+    def test_deaf_or_not_there(self):
+        self.put("sleep 30 & wait", shutdown="true")     # does not close when asked: ended, with what it started
+        self.dock.screen_openProgram("steam")
+        it = self.dock.game
+        self.until(it.playing)
+        it.stop()
+        self.until(lambda: it.done)
+        self.assertNotIn("error", self.said[-1])
+        (self.here / "steam").unlink()
+        self.dock.screen_openProgram("steam")
+        self.until(lambda: self.dock.game is not it and self.dock.game.done)
+        self.assertEqual(self.said[-1]["error"], "Steam ne peut pas démarrer")
+
+    def test_sees_a_game(self):
+        for pid, line in (("12", b"steam\0-gamepadui\0"), ("13", b"reaper\0SteamLaunch\0AppId=620\0--\0")):
+            (self.here / pid).mkdir()
+            (self.here / pid / "cmdline").write_bytes(line)
+            self.assertEqual(self.real(self.here), pid == "13")
 
 
 class Internet(unittest.TestCase):

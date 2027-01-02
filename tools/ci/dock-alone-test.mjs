@@ -210,6 +210,15 @@ try {
     return [without, window.opened.join(), text, document.getElementById('dockgame').hidden].join();
   });
   check(youtube === '0,youtube,Ouverture…,true', 'YouTube on the home, opened by its tile (' + youtube + ')');
+  // Steam buys and installs games: the admin's only.
+  const steam = await page.evaluate(() => {
+    const was = window.maos.currentProfile().id, a = window.maos.appById('steam');
+    const admin = window.maos.profiles().find((p) => p.admin), other = window.maos.profiles().find((p) => !p.admin);
+    const seen = [other, admin].map((p) => { window.maos.switchProfile(p.id); return window.maos.canRun(a); });
+    window.maos.switchProfile(was);
+    return seen.join();
+  });
+  check(steam === 'false,true', "Steam in the admin's profile only (" + steam + ')');
   // The keyboard, with the controller: its own ring, its shortcuts, round the edges.
   const wrote = await page.evaluate(() => {
     const out = [];

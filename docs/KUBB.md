@@ -146,6 +146,18 @@ Its tile opens Firefox (`dock/internet.py`; Debian's, updated with the system), 
   The blocker is downloaded once (4.4 MB, one version, checked by its SHA-256), then Firefox keeps it up to date.
 - **Not there**: downloads (cancelled), sending a file, printing, the camera, the microphone, notifications, kept passwords.
 
+## Steam
+
+Its tile, in the admin's profile only, opens Steam's own full-screen interface (`dock/steam.py`), driven by the controller.
+
+- **Installed once**: `sudo sh tools/dock/install-steam.sh`, from a copy of this repository on the Kubb. Debian's package
+  (92 MB with the 32-bit libraries), which fetches Steam from Valve at its first start (500 MB, two minutes).
+  Steam then keeps itself up to date.
+- **The account**: signed in on the TV, with the code to scan from Steam's app on a phone. One for the whole home.
+- **Home** closes it, and its downloads with it: they go on the next time. In a game, Home is Steam's own menu.
+- **Where**: all in `~/.local/share/maos-steam` (the account, the games, their saves).
+- The Kubb's graphics are for light games; Windows' ones go through Proton, which Steam brings.
+
 ## GameCube and Wii
 
 A GameCube or Wii game (`.rvz`, `.iso`) is played in Dolphin, by `dock/dolphin.py`. Only
