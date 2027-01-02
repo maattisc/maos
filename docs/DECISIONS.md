@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — maOS's own icons, one family; four covers in a row
+
+**Decided** (UI 0.9.131): the same drawings, one size to the eye, centred: three equal books, a taller
+controller. A service keeps its own logo, as it is, on a white tile: YouTube.
+The Bibliothèque shows four covers in a row, on both consoles: one rule, whatever the screen.
+**Why:** the owner saw the triangle off its middle, books of different sizes, a controller smaller than
+the rest, and three covers in a row too big on the TV. Chosen among four families (cartridge, outline,
+two objects).
+
 ## 2027-01-02 — YouTube on the Kubb, without ads
 
 **Decided** (Dock 0.7.19, UI 0.9.130): a YouTube tile on the Kubb, played by VacuumTube, a program

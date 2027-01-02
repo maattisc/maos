@@ -51,11 +51,11 @@
     iso: { name: 'GameCube', core: 'dolphin', dock: true, disc: true, colors: ['#8f86e0', '#5a4fb5'] },
   };
   // A cartridge, for games without box art.
-  var CARTRIDGE = '<svg viewBox="0 0 40 40" fill="none"><path d="M6 4a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="white" opacity=".95"/><rect x="11" y="6" width="18" height="14" rx="2.5" fill="currentColor" opacity=".35"/><path d="M12 31h16" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".35"/></svg>';
+  var CARTRIDGE = '<svg viewBox="-3 -3 46 46" fill="none"><path d="M6 4a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="white" opacity=".95"/><rect x="11" y="6" width="18" height="14" rx="2.5" fill="currentColor" opacity=".35"/><path d="M12 31h16" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".35"/></svg>';
   // Personal apps: a few drawings to pick from (config "icon"), else the first letter.
   var APP_ICONS = {
-    smile: '<svg viewBox="10 10 44 44" fill="none"><rect x="10" y="10" width="44" height="44" rx="14" fill="white" opacity=".95"/><rect x="20" y="22" width="8" height="9" rx="3" fill="currentColor"/><rect x="36" y="22" width="8" height="9" rx="3" fill="currentColor"/><path d="M22 40c3 4 7 6 10 6s7-2 10-6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>',
-    globe: '<svg viewBox="0 0 40 40" fill="none" stroke="white" stroke-width="3.4"><circle cx="20" cy="20" r="17"/><path d="M3 20h34M20 3c-6 6-6 28 0 34M20 3c6 6 6 28 0 34"/></svg>',
+    smile: '<svg viewBox="6 6 52 52" fill="none"><rect x="10" y="10" width="44" height="44" rx="14" fill="white" opacity=".95"/><rect x="20" y="22" width="8" height="9" rx="3" fill="currentColor"/><rect x="36" y="22" width="8" height="9" rx="3" fill="currentColor"/><path d="M22 40c3 4 7 6 10 6s7-2 10-6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>',
+    globe: '<svg viewBox="-3 -3 46 46" fill="none" stroke="white" stroke-width="3.4"><circle cx="20" cy="20" r="17"/><path d="M3 20h34M20 3c-6 6-6 28 0 34M20 3c6 6 6 28 0 34"/></svg>',
   };
   function letterIcon(name) {
     return '<svg viewBox="0 0 40 40"><text x="20" y="29" text-anchor="middle" font-family="Inter, sans-serif" font-size="28" font-weight="600" fill="white">' +

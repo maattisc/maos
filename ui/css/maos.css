@@ -339,7 +339,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   box-shadow: var(--tile-shadow);
   transition: transform 0.15s var(--ease);   /* the ring itself at once */
 }
-.tile-icon { width: 30%; height: 30%; }   /* icons fill their viewBox square */
+.tile-icon { width: 36%; height: 36%; }
 .tile-icon svg, .tile-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }   /* a custom app's drawing can be a picture */
 /* A game's box art covers its tile, icons included (see M.appArt). */
 .tile-art {
@@ -916,7 +916,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .lib-group .section-title { margin: 0 0 var(--s2); }
 .lib-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(24vh, 1fr));
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--s4) var(--gap);
 }
 /* A card: the cover, the name, the console under it. */
