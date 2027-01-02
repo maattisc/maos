@@ -210,6 +210,8 @@ try {
     return [without, window.opened.join(), text, document.getElementById('dockgame').hidden].join();
   });
   check(youtube === '0,youtube,Ouverture…,true', 'YouTube on the home, opened by its tile (' + youtube + ')');
+  const mouse = await page.evaluate(() => ['body', '#home [data-id]', 'button'].map((s) => getComputedStyle(document.querySelector(s)).cursor).join());
+  check(mouse === 'none,none,none', 'no mouse pointer over maOS (' + mouse + ')');
   // Steam buys and installs games: the admin's only.
   const steam = await page.evaluate(() => {
     const was = window.maos.currentProfile().id, a = window.maos.appById('steam');

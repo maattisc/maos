@@ -39,6 +39,7 @@
   var cache = {};
   // On the Kubb, the storage is the shell's: read once, every change written to it.
   var onDock = M.place === 'dock';
+  document.documentElement.classList.toggle('on-dock', onDock);
   if (onDock) {
     // A console always has profiles: without them it did not answer, it is not
     // a new one. Asked again; never started with nothing, which would be

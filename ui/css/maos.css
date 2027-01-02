@@ -37,6 +37,9 @@
   --h-btn-s: 8.4vh;                   /* a button inside a row or a card */
 }
 
+/* No mouse pointer in maOS on the TV: the PS4 controller's touchpad is a mouse for the display. */
+.on-dock, .on-dock * { cursor: none !important; }
+
 /* On the TV, 1080 px high and more: the same share of the screen as on the console. */
 :root[data-place="dock"] { --px: calc(100vh / 393); }
 
