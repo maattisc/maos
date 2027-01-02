@@ -387,8 +387,14 @@ class Steam(unittest.TestCase):
 
     def test_a_game_that_does_not_come(self):
         self.addCleanup(setattr, steam, "START_S", steam.START_S)
-        steam.START_S = .5
+        self.addCleanup(setattr, steam, "GAP_S", steam.GAP_S)
+        steam.START_S, steam.GAP_S = .5, 3
+        self.gaming = True                       # a step of Steam's before the game, then nothing for a while
         it, _ = self.game(windows=())
+        self.until(lambda: it.seen)
+        self.gaming = False
+        time.sleep(1)
+        self.assertEqual((it.state, it.stopping), ("loading", False))
         self.until(lambda: it.done)
         self.assertEqual(self.said[-1]["error"], "Alba ne peut pas démarrer")
 

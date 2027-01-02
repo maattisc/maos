@@ -24,6 +24,7 @@ FILES = USER / ".steam/debian-installation"
 CLOSE_S = 9                                                      # the time it has to end by itself
 SEND_S = 30                                                      # after a game: its saves go to Steam's servers
 START_S = 180                                                    # a game without a window by then does not start
+GAP_S = 20                                                       # between the steps Steam takes before a game's window
 TOOLS = re.compile(r"Proton|Steam(works| Linux)")                # what Steam installs for the games
 
 
@@ -231,15 +232,18 @@ class Game(Steam):
         self.name, self.options = name, ("-silent", "-nojoy", "-applaunch", app)
         self.turn = threading.Lock()
         self.windows = None
-        self.seen, self.frames, self.since = False, 0, time.monotonic()
+        self.frames, self.seen = 0, None         # when it was last there
+        self.since, self.gap = time.monotonic(), GAP_S
 
     def over(self):
         """It was there and is no more, or never came."""
-        now = in_game()
-        self.seen = self.seen or now
-        return not now if self.seen else time.monotonic() - self.since > START_S
+        now = time.monotonic()
+        if in_game():
+            self.seen = now
+        return now - self.seen > self.gap if self.seen else now - self.since > START_S
 
     def played(self):
+        self.gap = 2                         # on the screen: no more steps before it
         while self.proc.poll() is None:
             if self.over():
                 self.stop()                  # left by its own menu: Steam goes with it
