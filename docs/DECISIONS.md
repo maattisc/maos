@@ -6,7 +6,11 @@ direction; never rewrite an old one (mark it superseded instead).
 
 ## 2027-01-02 — No mouse pointer in maOS on the TV
 
-**Decided** (UI 0.9.138): hidden over the home and every menu; shown in the Navigateur only.
+**Decided** (UI 0.9.138, Dock 0.7.27): hidden over the home and every menu; shown in the Navigateur only. The shell
+keeps its own mouse and keyboard plugged in, and moves the mouse aside when maOS's page opens, a program ends or a
+controller comes: the display puts its arrow back then, and asks the page only when the mouse moves.
+**Replaces:** a mouse and a keyboard for the Navigateur only, unplugged after it: the display had no keyboard left, and
+YouTube stopped as it opened.
 **Why:** asked for by the owner. The PS4 controller's touchpad is a mouse for the display: its pointer stayed over maOS.
 
 ## 2027-01-02 — Steam on the Kubb

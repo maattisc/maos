@@ -9,7 +9,7 @@ import threading
 import time
 
 LEFT = 0x110                               # BTN_LEFT
-KEYS = {"enter": 28, "up": 103, "left": 105, "right": 106, "down": 108}          # Linux's numbers
+KEYS = {"enter": 28, "up": 103, "left": 105, "right": 106, "down": 108, "none": 240}          # Linux's numbers
 DISPLAY, REGISTRY = 1, 2
 POINTERS, KEYBOARDS = b"zwlr_virtual_pointer_manager_v1", b"zwp_virtual_keyboard_manager_v1"
 SEAT = b"wl_seat"
@@ -149,3 +149,42 @@ class Pointer:
 
     def close(self):
         self.s.close()
+
+
+_kept, _turn = None, threading.Lock()
+
+
+def kept():
+    """This shell's own, plugged in once: when it is unplugged the display has no keyboard left, and YouTube
+    stops as it opens (a keyboard without its keys' map); the mouse's arrow comes back too."""
+    global _kept
+    with _turn:
+        if _kept:
+            try:
+                _kept.place(.98, .98)
+                return _kept
+            except OSError:                   # the display started again
+                _kept.close()
+                _kept = None
+        _kept = Pointer()
+        _kept.place(.98, .98)
+        return _kept
+
+
+def here():
+    """The display's keyboard is ours, before a program opens: another one unplugged would leave it none."""
+    try:
+        kept().press("none")
+    except (OSError, struct.error):
+        pass                                  # no display here
+
+
+def aside():
+    """The mouse out of the way, over maOS's page, which shows none (ui/js/core.js) but is asked only when it
+    moves: the display shows its arrow again when a program ends or a controller (a touchpad) comes."""
+    try:
+        p = kept()
+        time.sleep(.3)
+        p.place(.999, .999)
+    except (OSError, struct.error):
+        pass                                  # no display here
