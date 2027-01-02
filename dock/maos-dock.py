@@ -41,15 +41,18 @@ import saves
 import soh
 import speed
 import updates
+import youtube
 
 HERE = pathlib.Path(__file__).resolve().parent
-VERSION = "0.7.18"          # this shell, shown next to the interface's version
+VERSION = "0.7.19"          # this shell, shown next to the interface's version
 RESTART = 3                # the exit code after an update: the service starts it again
 # The emulators, ready to play, by their SHA-256.
 CORES = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "maos-dock" / "cores"
 SAFE = re.compile(r"^[A-Za-z0-9_.()\[\] -]+$")   # as Games.safeName (Android)
 BUTTON = re.compile(r"^[a-z0-9]{1,8}$")
 BRIDGE = json.loads((HERE / "bridge.json").read_text(encoding="utf-8"))
+
+PROGRAMS = {"youtube": youtube.YouTube}            # what the page may open besides the games
 
 # The portable console's own methods: what this one says, having none of it.
 HAND = {
@@ -245,6 +248,15 @@ class Dock:
             else:
                 self.game = Game(self, self.local, core, rom, profile, name)
         threading.Thread(target=self.play, args=(self.game,), daemon=True).start()
+        return "ok"
+
+    def screen_openProgram(self, name):
+        if name not in PROGRAMS:
+            return "none"
+        with self.lock:
+            if not self.game or self.game.done:
+                self.game = PROGRAMS[name](self)
+                threading.Thread(target=self.game.run, daemon=True).start()
         return "ok"
 
     def play(self, game):

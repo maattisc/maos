@@ -106,6 +106,21 @@ here 60, those in between made up. Only for the European cartridge 1.1, in Frenc
 
 On the TV: 60.0 pictures a second, 11 % of one core, no wait over 42 ms in 45 s.
 
+## YouTube
+
+Its tile opens [VacuumTube](https://github.com/shy1132/VacuumTube) (`dock/youtube.py`): YouTube's
+own page for televisions, its ads left out, driven by the controller.
+
+- **Where it comes from**: its release on GitHub, one version, checked by its SHA-256,
+  downloaded at the first start (123 MB) to `~/.cache/maos-dock`. It does not update itself.
+- **Home closes it**. YouTube knows where a video was left.
+- **The account**: one for the whole home, signed in with a phone (the code on the TV). In
+  `~/.local/share/maos-youtube`, with its settings; nowhere else.
+- **"This video couldn't be decoded"**: YouTube sometimes sends protected videos, which it cannot
+  play, above all without an account. Sign in, or wait: nothing to repair here.
+
+On the Kubb: 1080p at 60, 1 picture lost in 14 s.
+
 ## GameCube and Wii
 
 A GameCube or Wii game (`.rvz`, `.iso`) is played in Dolphin, by `dock/dolphin.py`. Only

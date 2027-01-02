@@ -76,6 +76,13 @@
     if (app.open === 'remote') { M.haptic(18); M.openRemote(); return; }
     if (app.open === 'controllers') { M.haptic(18); M.openControllers(); return; }
     if (app.open === 'game') { launchGame(app); return; }
+    if (app.open === 'program') {
+      if (M.needsWifi()) return;
+      M.sfx.open();
+      M.haptic(18);
+      M.bridge.openProgram(window.maosKey, app.id);
+      return;
+    }
     if (!app.carried && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi; not one carried in its package
     var r = fromEl.getBoundingClientRect();
     appView.style.setProperty('--ox', (r.left + r.width / 2) + 'px');

@@ -4,6 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — YouTube on the Kubb, without ads
+
+**Decided** (Dock 0.7.19, UI 0.9.130): a YouTube tile on the Kubb, played by VacuumTube, a program
+over maOS's page like the games. One account for the home, kept on the Kubb. Home closes it.
+**Why:** the owner wants YouTube without ads from maOS. It refuses to be shown in a frame, as web
+apps are here; its page for televisions is made for a controller.
+**Known:** YouTube may break it at any time (protected videos, seen once as a guest), and leaving
+its ads out is against its terms: an account of its own.
+The same day, Manettes and Manette go from green to orange, as the owner asked: more cheerful.
+**Not done:** Netflix, Disney+, Prime Video and Canal+: poor picture on Linux, sites made for a
+mouse, and nothing solid against their ads.
+
 ## 2027-01-02 — The Kubb no longer sleeps by itself
 
 **Decided** (UI 0.9.128): the lock screen left alone for 5 minutes goes black on the Kubb, and no
