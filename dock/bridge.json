@@ -145,6 +145,10 @@
    "kind": "both",
    "key": false
   },
+  "listSteam": {
+   "kind": "dock",
+   "key": false
+  },
   "movePlayer": {
    "kind": "dock",
    "key": true

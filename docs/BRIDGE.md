@@ -80,7 +80,7 @@ the Kubb does not answer.
 | `playGame` | `key, core, rom, profile, name` → `ok`, `no-rom`, `denied` | both | Starts a game with the profile's saves; its name is for the pause menu |
 | `getStorage` | `key` → JSON `{name: value}` | dock | The interface's own storage (`localStorage` on the portable console): profiles, settings |
 | `setStorage` | `key, name, value` (`null`: removes it) → bool | dock | Writes one entry of it |
-| `openProgram` | `key, id` → `ok`, `none` | dock | Opens a program over maOS (`youtube`, `internet`, `steam`), said as a game is (`maosDockGame`); Home closes it (not `steam` while a game of its own is played) |
+| `openProgram` | `key, id` → `ok`, `none` | dock | Opens a program over maOS (`youtube`, `internet`, `steam`, `steam-<id>` a game of its), said as a game is (`maosDockGame`); Home closes it (not `steam` while a game of its own is played) |
 | `gameMenu` | `key, action` → bool | dock | The TV's pause menu: `resume`, `save`, `load` (the pause menu's save), `quit` |
 | `listSaves` | `profile` → JSON | both | A profile's saves |
 | `deleteSave` | `key, profile, path` → bool | both | Deletes one |
@@ -114,6 +114,7 @@ the Kubb does not answer.
 
 | Method | Arguments → answer | Kind | What |
 |---|---|---|---|
+| `listSteam` | → JSON | dock | The games Steam has installed: `id`, `name`, `size` (0.7.28+). Opened by `openProgram` as `steam-<id>`, their pictures at `/dock/steam/<id>` |
 | `listControllers` | → JSON | both | Connected, paired and found controllers. On the Kubb, also `players`: `id`, `name`, `player`, `battery`, `charging` |
 | `searchControllers` | `key` → bool | both | Looks for Bluetooth controllers (30 s) |
 | `pairController` | `key, address` → bool | both | Pairs one |

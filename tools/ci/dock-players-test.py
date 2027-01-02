@@ -314,6 +314,97 @@ class Steam(unittest.TestCase):
         self.until(lambda: self.dock.game is not it and self.dock.game.done)
         self.assertEqual(self.said[-1]["error"], "Steam ne peut pas démarrer")
 
+    def installed(self, app, name, flags=4):
+        d = steam.FILES / "steamapps"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"appmanifest_{app}.acf").write_text(
+            f'"AppState"\n{{\n\t"appid"\t\t"{app}"\n\t"name"\t\t"{name}"\n\t"StateFlags"\t\t"{flags}"\n\t"SizeOnDisk"\t\t"12"\n\t"More"\n\t{{\n\t\t"name"\t\t"no"\n\t}}\n}}\n')
+
+    def test_its_games_in_the_library(self):
+        for app, name, flags in ((20, "Alba: A Wildlife Adventure", 4), (30, "Proton Experimental", 4), (40, "On its way", 1026),
+                                 (50, "Steam Linux Runtime 4.0", 4), (60, "An update waits", 6)):
+            self.installed(app, name, flags)
+        self.assertEqual(json.loads(self.dock.bridge("listSteam", [])),
+                         [{"id": "20", "name": "Alba: A Wildlife Adventure", "size": 12}, {"id": "60", "name": "An update waits", "size": 12}])
+        self.assertEqual(self.dock.screen_openProgram("steam-30"), "none")
+        art = steam.FILES / "appcache/librarycache/20/0a1b"
+        art.mkdir(parents=True)
+        (art / "library_600x900.jpg").write_bytes(b"upright")
+        self.assertEqual([steam.cover(a) for a in ("20", "60", "../20")], [b"upright", None, None])
+
+    def game(self, windows=(1,)):
+        """Alba opened; what its window is asked."""
+        did = []
+
+        class Windows:
+            def __init__(self, *_): pass
+            def shown(self): return list(windows)
+            def picture(self): return b"BM"
+            def hide(self): did.append("hide")
+            def show(self): did.append("show")
+            def close(self): pass
+        for where, name, other in ((steam.xwindow, "Windows", Windows), (steam, "family", lambda: [7] if self.gaming else []),
+                                   (steam, "send", self.sent(did))):
+            self.addCleanup(setattr, where, name, getattr(where, name))
+            setattr(where, name, other)
+        self.installed(20, "Alba")
+        self.put('echo "$@" > "$HOME/args"; while [ ! -f "$HOME/asked" ]; do sleep .05; done')
+        self.assertEqual(self.dock.screen_openProgram("steam-20"), "ok")
+        return self.dock.game, did
+
+    def sent(self, did):
+        def send(pids, how):
+            did.extend([how.name] * len(list(pids)))
+            self.gaming = self.gaming and how.name != "SIGTERM"
+        return send
+
+    def test_a_game_paused_and_left(self):
+        self.gaming = True
+        it, did = self.game()
+        self.until(it.playing)
+        self.until((steam.USER / "args").is_file)
+        self.assertEqual((steam.USER / "args").read_text(), "-silent -nojoy -applaunch 20\n")     # Steam out of sight, deaf to Home
+        self.dock.button("maosPad", ["home"])
+        self.assertEqual((it.state, it.frame, did), ("paused", b"BM", ["SIGSTOP", "hide"]))
+        self.assertFalse(it.menu("save"))
+        self.assertTrue(it.menu("resume"))
+        self.assertEqual((it.state, it.frame, did[2:]), ("playing", None, ["show", "SIGCONT"]))
+        self.dock.button("maosPad", ["home"])
+        self.assertTrue(it.menu("quit"))
+        self.until(lambda: it.done)
+        self.assertEqual([s["state"] for s in self.said], ["loading", "playing", "paused", "playing", "paused", "closing", "ended"])
+        self.assertTrue(all(s["name"] == "Alba" and not s["program"] and "error" not in s for s in self.said))
+        self.assertEqual(self.lent, [True, False])
+
+    def test_a_game_left_by_its_own_menu(self):
+        self.gaming = True
+        it, _ = self.game()
+        self.until(lambda: it.playing() and it.seen)
+        self.gaming = False
+        self.until(lambda: it.done)
+        self.assertTrue((steam.USER / "asked").exists())                       # Steam goes with it
+        self.assertNotIn("error", self.said[-1])
+
+    def test_a_game_that_does_not_come(self):
+        self.addCleanup(setattr, steam, "START_S", steam.START_S)
+        self.addCleanup(setattr, steam, "GAP_S", steam.GAP_S)
+        steam.START_S, steam.GAP_S = .5, 3
+        self.gaming = True                       # a step of Steam's before the game, then nothing for a while
+        it, _ = self.game(windows=())
+        self.until(lambda: it.seen)
+        self.gaming = False
+        time.sleep(1)
+        self.assertEqual((it.state, it.stopping), ("loading", False))
+        self.until(lambda: it.done)
+        self.assertEqual(self.said[-1]["error"], "Alba ne peut pas démarrer")
+
+    def test_sees_a_game_and_its_family(self):
+        for pid, up, line in (("21", 1, b"steam\0"), ("22", 21, b"reaper\0SteamLaunch\0AppId=620\0--\0"), ("23", 22, b"a\0"), ("24", 23, b"b\0")):
+            (self.here / pid).mkdir()
+            (self.here / pid / "cmdline").write_bytes(line)
+            (self.here / pid / "stat").write_text(f"{pid} (a (b) c) S {up} 1 1")
+        self.assertEqual(steam.family(self.here), [22, 23, 24])
+
     def test_sees_a_game(self):
         for pid, line in (("12", b"steam\0-gamepadui\0"), ("13", b"reaper\0SteamLaunch\0AppId=620\0--\0")):
             (self.here / pid).mkdir()

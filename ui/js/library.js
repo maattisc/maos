@@ -428,7 +428,7 @@
   // Groups of the list: what is on the console (last played first, like the
   // home), then the server's to install; the apps last, those on the console
   // first.
-  function isGame(a) { return a.open === 'game'; }
+  function isGame(a) { return a.open === 'game' || !!a.steam; }
   function groups() {
     var mine = M.installedApps().filter(function (a) { return !a.system && M.canRun(a); });
     var fromServer = serverApps.filter(function (a) { return M.canRun(a) && (!M.isInstalled(a.id) || installing[a.id] != null); });

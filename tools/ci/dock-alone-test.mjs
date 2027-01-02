@@ -221,6 +221,19 @@ try {
     return seen.join();
   });
   check(steam === 'false,true', "Steam in the admin's profile only (" + steam + ')');
+  // A game it installed meanwhile: in the library once Steam is closed, for everyone.
+  const alba = await page.evaluate(() => {
+    const M = window.maos, was = window.MaOS.listSteam, before = !M.appById('steam-20');
+    window.MaOS.listSteam = () => JSON.stringify([{ id: '20', name: 'Alba', size: 9 }]);
+    window.maosDockGame(JSON.stringify({ state: 'ended', name: 'Steam', program: true }));
+    const a = M.appById('steam-20'), there = !!a && M.canRun(a) && M.isInstalled('steam-20') && M.canTurnOff(a);
+    window.maosDockGame(JSON.stringify({ state: 'closing', name: 'Alba' }));
+    const text = document.getElementById('dockgame-load').hidden ? '' : document.getElementById('dockgame-text').textContent;
+    window.MaOS.listSteam = was;
+    window.maosDockGame(JSON.stringify({ state: 'ended', name: 'Steam', program: true }));
+    return [before, there, text, !M.appById('steam-20')].join();
+  });
+  check(alba === 'true,true,Fermeture…,true', "a game of Steam's in the library, by itself (" + alba + ')');
   // The keyboard, with the controller: its own ring, its shortcuts, round the edges.
   const wrote = await page.evaluate(() => {
     const out = [];

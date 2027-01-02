@@ -13,13 +13,20 @@ controller comes: the display puts its arrow back then, and asks the page only w
 YouTube stopped as it opened.
 **Why:** asked for by the owner. The PS4 controller's touchpad is a mouse for the display: its pointer stayed over maOS.
 
+## 2027-01-02 — Steam's games in the library
+
+**Decided** (Dock 0.7.28, UI 0.9.140): a game Steam has installed is in the Bibliothèque and on the home by itself, for
+every profile. Steam starts behind it, out of sight (`-silent`) and without the controllers (`-nojoy`); the pause menu
+stops the game and everything it started.
+**Why:** asked for by the owner. Deaf to the controllers, Steam does not open its store when Home is pushed.
+**Accepted:** leaving from the pause menu stops the game where it is, with its last own save; one save for all the profiles.
+
 ## 2027-01-02 — Steam on the Kubb
 
 **Decided** (Dock 0.7.26, UI 0.9.137): Steam's own full-screen interface behind a tile of the admin's profile, run as
 YouTube is. Debian's package, installed by hand once. Home closes it, except in one of its games.
 **Why:** the owner wants their Steam games from maOS. Steam's interface signs in by a phone and installs with the
 controller: nothing of it to remake.
-**Next:** the games it has installed in the Bibliothèque, for everyone, started without passing by Steam.
 **Not done:** gamescope, Valve's own display: not in Debian 13, and cage shows Steam well. Epic Games: put off by the owner.
 
 ## 2027-01-02 — Internet is called Navigateur
