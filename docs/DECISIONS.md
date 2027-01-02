@@ -4,6 +4,17 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — GameCube games at 60, wide where it suits them
+
+**Decided** (Dock 0.7.17): 60 pictures a second is the aim for every game; 120 is not
+sought. European GameCube games get "60 Hz" from the console's own settings, all of them;
+the wide picture is said game by game (`"wide": true`, `add-game.sh --wide`), Double Dash first.
+**Why:** each start emptied those settings, so Double Dash offered 50 each time. Wide is
+Dolphin's trick: right in some games, wrong in others.
+**Tried instead:** Double Dash rebuilt for computers (QilinRecomp 0.10.2). Same race, same 60
+and same width, 5 to 10 °C cooler; but its European version is experimental, and 120 took the
+Kubb to 100 °C. Not worth a second program for what Dolphin does.
+
 ## 2027-01-02 — Ocarina of Time rebuilt for computers, not emulated
 
 **Decided** (Dock 0.7.16): on the Kubb, this one game runs in Ship of Harkinian, at 60

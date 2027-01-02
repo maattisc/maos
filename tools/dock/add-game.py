@@ -60,22 +60,28 @@ def number(rvz):
     return head[:6], head[6]
 
 
+def own(a):
+    """What the command says of the game's own settings; None: as the others."""
+    out = {"invert": None if a.invert == "none" else a.invert} if a.invert else {}
+    return dict(out, wide=True if a.wide == "yes" else None) if a.wide else out
+
+
 def change(packages, a):
-    """A game already there: its right stick only."""
-    if not a.id or not a.invert or any((a.name, a.title, a.year, a.players, a.controller)):
-        sys.exit("without a file: --id ID --invert x|y|xy|none")
+    """A game already there: its right stick and its wide picture only."""
+    if not a.id or not (a.invert or a.wide) or any((a.name, a.title, a.year, a.players, a.controller)):
+        sys.exit("without a file: --id ID, with --invert x|y|xy|none or --wide yes|no")
     here = {g["file"].rsplit(".", 1)[0]: g for g in packages.games(HOME) if g["file"].endswith((".rvz", ".iso"))}
     if a.id not in here:
         sys.exit(f"{a.id}: not a GameCube or Wii game of this console (there: {', '.join(here) or 'none'})")
-    info = {k: v for k, v in here[a.id].get("info", {}).items() if k != "invert"}
+    info = dict(here[a.id].get("info", {}))
     if not info:
         sys.exit(f"{a.id}: its info cannot be read: add the game again")
-    if info.get("controller") == "wiimote":
+    if a.invert and info.get("controller") == "wiimote":
         sys.exit(f"{a.id}: played with the Wii Remote, its right stick points")
-    if a.invert != "none":
-        info["invert"] = a.invert
+    told = own(a)
+    info = dict({k: v for k, v in info.items() if k not in told}, **{k: v for k, v in told.items() if v})
     packages.write(HOME / "info" / (a.id + ".json"), json.dumps(info, ensure_ascii=False).encode())
-    print(f"{info.get('name', a.id)}: right stick inverted: {a.invert}. From its next start.")
+    print(f"{info.get('name', a.id)}: " + ", ".join(f"{k}: {v or 'no'}" for k, v in told.items()) + ". From its next start.")
 
 
 def main():
@@ -85,6 +91,7 @@ def main():
         p.add_argument(o)
     p.add_argument("--controller", choices=["wiimote"], help="a Wii game that does not take the GameCube's")
     p.add_argument("--invert", choices=["x", "y", "xy", "none"], help="the right stick the other way round: left/right, up/down, both")
+    p.add_argument("--wide", choices=["yes", "no"], help="a GameCube game made for a square screen: more of it at the sides")
     a = p.parse_args()
     sys.path.insert(0, str(MAOS))
     import packages
@@ -110,7 +117,7 @@ def main():
     except ValueError as e:
         sys.exit(str(e))
     packages.open_game(HOME, package)
-    more = {k: v for k, v in (("year", a.year), ("players", a.players), ("controller", a.controller), ("invert", a.invert)) if v and v != "none"}
+    more = {k: v for k, v in (("year", a.year), ("players", a.players), ("controller", a.controller), *own(a).items()) if v}
     if more:                                         # what the lists do not say of a disc
         packages.write(HOME / "info" / (info["id"] + ".json"), json.dumps(dict(info, **more), ensure_ascii=False).encode())
     packages.keep_discs(HOME, info["rom"], [d[0] for d in discs[1:]])
