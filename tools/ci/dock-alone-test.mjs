@@ -218,11 +218,11 @@ try {
     const words = (...w) => w.forEach((x) => window.maosPad(x));
     const at = () => keys.querySelector('.at').dataset.key;
     window.maos.openKeys(field);
-    words('ok', 'right', 'ok', 'space', 'up', 'ok', 'next', 'ok', 'next', 'erase');
+    words('ok', 'right', 'ok', 'space', 'next', 'ok', 'next', 'ok', 'next', 'erase');
     out.push(field.value, at());
     words('up');
     out.push(at());
-    words('left', 'prev', 'down', 'down');
+    words('left', 'left', 'prev', 'up');
     out.push(at());
     words('ok', 'menu');
     out.push(field.value, keys.hidden);
@@ -234,7 +234,7 @@ try {
     field.remove();
     return out.join();
   });
-  check(wrote === 'Az 2,0-1,upper,1-9,Az 2P,true,••••P,true,false', 'writing with the controller (' + wrote + ')');
+  check(wrote === 'Az 2,0-1,2-1,1-9,Az 2M,true,••••M,true,false', 'writing with the controller (' + wrote + ')');
   // Its network, asked each time: it says nothing when it comes back.
   check(await page.evaluate(() => {
     const was = window.MaOS.getWifiStatus;

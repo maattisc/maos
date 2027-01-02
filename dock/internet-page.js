@@ -29,7 +29,7 @@
     place = e;
     const label = (e.labels && e.labels[0] && e.labels[0].innerText) || e.getAttribute('aria-label') || e.placeholder || '';
     try { e.setSelectionRange(e.value.length, e.value.length); } catch { /* it has none */ }
-    if (e.getBoundingClientRect().bottom > innerHeight * 0.38) e.scrollIntoView({ block: 'start' });
+    if (e.getBoundingClientRect().bottom > innerHeight * 0.6) e.scrollIntoView({ block: 'start' });
     browser.runtime.sendMessage({
       field: { label: label.trim().split('\n')[0].slice(0, 40), shown: shown(), signs: /password|email|url/.test(e.type), enter: last(e) },
     });

@@ -9,22 +9,23 @@
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-  padding: 1.6vh var(--s4) var(--s2);
+  padding: 1.2vh var(--s4) 1.4vh;
   border-top: 1px solid var(--line);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
 }
 .keys[hidden] { display: none; }
-.keys-text { display: flex; align-items: baseline; width: 112vh; height: 6.4vh; white-space: pre; overflow: hidden; }
+.keys-text, .keys-row, .keys-words { display: flex; box-sizing: border-box; width: 124vh; }
+.keys-text { align-items: baseline; height: 5.8vh; white-space: pre; overflow: hidden; }
 .keys-text span { margin-right: var(--s2); color: var(--text-3); font-size: var(--fs-s); }
-.keys-text b { padding-right: 0.3vh; border-right: 0.3vh solid var(--accent); font-size: var(--fs-l); font-weight: 500; line-height: 1.15; }
-.keys-row { display: flex; width: 112vh; margin-top: 1.1vh; }
+.keys-text b { padding-right: 0.3vh; border-right: 0.3vh solid var(--accent); font-size: 4.6vh; font-weight: 500; line-height: 1.15; }
+.keys-row { margin-top: 1vh; }
 .key {
   flex: 1 1 0;
   box-sizing: border-box;
-  height: 6.6vh;
-  margin: 0 1.1vh 0 0;
+  height: 6.4vh;
+  margin: 0 1vh 0 0;
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: 1.6vh;
@@ -36,8 +37,15 @@
   cursor: pointer;
 }
 .key:last-child { margin-right: 0; }
-.key.word { flex-grow: 1.6; font-size: var(--fs-s); }
-.key.space { flex-grow: 3; }
-.key.on { background: var(--surface-2); border-color: var(--accent); }
-.key.done { border-color: transparent; background: var(--accent); color: #fff; }
-.key.at { outline: calc(3 * var(--px)) solid var(--accent); outline-offset: calc(1 * var(--px)); }
+.key.at { border-color: transparent; background: var(--accent); color: #fff; }
+.keys-words { justify-content: space-between; margin-top: 1.4vh; }
+.keys-word { display: flex; align-items: center; height: 4.6vh; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-xs); font-weight: 500; cursor: pointer; }
+.keys-word.on { color: var(--accent-text); }
+.keys-word i { margin-right: var(--s1); padding: 0 1.2vh; border-radius: 1vh; background: var(--line); color: var(--text); font-size: 2.5vh; font-style: normal; font-weight: 600; line-height: 3.8vh; }
+.keys-word.on i { background: var(--accent); color: #fff; }
+/* The four buttons, the one to press in the dark: the same for every controller. */
+.keys-word .four { position: relative; width: 4.2vh; height: 4.2vh; padding: 0; background: none; }
+.four s { position: absolute; width: 1.5vh; height: 1.5vh; border-radius: 50%; background: var(--text-3); opacity: .55; }
+.four s:nth-child(1) { left: 1.35vh; top: 0; } .four s:nth-child(2) { left: 2.7vh; top: 1.35vh; }
+.four s:nth-child(3) { left: 1.35vh; top: 2.7vh; } .four s:nth-child(4) { left: 0; top: 1.35vh; }
+.four.top s:nth-child(1), .four.left s:nth-child(4) { background: var(--text); opacity: 1; }

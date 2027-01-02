@@ -222,7 +222,9 @@ closes it; what is written stays. It is drawn and driven in one place,
 |---|---|
 | Square (X), held too | Erases |
 | Triangle (Y) | A space |
-| L1, R1 | Capital, signs |
+| L1 | Capital |
+| R1 | The next keys: letters, digits and signs, accents and rare signs |
 | Options (Start) | OK |
 
+These are said at the bottom, in place of keys: three rows are enough, and the page stays in sight.
 Its ring goes round the edges. An address or a password has `@ / - .` among its letters.

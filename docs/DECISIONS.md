@@ -4,6 +4,13 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — A low keyboard: three rows, the rest on the buttons
+
+**Decided** (UI 0.9.135, Dock 0.7.22): three rows of letters, over the bottom third of the screen. The digits, the signs
+and the accents come in their place with R1; erasing, the space, the capital and OK are no longer keys but
+buttons of the controller, said on one line.
+**Why:** the owner found that it took the whole screen. It took 57 % of its height; now 37 %.
+
 ## 2027-01-02 — One keyboard, for maOS and for Internet's pages
 
 **Decided** (Dock 0.7.21, UI 0.9.134, shell 0.4.103): `ui/js/keyboard.js` draws and drives the keyboard. maOS
