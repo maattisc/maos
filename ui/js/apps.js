@@ -1,4 +1,4 @@
-// apps.js: maOS's own apps (YouTube, Internet, Bibliothèque, Manettes, Manette), the same on
+// apps.js: maOS's own apps (YouTube, Navigateur, Bibliothèque, Manettes, Manette), the same on
 // every console.
 //
 // The games and the other apps belong to each console and are not written
@@ -37,14 +37,14 @@ window.MAOS_APPS = [
   },
   {
     id: 'internet',
-    name: 'Internet',
+    name: 'Navigateur',
     category: 'Application',
     library: true,
     open: 'program',                   // Firefox without ads (dock/internet.py)
-    colors: ['#8f8bff', '#5b54e6'],
+    colors: ['#63e6b4', '#12b89a'],
     icon: `<svg viewBox="1 1 46 46" fill="none">
       <circle cx="24" cy="24" r="19.5" fill="white"/>
-      <path d="M5 17.2h38M5 30.8h38M24 4.5c-11 11.5 -11 27.5 0 39M24 4.5c11 11.5 11 27.5 0 39" stroke="#5b54e6" stroke-width="3"/>
+      <path d="M5 17.2h38M5 30.8h38M24 4.5c-11 11.5 -11 27.5 0 39M24 4.5c11 11.5 11 27.5 0 39" stroke="#12b89a" stroke-width="3"/>
     </svg>`,
   },
   {

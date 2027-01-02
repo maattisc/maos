@@ -130,10 +130,15 @@ class Pointer:
         self.send((self.mouse, 2, struct.pack("<III", self.now(), which, 1 if down else 0)), (self.mouse, 4, b""))
 
     def scroll(self, x, y):
-        t = self.now()
-        said = [(self.mouse, 5, struct.pack("<I", 2))]                          # continuous
-        said += [(self.mouse, 3, struct.pack("<IIi", t, axis, round(v * 256))) for axis, v in ((0, y), (1, x)) if v]
-        self.send(*said, (self.mouse, 4, b""))
+        # One way at a time, each with its source after it: the display gives the source to the way said
+        # last only, and stops (wlroots 0.18, an assertion) when two ways come together from two sources.
+        t, said = self.now(), []
+        for axis, v in ((0, y), (1, x)):
+            if v:
+                said += [(self.mouse, 3, struct.pack("<IIi", t, axis, round(v * 256))),
+                         (self.mouse, 5, struct.pack("<I", 2)), (self.mouse, 4, b"")]          # 2: continuous
+        if said:
+            self.send(*said)
 
     def key(self, name, down):
         self.send((self.keys, 1, struct.pack("<III", self.now(), KEYS[name], 1 if down else 0)))
