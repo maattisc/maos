@@ -10,6 +10,7 @@
   var $ = M.$;
   var box = $('keys');
   var field = null;                    // the text field being written in
+  var after = null;                    // who waits for what is written
   var upper = false, signs = false;
 
   var LETTERS = ['1234567890', 'azertyuiop', 'qsdfghjklm', "wxcvbn'-._", 'éèêëàâçîïô'];
@@ -44,6 +45,7 @@
     box.querySelector('.signs').classList.toggle('on', signs);
     var v = field.value;                // a password: only its last letter
     $('keys-value').textContent = field.type === 'password' && v ? new Array(v.length).join('•') + v.slice(-1) : v;
+    box.firstChild.scrollLeft = 1e6;    // its end, when it is long
   }
 
   function write(v) {
@@ -54,32 +56,35 @@
   function capitals() { return field.getAttribute('autocapitalize') === 'characters'; }
 
   M.isKeysOpen = function () { return !box.hidden; };
-  M.openKeys = function (input) {
+  // `done(text, ok)`: once closed, by OK or not.
+  M.openKeys = function (input, done) {
     field = input;
+    after = done || null;
     signs = false;
-    upper = capitals() || (field.type !== 'password' && !field.value);   // a name starts with a capital
+    upper = capitals() || (field.type !== 'password' && !field.value && field.autocapitalize !== 'none');   // a name starts with a capital
     draw();
     box.hidden = false;
     M.sfx.select();
     M.padSettle(box.querySelector('[data-key="1-0"]'));
   };
-  M.closeKeys = function () {
+  M.closeKeys = function (ok) {
     if (box.hidden) return;
     box.hidden = true;
-    var was = field;
-    field = null;
+    var was = field, done = after;
+    field = after = null;
     M.sfx.back();
+    if (done) { done(was.value, ok === true); return; }
     M.padSettle(was.isConnected ? was : null);
   };
 
-  M.addLayer('keys', { isOpen: M.isKeysOpen, back: M.closeKeys, ring: function () { return box; } });
+  M.addLayer('keys', { isOpen: M.isKeysOpen, back: function () { M.closeKeys(); }, ring: function () { return box; } });
 
   box.addEventListener('click', function (e) {
     var b = e.target.closest('[data-key]');
     if (!b || !field) return;
     if (!field.isConnected) { M.closeKeys(); return; }                    // its page was drawn again
     var k = b.dataset.key;
-    if (k === 'done') { M.closeKeys(); return; }
+    if (k === 'done') { M.closeKeys(true); return; }
     M.sfx.select();
     M.haptic(10);
     if (k === 'upper') upper = !upper;

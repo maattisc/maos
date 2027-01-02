@@ -150,7 +150,7 @@
   }
 
   var builtIn = (window.MAOS_APPS || []).filter(function (a) {
-    if (a.open === 'program') return M.place === 'dock' && !!M.bridge.openProgram;   // shell 0.7.19+
+    if (a.open === 'program') return M.place === 'dock' && !!M.bridge[a.needs || 'openProgram'];   // shell 0.7.19+
     if (a.open === 'controllers') return M.place === 'dock' && !!M.bridge.movePlayer;
     if (a.open === 'remote') return M.place !== 'dock' && !!(M.bridge && M.bridge.startRemotePad);   // shell 0.4.94+
     return true;

@@ -1,0 +1,321 @@
+"""maOS on the Kubb: Internet without ads, with the controller (docs/KUBB.md, "Internet").
+
+Debian's Firefox, full screen over maOS's page like the games, with uBlock
+Origin and a small extension of ours (internet-main.js, internet-page.js). The
+left stick is a mouse (pointer.py), the right one scrolls; a text is written
+with maOS's own keyboard, the page put away meanwhile (xwindow.py). Home closes
+it: the pages open are there again the next time."""
+import hashlib
+import json
+import os
+import pathlib
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import zipfile
+
+import pointer
+import saves
+import server
+import xwindow
+
+HERE = pathlib.Path(__file__).resolve().parent
+FIREFOX = pathlib.Path("/usr/lib/firefox-esr/firefox-esr")
+USER = pathlib.Path.home() / ".local/share/maos-internet"        # its own home: the pages open, the accounts
+VERSION = "1.78.2"
+URL = f"https://github.com/gorhill/uBlock/releases/download/{VERSION}/uBlock0_{VERSION}.firefox.signed.xpi"
+SHA256 = "8e2ab7a53250b3543318fe5bf98c5017333296b5d24d6070add67142818d10fe"
+BLOCKER, OURS = "uBlock0@raymondhill.net", "internet@maos.invalid"
+START = "https://www.google.com/"
+# What uBlock Origin has by itself, and: the French ads, the cookie notices, no site on the home network.
+LISTS = ["user-filters", "ublock-filters", "ublock-badware", "ublock-privacy", "ublock-unbreak", "ublock-quick-fixes",
+         "easylist", "easyprivacy", "urlhaus-1", "plowe-0", "FRA-0", "fanboy-cookiemonster", "ublock-cookies-easylist", "block-lan"]
+PREFS = {
+    "intl.locale.requested": "fr", "intl.accept_languages": "fr, fr-fr, en-us, en",
+    # Read from the sofa; sent back to where it was.
+    "layout.css.devPixelsPerPx": "1.5", "browser.startup.page": 3, "browser.startup.homepage": START,
+    "browser.sessionstore.interval": 5000, "browser.sessionstore.max_resumed_crashes": -1,
+    # Ours is not signed by Mozilla; both are put there by maOS.
+    "xpinstall.signatures.required": False, "extensions.autoDisableScopes": 0, "extensions.startupScanScopes": 1,
+    # No question nor welcome over the page.
+    "browser.aboutwelcome.enabled": False, "browser.preonboarding.enabled": False, "browser.startup.homepage_override.mstone": "ignore",
+    "browser.shell.checkDefaultBrowser": False, "browser.tabs.warnOnClose": False, "browser.warnOnQuit": False,
+    "browser.translations.automaticallyPopup": False, "signon.rememberSignons": False, "browser.formfill.enable": False,
+    "extensions.formautofill.addresses.enabled": False, "extensions.formautofill.creditCards.enabled": False,
+    "privacy.popups.showBrowserMessage": False, "full-screen-api.warning.timeout": 0,
+    "permissions.default.desktop-notification": 2, "permissions.default.geo": 2, "permissions.default.camera": 2,
+    "permissions.default.microphone": 2, "permissions.default.xr": 2,
+    "datareporting.policy.dataSubmissionEnabled": False, "datareporting.healthreport.uploadEnabled": False,
+    "toolkit.telemetry.reportingpolicy.firstRun": False, "app.normandy.enabled": False,
+}
+MANIFEST = {
+    "manifest_version": 2, "name": "maOS", "version": "1.0",
+    "browser_specific_settings": {"gecko": {"id": OURS}},
+    "permissions": ["<all_urls>", "tabs", "webNavigation", "nativeMessaging", "downloads"],
+    "background": {"scripts": ["internet-main.js"]},
+    "content_scripts": [{"matches": ["<all_urls>"], "js": ["internet-page.js"], "all_frames": True, "match_about_blank": True,
+                         "run_at": "document_start"}],
+}
+FASTEST, SCROLL = 1700, 1500              # pixels a second, the stick all the way
+TICK = 1 / 120
+CROSS = ("up", "down", "left", "right")
+
+
+def blocker():
+    """uBlock Origin: its published release, downloaded once. Firefox keeps it up to date."""
+    f = USER / "profile/extensions" / f"{BLOCKER}.xpi"
+    if f.is_file():
+        return
+    sha = hashlib.sha256()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=USER, delete=False) as out:
+        try:
+            with server.ask(URL) as r:
+                while part := r.read(1 << 20):
+                    sha.update(part)
+                    out.write(part)
+            if sha.hexdigest() != SHA256:
+                raise OSError("uBlock Origin is not the pinned one")
+            os.replace(out.name, f)
+        finally:
+            pathlib.Path(out.name).unlink(missing_ok=True)
+
+
+def settings(line):
+    """Its profile, and what Firefox reads in its home: the blocker's lists, the way to this shell."""
+    profile = USER / "profile"
+    (profile / "extensions").mkdir(parents=True, exist_ok=True)
+    saves.write(profile / "user.js", "".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in PREFS.items()).encode())
+    with zipfile.ZipFile(USER / "ours.new", "w") as z:
+        z.writestr("manifest.json", json.dumps(MANIFEST))
+        for n in ("internet-main.js", "internet-page.js"):
+            z.write(HERE / n, n)
+    os.replace(USER / "ours.new", profile / "extensions" / f"{OURS}.xpi")
+    relay = USER / "relay.sh"
+    saves.write(relay, f'#!/bin/sh\nexec "{sys.executable}" "{HERE / "internet.py"}" "{line}"\n'.encode())
+    relay.chmod(0o700)
+    for d in (".mozilla", ".config/mozilla"):
+        for kind, name, more in (
+                ("native-messaging-hosts", "maos", {"type": "stdio", "path": str(relay), "allowed_extensions": [OURS]}),
+                ("managed-storage", BLOCKER, {"type": "storage", "data": {"toOverwrite": {"filterLists": LISTS}}})):
+            (USER / d / kind).mkdir(parents=True, exist_ok=True)
+            saves.write(USER / d / kind / f"{name}.json", json.dumps({"name": name, "description": "maOS", **more}).encode())
+
+
+def relay(line):
+    """Started by Firefox for our extension: its words to this shell, and back."""
+    s = socket.socket(socket.AF_UNIX)
+    s.connect(line)
+
+    def back():
+        while got := s.recv(65536):
+            os.write(1, got)
+        os._exit(0)
+    threading.Thread(target=back, daemon=True).start()
+    while got := os.read(0, 65536):
+        s.sendall(got)
+
+
+class Internet:
+    """On the TV as a game is (maos-dock.py, Dock.game), without a save."""
+    last = None
+
+    def __init__(self, dock):
+        self.dock = dock
+        self.proc = self.line = self.mouse = self.windows = None
+        self.state = "loading"
+        self.done = self.stopping = False
+        self.sticks = (0, 0, 0, 0)
+        self.open = threading.Event()     # Firefox is there, our extension with it
+        self.back = 0.0                   # when the keyboard closed
+        self.field = None                 # what is being written
+        self.frame = None                 # the page behind the keyboard (BMP)
+        self.frames = 0
+        self.tmp = None
+
+    def tell(self, state, **more):
+        print(f"internet: {state}", flush=True)
+        self.state = state
+        self.last = json.dumps(dict(state=state, name="Internet", program=True, **more))
+        self.dock.to_pages("maosDockGame", [self.last])
+
+    def playing(self):
+        return self.state == "playing"
+
+    def run(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="maos-internet-", dir=os.environ.get("XDG_RUNTIME_DIR")))
+        try:
+            self.tell("loading")
+            if not FIREFOX.is_file():
+                raise OSError("Firefox is not here")
+            USER.mkdir(parents=True, exist_ok=True)
+            settings(self.tmp / "line")
+            blocker()
+            listen = socket.socket(socket.AF_UNIX)
+            listen.bind(str(self.tmp / "line"))
+            listen.listen(1)
+            self.mouse = pointer.Pointer()
+            if self.stopping:
+                return self.tell("ended")
+            display = os.environ.get("DISPLAY") or ":0"
+            # Without the session's bus it would not leave the service's group: it ends with maOS's shell.
+            env = dict(os.environ, HOME=str(USER), LANG="fr_FR.UTF-8", DISPLAY=display, GDK_BACKEND="x11", MOZ_ENABLE_WAYLAND="0",
+                       DBUS_SESSION_BUS_ADDRESS="disabled:")
+            self.proc = subprocess.Popen([FIREFOX, "--no-remote", "--profile", USER / "profile", "--kiosk"],
+                                         env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.windows = xwindow.Windows(self.proc.pid, display)
+            threading.Thread(target=self.hear, args=(listen,), daemon=True).start()
+            threading.Thread(target=self.glide, daemon=True).start()
+            for _ in range(200):
+                if self.open.wait(.1) or self.proc.poll() is not None:
+                    break
+            if not self.stopping:
+                self.mouse.place(.5, .5)
+                self.tell("playing")
+            if self.proc.wait() == 0 or self.stopping:
+                self.tell("ended")
+            else:
+                self.tell("ended", error="Internet s'est arrêté")
+        except (OSError, struct.error) as e:
+            print(f"internet: {e}", flush=True)
+            self.tell("ended", error="Internet ne peut pas démarrer")
+        finally:
+            self.done = True
+            if self.mouse:
+                try:
+                    self.mouse.place(1, 1)
+                except OSError:
+                    pass
+                self.mouse.close()
+            shutil.rmtree(self.tmp, ignore_errors=True)
+
+    # ------------------------------------------------------ The extension ----
+    def hear(self, listen):
+        try:
+            self.line, _ = listen.accept()
+            self.open.set()
+            with self.line.makefile("rb") as f:
+                while head := f.read(4):
+                    m = json.loads(f.read(struct.unpack("=I", head)[0]))
+                    if m.get("field") and self.playing():
+                        self.write(m["field"])
+                    elif m.get("enter"):
+                        self.mouse.press("enter")
+        except (OSError, ValueError, struct.error) as e:
+            print(f"internet: {e}", flush=True)
+        finally:
+            listen.close()
+
+    def ask(self, **what):
+        data = json.dumps(what).encode()
+        try:
+            if self.line:
+                self.line.sendall(struct.pack("=I", len(data)) + data)
+        except OSError:
+            pass                          # it is closing
+
+    # --------------------------------------------------------- To write -------
+    def write(self, field):
+        """maOS's keyboard, over the page as it was."""
+        self.sticks = (0, 0, 0, 0)
+        self.field = field
+        self.frame = self.windows.picture()
+        self.frames += 1
+        self.tell("writing", value=field.get("value", ""), label=field.get("label", ""), password=bool(field.get("password")),
+                  frame=f"/dock/game-frame?{self.frames}" if self.frame else "")
+        self.windows.hide()
+
+    def written(self, text, sent):
+        """The keyboard closed: the text, and whether it was OK or only back."""
+        field, self.field = self.field, None
+        if self.state != "writing" or field is None:
+            return False
+        self.windows.show()
+        self.back = time.monotonic()
+        self.tell("playing")
+        self.frame = None
+        if field.get("address"):
+            if sent:
+                self.ask(open=text)
+        elif text != field.get("value", "") or sent:
+            # The page has the keyboard's keys again a moment after it is back.
+            threading.Timer(.3, lambda: self.ask(write={"text": text, "more": bool(field.get("more")),
+                                                        "enter": bool(sent and field.get("enter"))})).start()
+        return True
+
+    # ------------------------------------------------------ The controller ----
+    def glide(self):
+        """The mouse and the page follow the sticks."""
+        was = time.monotonic()
+        while not self.done:
+            lx, ly, rx, ry = self.sticks
+            if not (lx or ly or rx or ry):
+                time.sleep(.01)
+                was = time.monotonic()
+                continue
+            time.sleep(TICK)
+            now = time.monotonic()
+            dt, was = min(.05, now - was), now
+            try:
+                if lx or ly:
+                    push = min(1, (lx * lx + ly * ly) ** .5 / 100)
+                    self.mouse.move(lx / 100 * push * FASTEST * dt, ly / 100 * push * FASTEST * dt)
+                if rx or ry:
+                    self.mouse.scroll(*(v / 100 * abs(v) / 100 * SCROLL * dt / 5 for v in (rx, ry)))
+            except OSError as e:
+                print(f"internet: {e}", flush=True)
+                return self.stop()
+
+    def axes(self, _, lx, ly, rx, ry, *__):
+        self.sticks = (lx, ly, rx, ry)
+
+    def pad(self, _, button, pressed):
+        if pressed and time.monotonic() - self.back < .4:
+            return                        # the button that closed the keyboard
+        try:
+            if button == "south":
+                self.mouse.button(pressed)
+            elif button in CROSS:         # the left stick is said as the cross too
+                if not pressed or max(map(abs, self.sticks[:2])) < 30:
+                    self.mouse.key(button, pressed)
+            elif pressed:
+                what = {"east": {"back": True}, "north": {"address": True}, "west": {"edit": True}, "l1": {"turn": -1},
+                        "r1": {"turn": 1}, "l2": {"zoom": -1}, "r2": {"zoom": 1}}.get(button)
+                if what:
+                    self.ask(**what)
+        except OSError:
+            self.stop()
+
+    # -------------------------------------------------------------- The end ----
+    def pause(self):
+        """Home, or the Kubb going to sleep."""
+        self.stop()
+
+    def stop(self):
+        self.stopping = True
+        threading.Thread(target=self.end, daemon=True).start()
+
+    def end(self):
+        self.ask(close=True)              # by itself it keeps the pages open for the next time
+        for how in (None, signal.SIGTERM, signal.SIGKILL):
+            if self.proc is None or self.proc.poll() is not None:
+                return
+            if how:
+                self.proc.send_signal(how)
+            try:
+                self.proc.wait(4)
+            except subprocess.TimeoutExpired:
+                continue
+
+    def menu(self, _):
+        return False
+
+
+if __name__ == "__main__":
+    relay(sys.argv[1])
