@@ -17,11 +17,11 @@
     try { lastUpdate = JSON.parse(bridge.getUpdateStatus()); } catch (e) { /* ignore */ }
   }
 
-  // One or two words: neither the version nor the reason, which change nothing for who reads.
+  // One or two words, and never the reason, which changes nothing for who reads.
   function updateLabel(u) {
     switch (u.state) {
       case 'checking': return 'Recherche…';
-      case 'downloading': return 'Téléchargement…';
+      case 'downloading': return 'Téléchargement ' + u.version;
       case 'installing': return 'Installation…';
       // A new shell, downloaded: installed (and maOS restarted) once no game or app is open.
       case 'waiting': return 'En attente';
