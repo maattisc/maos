@@ -139,7 +139,7 @@ Its tile opens Firefox (`dock/internet.py`; Debian's, updated with the system), 
 
 - **How**: the mouse and a few keys are said to the display (cage) in Wayland's words (`dock/pointer.py`); a text
   is written with maOS's keyboard (`ui/js/keyboard.js`), drawn over the page by a small extension
-  (`dock/internet-main.js`, `-page.js`, `-keys.js`), which sees when a field is chosen and does the rest. It speaks to the shell over a socket of
+  (`dock/internet-main.js`, `-page.js`, `-keys.js`), which sees when a field is chosen and does the rest; `-google.js` hides Google's AI Mode. It speaks to the shell over a socket of
   its own: no site reaches maOS, and the blocker refuses sites the home network.
 - **Where**: all in `~/.local/share/maos-internet` (accounts, pages open), one for the whole home; erased, it starts anew.
   The blocker is downloaded once (4.4 MB, one version, checked by its SHA-256), then Firefox keeps it up to date.

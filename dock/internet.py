@@ -61,7 +61,8 @@ MANIFEST = {
     "permissions": ["<all_urls>", "tabs", "webNavigation", "nativeMessaging", "downloads"],
     "background": {"scripts": ["internet-main.js"]},
     "content_scripts": [{"matches": ["<all_urls>"], "js": js, "all_frames": frames, "match_about_blank": True, "run_at": "document_start"}
-                        for js, frames in ((["internet-page.js"], True), (["keyboard.js", "internet-keys.js"], False))],
+                        for js, frames in ((["internet-page.js"], True), (["keyboard.js", "internet-keys.js"], False))]
+    + [{"matches": ["*://www.google.com/*", "*://www.google.fr/*"], "js": ["internet-google.js"], "run_at": "document_start"}],
     "web_accessible_resources": ["internet.css"],
 }
 # A page of ours, where the keyboard can be when it cannot be over the one shown (a site not found).
@@ -108,7 +109,7 @@ def settings(line, ui):
         z.writestr("manifest.json", json.dumps(MANIFEST))
         z.writestr("internet.css", dress(ui))
         z.writestr("internet.html", BLANK)
-        for f in (*(HERE / f"internet-{n}.js" for n in ("main", "page", "keys")), ui / "js/keyboard.js"):
+        for f in (*(HERE / f"internet-{n}.js" for n in ("main", "page", "keys", "google")), ui / "js/keyboard.js"):
             z.write(f, f.name)
     os.replace(USER / "ours.new", profile / "extensions" / f"{OURS}.xpi")
     fonts = USER / ".local/share/fonts"                              # maOS's, for the keyboard

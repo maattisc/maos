@@ -4,6 +4,13 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — Google without its AI Mode
+
+**Decided** (Dock 0.7.23): in Internet, our extension hides Google's AI Mode: its button, tab, history, and the
+buttons that open it under the search bar. The answers above the results stay.
+**Why:** asked for by the owner.
+**Not done:** the blocker's own filters, which did not take ours from its settings file.
+
 ## 2027-01-02 — Firefox speaks to the display itself
 
 **Decided** (Dock 0.7.22): Firefox runs on Wayland, no longer through X11. The display's last crash is kept
