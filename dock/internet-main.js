@@ -3,16 +3,32 @@
 const SEARCH = 'https://www.google.com/search?q=';
 const BLANK = browser.runtime.getURL('internet.html');      // where a page cannot be written over
 const dock = browser.runtime.connectNative('maos');
-let typing = null;                       // { tab, frame, enter }, or { tab, text } for an address
+let typing = null;                       // { tab, frame, enter }, or { tab, text } for an address; words, said, taken
 let moved = 0;                           // the pages that changed
 
 const now = async () => (await browser.tabs.query({ active: true, currentWindow: true }))[0];
 const keys = (tab, m) => browser.tabs.sendMessage(tab, m, { frameId: 0 }).catch(() => null);
 
+// The words to offer for the one being written; an accent left out is found.
+const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae');
+const LIST = WORDS.map((w) => [plain(w), w]);
+const begun = (text) => (text.match(/\p{L}+$/u) || [''])[0];
+function offers(text) {
+  const start = begun(text), low = start.toLowerCase(), bare = plain(start), out = [];
+  if (!start) return out;
+  for (const [p, w] of LIST) {
+    if (!(low === bare ? p.startsWith(bare) : w.startsWith(low)) || p.length <= bare.length) continue;
+    out.push(start.length > 1 && start === start.toUpperCase() ? w.toUpperCase() : start[0] === low[0] ? w : w[0].toUpperCase() + w.slice(1));
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
 async function write(where, field) {
   await stop(false);
-  if (await keys(where.tab, { open: field })) {
-    typing = where;
+  const said = field.shown || '';
+  if (await keys(where.tab, { open: { ...field, offers: field.words ? offers(said) : [] } })) {
+    typing = { ...where, words: field.words, said };
     dock.postMessage({ typing: true });
     return true;
   }
@@ -28,20 +44,28 @@ async function stop(ok) {
   else if (ok && was.enter) dock.postMessage({ enter: true });
 }
 let queue = Promise.resolve();           // the letters, one after the other
-const put = (letter) => {
+const put = (letter, whole) => {         // whole: a word offered, in place of its beginning
   queue = queue.then(async () => {
     const t = typing;
     if (!t) return;
+    const drop = whole ? begun(t.said).length : 0;
+    if (whole && !drop) return;
+    // The space after a word offered: only once another follows.
+    const text = t.taken && letter !== null && /[\p{L}\p{N}]/u.test(letter) ? ' ' + letter : letter;
+    t.taken = !!whole;
     let show;
-    if (t.text !== undefined) show = t.text = letter === null ? t.text.slice(0, -1) : t.text + letter;
-    else show = await browser.tabs.sendMessage(t.tab, { write: letter }, { frameId: t.frame });
-    if (show === null) await stop(false); else await keys(t.tab, { show });
+    if (t.text !== undefined) show = t.text = text === null ? t.text.slice(0, -1) : t.text.slice(0, t.text.length - drop) + text;
+    else show = await browser.tabs.sendMessage(t.tab, { write: text, drop }, { frameId: t.frame });
+    if (show === null) { await stop(false); return; }
+    t.said = show;
+    await keys(t.tab, { show, offers: t.words && !whole ? offers(show) : [] });
   }).catch(() => stop(false));
 };
 
 browser.runtime.onMessage.addListener((m, from) => {
   if (m.field && from.tab.active) write({ tab: from.tab.id, frame: from.frameId, enter: m.field.enter }, m.field);
   else if ('put' in m) put(m.put);
+  else if ('take' in m) put(m.take, true);
   else if ('done' in m) queue = queue.then(() => stop(m.done));
 });
 
@@ -64,7 +88,7 @@ async function open(text) { if (text.trim()) await browser.tabs.update((await no
 const DO = {
   word(w) { if (typing) keys(typing.tab, { word: w }); },
   async address() {
-    const field = { label: 'Adresse ou recherche', signs: true };
+    const field = { label: 'Adresse ou recherche', signs: true, words: true };
     const { id } = await now();
     if (await write({ tab: id, text: '' }, field)) return;
     await browser.tabs.update(id, { url: BLANK });               // a page that could not open

@@ -51,6 +51,7 @@ PREFS = {
     "privacy.popups.showBrowserMessage": False, "full-screen-api.warning.timeout": 0,
     "permissions.default.desktop-notification": 2, "permissions.default.geo": 2, "permissions.default.camera": 2,
     "permissions.default.microphone": 2, "permissions.default.xr": 2,
+    "print.enabled": False,
     "datareporting.policy.dataSubmissionEnabled": False, "datareporting.healthreport.uploadEnabled": False,
     "toolkit.telemetry.reportingpolicy.firstRun": False, "app.normandy.enabled": False,
 }
@@ -58,9 +59,10 @@ MANIFEST = {
     "manifest_version": 2, "name": "maOS", "version": "1.0",
     "browser_specific_settings": {"gecko": {"id": OURS}},
     "permissions": ["<all_urls>", "tabs", "webNavigation", "nativeMessaging", "downloads"],
-    "background": {"scripts": ["internet-main.js"]},
+    "background": {"scripts": ["internet-words.js", "internet-main.js"]},
     "content_scripts": [{"matches": ["<all_urls>"], "js": js, "all_frames": frames, "match_about_blank": True, "run_at": "document_start"}
-                        for js, frames in ((["internet-page.js"], True), (["keyboard.js", "internet-keys.js"], False))],
+                        for js, frames in ((["internet-page.js"], True), (["keyboard.js", "internet-keys.js"], False))]
+    + [{"matches": ["*://www.google.com/*", "*://www.google.fr/*"], "js": ["internet-google.js"], "run_at": "document_start"}],
     "web_accessible_resources": ["internet.css"],
 }
 # A page of ours, where the keyboard can be when it cannot be over the one shown (a site not found).
@@ -107,7 +109,7 @@ def settings(line, ui):
         z.writestr("manifest.json", json.dumps(MANIFEST))
         z.writestr("internet.css", dress(ui))
         z.writestr("internet.html", BLANK)
-        for f in (*(HERE / f"internet-{n}.js" for n in ("main", "page", "keys")), ui / "js/keyboard.js"):
+        for f in (*(HERE / f"internet-{n}.js" for n in ("words", "main", "page", "keys", "google")), ui / "js/keyboard.js"):
             z.write(f, f.name)
     os.replace(USER / "ours.new", profile / "extensions" / f"{OURS}.xpi")
     fonts = USER / ".local/share/fonts"                              # maOS's, for the keyboard
@@ -179,9 +181,10 @@ class Internet:
             self.mouse = pointer.Pointer()
             if self.stopping:
                 return self.tell("ended")
-            display = os.environ.get("DISPLAY") or ":0"
             # Without the session's bus it would not leave the service's group: it ends with maOS's shell.
-            env = dict(os.environ, HOME=str(USER), LANG="fr_FR.UTF-8", DISPLAY=display, GDK_BACKEND="x11", MOZ_ENABLE_WAYLAND="0",
+            # Straight to cage, not through X11: there, each menu is a window for cage, which stops (0.2.0,
+            # press_cursor_button) at a click after one that had the keyboard is hidden.
+            env = dict(os.environ, HOME=str(USER), LANG="fr_FR.UTF-8", GDK_BACKEND="wayland", MOZ_ENABLE_WAYLAND="1",
                        DBUS_SESSION_BUS_ADDRESS="disabled:")
             self.proc = subprocess.Popen([FIREFOX, "--no-remote", "--profile", USER / "profile", "--kiosk"],
                                          env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

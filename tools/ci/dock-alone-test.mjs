@@ -232,9 +232,17 @@ try {
     words('back');
     out.push(keys.hidden, !!document.querySelector('.key'));
     field.remove();
-    return out.join();
+    // Words offered: one for a button, nothing for an empty place.
+    const took = [];
+    const board = window.maosKeyboard(keys, { take: (w) => took.push(w), put: (c) => took.push(c), done: () => {} });
+    board.show('', ['crois', 'création']);
+    ['word2', 'word1', 'word3'].forEach((w) => board.word(w));
+    board.show('', ['un', 'deux', 'trois']);
+    board.word('word3');
+    board.close();
+    return out.concat(took).join();
   });
-  check(wrote === 'Az 2,0-1,2-1,1-9,Az 2M,true,••••M,true,false', 'writing with the controller (' + wrote + ')');
+  check(wrote === 'Az 2,0-1,2-1,1-9,Az 2M,true,••••M,true,false,création,trois', 'writing with the controller (' + wrote + ')');
   // Its network, asked each time: it says nothing when it comes back.
   check(await page.evaluate(() => {
     const was = window.MaOS.getWifiStatus;

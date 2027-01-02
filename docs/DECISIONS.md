@@ -4,12 +4,33 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
-## 2027-01-02 — A low keyboard: three rows, the rest on the buttons
+## 2027-01-02 — A low keyboard that offers words
 
-**Decided** (UI 0.9.135, Dock 0.7.22): three rows of letters, over the bottom third of the screen. The digits, the signs
-and the accents come in their place with R1; erasing, the space, the capital and OK are no longer keys but
-buttons of the controller, said on one line.
-**Why:** the owner found that it took the whole screen. It took 57 % of its height; now 37 %.
+**Decided** (UI 0.9.135, Dock 0.7.24): three rows of letters. The digits, the signs and the accents come in their
+place with R1; erasing, the space, the capital and OK are buttons of the controller, said on the sides. What is
+written is said in the keyboard only when its field is not seen above it. In Internet, three words are offered
+for the one being written, each taken with one button (L2, R3, R2): 15,000 French words, kept in the console.
+**Why:** the owner found that it took the whole screen: 57 % of its height; now 24 %, 31 % with the words.
+Steps and presses for a letter, over the 20,000 most used French words: AZERTY in three rows 3.99; with the digits
+beside the letters 4.56 to 4.69, above them 4.32; in two rows 4.51; alphabetical 4.22; with three words offered 2.08
+(2.57 for what one searches, 3.59 without).
+**Not done:** words learnt from what is written: everyone in the house shares Internet.
+
+## 2027-01-02 — Google without its AI Mode
+
+**Decided** (Dock 0.7.23): in Internet, our extension hides Google's AI Mode: its button, tab, history, and the
+buttons that open it under the search bar. The answers above the results stay.
+**Why:** asked for by the owner.
+**Not done:** the blocker's own filters, which did not take ours from its settings file.
+
+## 2027-01-02 — Firefox speaks to the display itself
+
+**Decided** (Dock 0.7.22): Firefox runs on Wayland, no longer through X11. The display's last crash is kept
+on the Kubb (`~/dock/crash`).
+**Why:** the display (cage 0.2.0) stopped while the owner was searching, and maOS with it. Its trace: a click
+when no window has the keyboard (`press_cursor_button` asks nothing first). That comes when an X11 window is
+hidden without being closed. Through X11, each menu of Firefox was also such a window, out of its place.
+**Not done:** our own build of cage: one more program to keep up to date.
 
 ## 2027-01-02 — One keyboard, for maOS and for Internet's pages
 

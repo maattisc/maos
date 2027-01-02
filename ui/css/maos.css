@@ -1218,6 +1218,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .save-info { display: flex; flex-direction: column; min-width: 0; }
 .save-info small { margin-top: 0.4vh; color: var(--text-3); font-size: var(--fs-xs); }
+#update-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* it changes under the eyes: the row stays as high */
 
 /* --------------------------------------------------------------- Slider ---- */
 /* A thick rounded track, blue up to the value (--fill), and a white knob. */

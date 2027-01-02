@@ -33,6 +33,7 @@ KEYS = {0x130: "south", 0x131: "east", 0x133: "north", 0x134: "west", 0x136: "l1
         0x220: "up", 0x221: "down", 0x222: "left", 0x223: "right"}
 WORDS = {"south": "ok", "east": "back", "start": "menu", "l1": "prev", "r1": "next",   # Pads.menuWord
          "north": "space"}                   # the keyboard's; "erase" is held like a way (menu_way)
+OFFERED = {"l2": "word1", "r3": "word2", "r2": "word3"}                # the keyboard's too, where it offers words (internet.py)
 WAYS = ("up", "down", "left", "right")
 FIRST, NEXT = 0.3, 0.09                    # a way held repeats
 
@@ -378,10 +379,14 @@ class Pads:
                 self.dock.button("maosAppPad", [player, b, True])
             p.told, p.way = held, None
             return
-        p.told, p.sent = p.held() - set(WAYS), None      # what closes a menu is not the game's
+        was, p.sent = p.told, None
+        p.told = p.held() - set(WAYS)                    # what closes a menu is not the game's
         for b in pressed:
             if b in WORDS:
                 self.dock.button("maosPad", [WORDS[b]])
+        if getattr(self.dock.game, "typing", False):     # a trigger may be no button: pulled is enough
+            for b in sorted(OFFERED.keys() & (p.told - was)):
+                self.dock.button("maosPad", [OFFERED[b]])
         way = p.menu_way()
         if way != p.way:
             p.way, p.again = way, time.monotonic() + FIRST

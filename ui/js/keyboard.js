@@ -2,7 +2,7 @@
 // its own fields (keys.js) and for the pages of the Kubb's browser
 // (dock/internet-keys.js): the same keys, the same buttons.
 // Low, so that what is being filled in stays in sight: three rows of letters;
-// what is not a letter has its button, said at the bottom.
+// what is not a letter has its button, said on the sides.
 
 (function () {
   'use strict';
@@ -14,14 +14,18 @@
   ];
   var ADDRESS = 'wxcvbn@/-.';          // instead of the third: an address, a password
   // Each with its button: a word, or the one of the four (bottom, right, left, top).
-  var WORDS = [['erase', 'Effacer', 'left'], ['space', 'Espace', 'top'], ['upper', 'Maj', 'L1'], ['sheet', '123', 'R1'], ['done', 'OK', '']];
+  var LEFT = [['upper', 'Maj', 'L1'], ['erase', 'Effacer', 'left']];
+  var RIGHT = [['sheet', '123', 'R1'], ['space', 'Espace', 'top'], ['done', 'OK', 'Options']];
   var NEXT = ['123', 'éà', 'abc'];
+  var OFFERS = ['L2', 'R3', 'R2'];
 
-  // box: where to draw it. o: label, signs (an address, a password), upper (starts so),
-  // capitals (always so), put(letter), erase(), done(ok), key() (one was pressed).
+  // box: where to draw it. o: signs (an address, a password), upper (starts so),
+  // capitals (always so), put(letter), erase(), done(ok), key() (one was pressed);
+  // label: what is written is said here too (its field is out of sight, or hides it);
+  // take(word): words are offered, given to show().
   window.maosKeyboard = function (box, o) {
     var upper = !!(o.upper || o.capitals), sheet = 0;
-    var row = 0, col = 0;
+    var row = 0, col = 0, keys = [], words = {}, offered = [];
 
     function el(tag, cls, text) {
       var e = document.createElement(tag);
@@ -36,23 +40,38 @@
       b.dataset.key = name;
       return b;
     }
-    var line = el('div', 'keys-text'), value = el('b'), keys = [], words = {};
-    line.append(el('span', '', o.label), value);
-    box.replaceChildren(line);
+    function side(list) {
+      var s = el('div', 'keys-side');
+      list.forEach(function (w) {
+        var four = /^(left|top)$/.test(w[2]), sign = el('i', four ? 'four ' + w[2] : '', four ? '' : w[2]);
+        if (four) sign.append(el('s'), el('s'), el('s'), el('s'));
+        words[w[0]] = button('keys-word', w[0]);
+        words[w[0]].append(sign, el('span', '', w[1]));
+        s.append(words[w[0]]);
+      });
+      return s;
+    }
+    var top = el('div', 'keys-top'), line = el('div', 'keys-text'), value = el('b'), rows = el('div', 'keys-rows');
+    if (o.label !== undefined) {
+      line.append(el('span', '', o.label), value);
+      top.append(line);
+    }
+    if (o.take) OFFERS.forEach(function (sign, i) {
+      offered.push(button('keys-offer', 'word' + (i + 1)));
+      offered[i].append(el('i', '', sign), el('span'));
+      top.append(offered[i]);
+    });
     for (var y = 0; y < 3; y++) {
       var r = el('div', 'keys-row');
       keys.push([]);
       for (var x = 0; x < 10; x++) { keys[y].push(button('key', y + '-' + x)); r.append(keys[y][x]); }
-      box.append(r);
+      rows.append(r);
     }
-    var foot = el('div', 'keys-words');
-    WORDS.forEach(function (w) {
-      var b = words[w[0]] = button('keys-word ' + w[0], w[0]), sign = el('i', /^(left|top)$/.test(w[2]) ? 'four ' + w[2] : '');
-      if (/^(left|top)$/.test(w[2])) sign.append(el('s'), el('s'), el('s'), el('s')); else sign.textContent = w[2] || 'Options';
-      b.append(sign, el('span', '', w[1]));
-      foot.append(b);
-    });
-    box.append(foot);
+    var main = el('div', 'keys-main');
+    main.append(side(LEFT), rows, side(RIGHT));
+    box.replaceChildren(main);
+    if (top.firstChild) box.prepend(top);
+    offer([]);
     paint();
     box.hidden = false;
 
@@ -71,8 +90,16 @@
       if (was) was.classList.remove('at');
       keys[row][col].classList.add('at');
     }
+    function offer(list) {
+      offered.forEach(function (b, i) {
+        b.lastChild.textContent = list[i] || '';
+        b.classList.toggle('none', !list[i]);
+      });
+    }
     function move(dx, dy) { col = (col + dx + 10) % 10; row = (row + dy + 3) % 3; ring(); }
     function press(k) {
+      var n = /^word[123]$/.test(k) ? k[4] - 1 : -1, word = n < 0 ? '' : offered[n] && offered[n].lastChild.textContent;
+      if (n >= 0 && !word) return;
       if (o.key) o.key();
       if (k === 'done') { o.done(true); return; }
       if (k === 'upper') upper = !upper;
@@ -80,7 +107,7 @@
       else if (k === 'erase') o.erase();
       else if (k === 'space') o.put(' ');
       else {
-        o.put(k);
+        if (word) { offer([]); o.take(word); } else o.put(k);
         if (!o.capitals) upper = false;
       }
       paint();
@@ -96,7 +123,7 @@
     };
 
     return {
-      word: function (w) {             // the menus' (pad.js), and two more
+      word: function (w) {             // the menus' (pad.js), and a few more
         switch (w) {
           case 'up': move(0, -1); break;
           case 'down': move(0, 1); break;
@@ -106,13 +133,14 @@
           case 'prev': press('upper'); break;
           case 'next': press('sheet'); break;
           case 'menu': press('done'); break;
-          case 'erase': case 'space': press(w); break;
+          case 'erase': case 'space': case 'word1': case 'word2': case 'word3': press(w); break;
           case 'back': o.done(false); break;
         }
       },
-      show: function (text) {
+      show: function (text, list) {
         value.textContent = text;
         line.scrollLeft = 1e6;         // its end, when it is long
+        offer(list || []);
       },
       close: function () {
         box.hidden = true;

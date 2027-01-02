@@ -192,4 +192,4 @@ Full procedure, from a bare phone to the rooted crDroid console:
 
 ## License
 
-maOS is free software under the GNU GPL v3 (`LICENSE`). It embeds LibretroDroid (GPL-3.0) and runs libretro cores; Inter (OFL) keeps its own license.
+maOS is free software under the GNU GPL v3 (`LICENSE`). It embeds LibretroDroid (GPL-3.0) and runs libretro cores; Inter (OFL) keeps its own license. The words the keyboard offers come from wordfreq's data (Robyn Speer, CC BY-SA 4.0).

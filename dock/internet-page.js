@@ -22,20 +22,26 @@
   };
   // What the keyboard shows of it: its last line; of a password, only its last letter.
   const shown = () => {
-    const text = place.isContentEditable ? place.innerText : place.value;
-    return place.type === 'password' ? '•'.repeat(Math.max(0, text.length - 1)) + text.slice(-1) : text.trimEnd().split('\n').pop() + text.match(/ *$/)[0];
+    const text = place.isContentEditable ? place.innerText.replace(/\n+$/, '').replace(/\u00a0/g, ' ') : place.value;
+    return place.type === 'password' ? '•'.repeat(Math.max(0, text.length - 1)) + text.slice(-1) : text.split('\n').pop();
   };
   const choose = (e) => {
     place = e;
     const label = (e.labels && e.labels[0] && e.labels[0].innerText) || e.getAttribute('aria-label') || e.placeholder || '';
     try { e.setSelectionRange(e.value.length, e.value.length); } catch { /* it has none */ }
-    if (e.getBoundingClientRect().bottom > innerHeight * 0.6) e.scrollIntoView({ block: 'start' });
+    const low = (at) => e.getBoundingClientRect().bottom > innerHeight * at;
+    if (low(0.6)) e.scrollIntoView({ block: 'center', behavior: 'instant' });
+    // The keyboard says what is written when it is not seen above it (in a frame: who knows).
+    const unseen = e.type === 'password' || window !== top || low(0.66), signs = /password|email|url/.test(e.type);
     browser.runtime.sendMessage({
-      field: { label: label.trim().split('\n')[0].slice(0, 40), shown: shown(), signs: /password|email|url/.test(e.type), enter: last(e) },
+      field: { label: unseen ? label.trim().split('\n')[0].slice(0, 40) : undefined, shown: shown(), signs, enter: last(e),
+        words: !signs && !/^(tel|number)$/.test(e.type) },
     });
   };
 
   addEventListener('click', (click) => {
+    // No file to send from the Kubb, and these windows are not made for a controller.
+    if (click.target.localName === 'input' && /^(file|color)$/.test(click.target.type)) { click.preventDefault(); return; }
     if (!click.isTrusted) return;
     const on = click.composedPath();
     const before = place;
@@ -45,7 +51,8 @@
     }, 120);
   }, true);
 
-  const write = (text) => {              // null: the last letter goes
+  const write = (text, drop) => {        // null: the last letter goes; drop: as many before it
+    for (let i = 0; i < drop; i++) write(null);
     const e = place;
     if (!e || !e.isConnected) return null;
     if (active() !== e) e.focus();
@@ -58,7 +65,7 @@
   };
 
   browser.runtime.onMessage.addListener((m) => {
-    if ('write' in m) return Promise.resolve(write(m.write));
+    if ('write' in m) return Promise.resolve(write(m.write, m.drop));
     if (m.edit && document.hasFocus() && writable(active())) choose(active());
     if (m.leave) {                       // a video over the whole screen
       const full = !!document.fullscreenElement;

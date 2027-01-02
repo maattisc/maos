@@ -5,46 +5,49 @@
   position: fixed;
   left: 0; right: 0; bottom: 0;
   z-index: 47;                         /* above every page, under the notices */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   box-sizing: border-box;
-  padding: 1.2vh var(--s4) 1.4vh;
+  padding: 1.3vh 0 1.5vh;
   border-top: 1px solid var(--line);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
 }
 .keys[hidden] { display: none; }
-.keys-text, .keys-row, .keys-words { display: flex; box-sizing: border-box; width: 124vh; }
-.keys-text { align-items: baseline; height: 5.8vh; white-space: pre; overflow: hidden; }
+.keys button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.keys i { padding: 0 1.2vh; border-radius: 1vh; background: var(--line); color: var(--text); font-size: 2.5vh; font-style: normal; font-weight: 600; line-height: 3.8vh; }
+/* What is written, when it is not seen; the words offered. */
+.keys-top { display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 6.3vh; padding: 0 3vh 1vh; }
+.keys-text { flex: 0 1 120vh; display: flex; align-items: baseline; min-width: 0; white-space: pre; overflow: hidden; }
 .keys-text span { margin-right: var(--s2); color: var(--text-3); font-size: var(--fs-s); }
-.keys-text b { padding-right: 0.3vh; border-right: 0.3vh solid var(--accent); font-size: 4.6vh; font-weight: 500; line-height: 1.15; }
-.keys-row { margin-top: 1vh; }
-.key {
+.keys-text b { padding-right: 0.3vh; border-right: 0.3vh solid var(--accent); font-size: 4.4vh; font-weight: 500; line-height: 1.15; }
+.keys .keys-offer { flex: 0 0 38vh; display: flex; align-items: center; justify-content: center; min-width: 0; font-size: var(--fs-m); }
+.keys-text ~ .keys-offer { flex-basis: 33vh; }
+.keys-offer i { margin-right: var(--s1); }
+.keys-offer span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.keys-offer.none { visibility: hidden; }
+.keys-main { display: grid; grid-template-columns: 1fr 120vh 1fr; column-gap: 3.4vh; }
+.keys-row { display: flex; }
+.keys-row + .keys-row { margin-top: 1vh; }
+.keys .key {
   flex: 1 1 0;
   box-sizing: border-box;
   height: 6.4vh;
   margin: 0 1vh 0 0;
-  padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: 1.6vh;
   background: var(--surface);
-  color: inherit;
-  font: inherit;
   font-size: var(--fs-m);
-  font-weight: 500;
-  cursor: pointer;
 }
-.key:last-child { margin-right: 0; }
-.key.at { border-color: transparent; background: var(--accent); color: #fff; }
-.keys-words { justify-content: space-between; margin-top: 1.4vh; }
-.keys-word { display: flex; align-items: center; height: 4.6vh; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-xs); font-weight: 500; cursor: pointer; }
-.keys-word.on { color: var(--accent-text); }
-.keys-word i { margin-right: var(--s1); padding: 0 1.2vh; border-radius: 1vh; background: var(--line); color: var(--text); font-size: 2.5vh; font-style: normal; font-weight: 600; line-height: 3.8vh; }
+.keys .key:last-child { margin-right: 0; }
+.keys .key.at { border-color: transparent; background: var(--accent); color: #fff; }
+.keys-side { display: grid; grid-template-rows: repeat(3, 6.4vh); row-gap: 1vh; align-items: center; justify-items: start; }
+.keys-side:first-child { justify-items: end; }
+.keys .keys-word { display: flex; align-items: center; color: var(--text-2); font-size: var(--fs-xs); white-space: nowrap; }
+.keys-word i { margin-right: var(--s1); }
+.keys .keys-word.on { color: var(--accent-text); }
 .keys-word.on i { background: var(--accent); color: #fff; }
 /* The four buttons, the one to press in the dark: the same for every controller. */
-.keys-word .four { position: relative; width: 4.2vh; height: 4.2vh; padding: 0; background: none; }
+.keys .four { position: relative; width: 4.2vh; height: 4.2vh; padding: 0; background: none; }
 .four s { position: absolute; width: 1.5vh; height: 1.5vh; border-radius: 50%; background: var(--text-3); opacity: .55; }
 .four s:nth-child(1) { left: 1.35vh; top: 0; } .four s:nth-child(2) { left: 2.7vh; top: 1.35vh; }
 .four s:nth-child(3) { left: 1.35vh; top: 2.7vh; } .four s:nth-child(4) { left: 0; top: 1.35vh; }
