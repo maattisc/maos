@@ -4,6 +4,11 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — No mouse pointer in maOS on the TV
+
+**Decided** (UI 0.9.138): hidden over the home and every menu; shown in the Navigateur only.
+**Why:** asked for by the owner. The PS4 controller's touchpad is a mouse for the display: its pointer stayed over maOS.
+
 ## 2027-01-02 — Steam on the Kubb
 
 **Decided** (Dock 0.7.26, UI 0.9.137): Steam's own full-screen interface behind a tile of the admin's profile, run as
