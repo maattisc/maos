@@ -348,7 +348,7 @@ class Steam(unittest.TestCase):
             self.addCleanup(setattr, where, name, getattr(where, name))
             setattr(where, name, other)
         self.installed(20, "Alba")
-        self.put('echo "$@" > "$HOME/args"; while [ ! -f "$HOME/asked" ]; do sleep .05; done')
+        self.put('echo "$@ $VKD3D_FRAME_RATE $DXVK_CONFIG" > "$HOME/args"; while [ ! -f "$HOME/asked" ]; do sleep .05; done')
         self.assertEqual(self.dock.screen_openProgram("steam-20"), "ok")
         return self.dock.game, did
 
@@ -363,7 +363,7 @@ class Steam(unittest.TestCase):
         it, did = self.game()
         self.until(it.playing)
         self.until((steam.USER / "args").is_file)
-        self.assertEqual((steam.USER / "args").read_text(), "-silent -nojoy -applaunch 20\n")     # Steam out of sight, deaf to Home
+        self.assertEqual((steam.USER / "args").read_text(), "-silent -nojoy -applaunch 20 60 dxgi.maxFrameRate=60;d3d9.maxFrameRate=60\n")     # Steam out of sight, deaf to Home
         self.dock.button("maosPad", ["home"])
         self.assertEqual((it.state, it.frame, did), ("paused", b"BM", ["SIGSTOP", "hide"]))
         self.assertFalse(it.menu("save"))

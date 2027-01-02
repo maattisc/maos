@@ -159,7 +159,7 @@ Its tile, in the admin's profile only, opens Steam's own full-screen interface (
   sight and does not read the controllers: Home is maOS's pause menu, and nobody reaches the store. Leaving the game
   closes Steam, once the saves are sent. The saves are the account's: one for the whole home, whatever the profile.
 - **Where**: all in `~/.local/share/maos-steam` (the account, the games, their saves).
-- The Kubb's graphics are for light games; Windows' ones go through Proton, which Steam brings.
+- The Kubb's graphics are for light games; Windows' ones go through Proton, which Steam brings, held at 60 images a second.
 
 ## GameCube and Wii
 

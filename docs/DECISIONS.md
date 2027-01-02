@@ -13,6 +13,12 @@ controller comes: the display puts its arrow back then, and asks the page only w
 YouTube stopped as it opened.
 **Why:** asked for by the owner. The PS4 controller's touchpad is a mouse for the display: its pointer stayed over maOS.
 
+## 2027-01-02 — Steam's games at 60 images a second
+
+**Decided** (Dock 0.7.29): DXVK and VKD3D, which draw Windows' games, hold them at 60. A game for Linux keeps its own setting.
+**Why:** Alba, without a limit, held the Kubb at 100 °C, where the processor and the graphics slow down by themselves, and
+its images came unevenly (11 to 38 ms each). The TV takes 120: VSync alone would not hold them.
+
 ## 2027-01-02 — Steam's games in the library
 
 **Decided** (Dock 0.7.28, UI 0.9.140): a game Steam has installed is in the Bibliothèque and on the home by itself, for
