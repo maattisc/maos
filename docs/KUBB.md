@@ -129,6 +129,10 @@ the Kubb is offered it: the portable console is too slow for it.
 - **A camera that turns the wrong way**: `sh tools/dock/add-game.sh --id <game> --invert x`
   (left/right; `y` up/down, `xy` both, `none` as before) turns the right stick round
   for that game alone, from its next start. Also when adding it, beside the file.
+- **60 pictures a second**: the GameCube's own settings say "60 Hz" at each start, so a
+  European game that asks offers it first. One that has no such mode stays at 50.
+- **A wide picture**: `--wide yes`, in the same way, for a GameCube game made for a square
+  screen: Dolphin shows more at the sides. Flat things (menus, counters) are stretched.
 - **The pause menu**: Dolphin is stopped where it is and its window put away
   (`dock/xwindow.py`). No save states: the game's own saves only.
 

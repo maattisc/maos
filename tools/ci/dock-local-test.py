@@ -162,6 +162,11 @@ if [ "$1" = verify ]; then grep -q BROKEN "$5" && echo "Problems Found: Yes" || 
             got = self.add({}, "--id", "matrix", "--invert", invert)
             self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
             self.assertEqual(packages.info(home, "matrix.rvz"), dict(before, **want))
+        for more, want in ((("--wide", "yes"), {"wide": True}), (("--invert", "y"), {"wide": True, "invert": "y"}),
+                           (("--wide", "no"), {"invert": "y"}), (("--wide", "no", "--invert", "none"), {})):
+            got = self.add({}, "--id", "matrix", *more)
+            self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+            self.assertEqual(packages.info(home, "matrix.rvz"), dict(before, **want))
         for more, why in ((("--id", "tak", "--invert", "x"), "there: matrix"), (("--id", "matrix"), "without a file")):
             got = self.add({}, *more)
             self.assertNotEqual(got.returncode, 0)

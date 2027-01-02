@@ -191,6 +191,25 @@ class WiiRemote(unittest.TestCase):
         self.assertNotIn("Source = 1", (home / "Config/WiimoteNew.ini").read_text())
 
 
+class Picture(unittest.TestCase):
+    """60 pictures a second in every GameCube game that has them; the wide picture in those that say so."""
+
+    def test_it(self):
+        for info, wide in (("{}", False), ('{"wide": true}', True), ('{"wide": "no"}', False)):
+            home = pathlib.Path(tempfile.mkdtemp())
+            self.addCleanup(shutil.rmtree, home)
+            (home / "info").mkdir()
+            (home / "info/kart.json").write_text(info)
+            g = dolphin.Dolphin(None, types.SimpleNamespace(home=home), "kart.rvz", "p-lola", "Kart")
+            g.user = home
+            g.setup()
+            self.assertEqual("wideScreenHack = True" in (home / "Config/GFX.ini").read_text(), wide)
+            own = (home / "GC/SRAM.raw").read_bytes()
+            self.assertEqual((len(own), own[21]), (68, 0x40))
+            # Its two sums are the ones a console checked: else it goes back to 50.
+            self.assertEqual(own[4:8].hex(), "006cff90")
+
+
 class RightStick(unittest.TestCase):
     """A game whose camera turns the wrong way: its right stick alone is turned round, in that game alone."""
 

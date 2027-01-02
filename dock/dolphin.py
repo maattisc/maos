@@ -37,6 +37,10 @@ GFX = """[Settings]
 InternalResolution = 3
 ShaderCompilationMode = 2
 """
+# "wide" in its game.json: a GameCube game made for a square screen sees more at the sides.
+WIDE = """wideScreenHack = True
+AspectRatio = 1
+"""
 # By place, as on a DualShock: Cross accelerates, Square brakes.
 BUTTONS = {"south": "A", "west": "B", "east": "X", "north": "Y", "r1": "Z", "start": "START",
            "l1": "L", "l2": "L", "r2": "R", "up": "D_UP", "down": "D_DOWN", "left": "D_LEFT", "right": "D_RIGHT"}
@@ -187,6 +191,15 @@ def wii_in_french():
         saves.write(f, new)
 
 
+def gamecube_at_60(user):
+    """The GameCube's own settings, as Dolphin makes them, and "60 Hz" chosen: a European game
+    that asks (or looks) takes it, where it took 50."""
+    own = bytearray(20) + b"\0\x40\0\x2c" + b"DOLPHINSLOTADOLPHINSLOTB" + bytes(14) + b"nm" + bytes(4)
+    words = [int.from_bytes(own[i:i + 2], "big") for i in range(16, 24, 2)]
+    own[4:8] = b"".join((sum(w) & 0xffff).to_bytes(2, "big") for w in (words, [0xffff - w for w in words]))
+    saves.write(user / "GC/SRAM.raw", bytes(own))
+
+
 def look(card):
     """What tells a memory card from another."""
     h = hashlib.sha256()
@@ -249,6 +262,7 @@ class Dolphin:
         info = packages.info(local.home, rom) if local else {}
         self.wiimote = info.get("controller") == "wiimote"
         self.invert = info["invert"] if info.get("invert") in ("x", "y", "xy") else ""
+        self.wide = info.get("wide") is True
         self.buttons = WII_BUTTONS if self.wiimote else BUTTONS
         self.card = {}                           # the memory card as last saved
         self.failed = None                       # the one that could not be
@@ -283,7 +297,8 @@ class Dolphin:
         # Most of the Wii's games take the GameCube's controllers too: no Wii Remote beside them.
         none = "".join(f"[{w}]\nSource = 0\n" for w in WIIMOTES)
         (self.user / "Config/WiimoteNew.ini").write_text(wii + "[BalanceBoard]\nSource = 0\n" if self.wiimote else none)
-        (self.user / "Config/GFX.ini").write_text(GFX)
+        (self.user / "Config/GFX.ini").write_text(GFX + (WIDE if self.wide else ""))
+        gamecube_at_60(self.user)
         wii_in_french()
         return [0 if self.wiimote else 6] * PADS                        # one in every port, always: who plays is maOS's to say (pads.py)
 
