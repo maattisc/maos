@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2027-01-02 — Firefox speaks to the display itself
+
+**Decided** (Dock 0.7.22): Firefox runs on Wayland, no longer through X11. The display's last crash is kept
+on the Kubb (`~/dock/crash`).
+**Why:** the display (cage 0.2.0) stopped while the owner was searching, and maOS with it. Its trace: a click
+when no window has the keyboard (`press_cursor_button` asks nothing first). That comes when an X11 window is
+hidden without being closed. Through X11, each menu of Firefox was also such a window, out of its place.
+**Not done:** our own build of cage: one more program to keep up to date.
+
 ## 2027-01-02 — One keyboard, for maOS and for Internet's pages
 
 **Decided** (Dock 0.7.21, UI 0.9.134, shell 0.4.103): `ui/js/keyboard.js` draws and drives the keyboard. maOS

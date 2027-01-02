@@ -36,6 +36,8 @@
   };
 
   addEventListener('click', (click) => {
+    // No file to send from the Kubb, and these windows are not made for a controller.
+    if (click.target.localName === 'input' && /^(file|color)$/.test(click.target.type)) { click.preventDefault(); return; }
     if (!click.isTrusted) return;
     const on = click.composedPath();
     const before = place;
