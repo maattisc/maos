@@ -39,6 +39,8 @@
   var tapTimer = null;               // taps must follow each other quickly
   var idleTimer = null;              // lock screen left alone: back to black
   var IDLE_MS = M.place === 'dock' ? 300000 : 10000;   // the TV and a controller take their time to come back
+  // The console sleeps again; the Kubb only goes black: it may be at work with the TV off.
+  function leftAlone() { sleep(M.place === 'dock'); }
 
   var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
@@ -134,7 +136,7 @@
   function sleepTap() {
     if (unlocking) return;
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(sleep, IDLE_MS);
+    idleTimer = setTimeout(leftAlone, IDLE_MS);
     if (lockEl.hidden) { showLock(); return; }
     clearTimeout(tapTimer);
     setTaps(taps + 1);
@@ -156,7 +158,7 @@
     if (unlocking) return;
     sleep(true);
     showLock(screenOff === true);
-    if (screenOff !== true) idleTimer = setTimeout(sleep, IDLE_MS);
+    if (screenOff !== true) idleTimer = setTimeout(leftAlone, IDLE_MS);
   }
   // ------------------------------------------------------ A game on the TV ----
   // On the Kubb, a game plays in the shell's own player over this page; the page shows its preparation and

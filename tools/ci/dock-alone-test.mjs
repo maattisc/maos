@@ -178,6 +178,18 @@ try {
   check(!(await lock()), "the admin's game, awake again: it goes on");
   await game('ended');
   check(await lock(), 'once it is left: locked');
+  // Left alone, its 5 minutes cut short: black, the Kubb still awake.
+  await page.evaluate(() => {
+    const later = window.setTimeout;
+    window.asked = [];
+    window.maos.powerOptions = () => ({ screen: true });
+    window.MaOS.power = (key, what) => window.asked.push(what);
+    window.setTimeout = (f, ms) => later(f, ms === 300000 ? 50 : ms);
+    window.maosScreenOn();
+    window.setTimeout = later;
+  });
+  check(await until(async () => !(await lock()) && await page.isVisible('#sleep')) && await page.evaluate(() => window.asked.length === 0),
+    'the lock left alone: black, and the Kubb does not sleep');
   // Its network, asked each time: it says nothing when it comes back.
   check(await page.evaluate(() => {
     const was = window.MaOS.getWifiStatus;
