@@ -81,6 +81,8 @@
       M.sfx.open();
       M.haptic(18);
       M.bridge.openProgram(window.maosKey, app.id);
+      M.markPlayed(app.id);
+      setTimeout(function () { M.renderShelf(true); }, 600);   // reordered behind it
       return;
     }
     if (!app.carried && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi; not one carried in its package

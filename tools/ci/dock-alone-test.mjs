@@ -75,6 +75,7 @@ try {
   await page.waitForTimeout(300);
   await page.evaluate(() => { window.maosBack(); window.maos.openLibrary(); });
   check(await until(async () => await buttons('disque') === 'true,false') && await buttons('essai') === 'false,true', 'a disc the server has not is turned on and off');
+  check(await buttons('youtube') === 'true,false', 'YouTube is in the Bibliothèque, turned on and off too');
   await page.reload();
   await until(() => page.evaluate(() => !!window.maos.appById('disque')));
   // Turned off in the Bibliothèque: still on the console, not on the home, even after a restart.

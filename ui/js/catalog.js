@@ -202,7 +202,7 @@
     return app;
   };
   // Turned off in the Bibliothèque: on the console still, not on the home. Only a
-  // disc the server does not have: the rest is deleted there and installed again.
+  // disc the server does not have, or a program of the Kubb's: the rest is deleted there and installed again.
   var onServer = M.getGlobal('server', []);              // its last list
   M.setServerList = function (ids) {
     if (ids.join() === onServer.join()) return;
@@ -210,7 +210,7 @@
     M.setGlobal('server', ids);
     M.renderShelf();
   };
-  M.canTurnOff = function (app) { return !!app && !!app.disc && onServer.indexOf(app.id) === -1; };
+  M.canTurnOff = function (app) { return !!app && (app.open === 'program' || !!app.disc && onServer.indexOf(app.id) === -1); };
   var off = M.getGlobal('off', []);
   M.isOff = function (id) { return off.indexOf(id) !== -1 && M.canTurnOff(M.appById(id)); };
   M.setOff = function (id, yes) {
